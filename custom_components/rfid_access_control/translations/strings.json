@@ -1,0 +1,482 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up RFID Access Control",
+        "description": "Enter the keypad ID and its Zigbee2MQTT topic. You can add more from the operator menu of the card.",
+        "data": {
+          "device_id": "Keypad ID (e.g. front_door)",
+          "mqtt_topic": "MQTT topic (e.g. zigbee2mqtt/keypad_front_door)"
+        }
+      }
+    },
+    "error": {
+      "no_device_id": "Enter an ID for the keypad",
+      "no_mqtt_topic": "Enter the MQTT topic of the keypad",
+      "invalid_mqtt_topic": "The MQTT topic must contain at least one slash (e.g. zigbee2mqtt/name)",
+      "already_configured": "Keypad already configured"
+    },
+    "abort": {
+      "already_configured": "Keypad already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Keypad settings",
+        "description": "MQTT topic and cover delay. The keypad reloads after saving.",
+        "data": {
+          "mqtt_topic": "MQTT topic",
+          "tamper_delay": "Cover delay (seconds, 0-60)"
+        },
+        "data_description": {
+          "tamper_delay": "The keypad locks only if the cover stays open longer than this delay. The opening is always logged."
+        }
+      }
+    },
+    "error": {
+      "no_mqtt_topic": "Enter the MQTT topic of the keypad",
+      "invalid_mqtt_topic": "The MQTT topic must contain at least one slash (e.g. zigbee2mqtt/name)"
+    }
+  },
+  "services": {
+    "add_user": {
+      "name": "Add user",
+      "description": "Adds a user to the keypad, with PIN or card and optional temporary access.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "user_id": {
+          "name": "User ID"
+        },
+        "user_name": {
+          "name": "User name"
+        },
+        "user_pin": {
+          "name": "PIN"
+        },
+        "user_rfid": {
+          "name": "RFID card"
+        },
+        "valid_from": {
+          "name": "Valid from"
+        },
+        "valid_until": {
+          "name": "Valid until"
+        },
+        "max_uses": {
+          "name": "Maximum uses"
+        }
+      }
+    },
+    "remove_user": {
+      "name": "Remove user",
+      "description": "Removes a user from the keypad.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "user_id": {
+          "name": "User ID"
+        }
+      }
+    },
+    "update_user": {
+      "name": "Update user",
+      "description": "Updates name, PIN, card or access. Empty PIN or card keeps the current value.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "user_id": {
+          "name": "User ID"
+        },
+        "user_name": {
+          "name": "User name"
+        },
+        "user_pin": {
+          "name": "PIN"
+        },
+        "user_rfid": {
+          "name": "RFID card"
+        },
+        "enabled": {
+          "name": "Enabled"
+        },
+        "valid_from": {
+          "name": "Valid from"
+        },
+        "valid_until": {
+          "name": "Valid until"
+        },
+        "max_uses": {
+          "name": "Maximum uses"
+        }
+      }
+    },
+    "add_action": {
+      "name": "Add action",
+      "description": "Adds an action that runs when the user enters, for the chosen keypad button.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "user_id": {
+          "name": "User ID"
+        },
+        "action_name": {
+          "name": "Action name"
+        },
+        "action_entity": {
+          "name": "Entity"
+        },
+        "action_service": {
+          "name": "Service"
+        },
+        "action_data": {
+          "name": "Service data"
+        },
+        "keypad_action": {
+          "name": "Keypad button"
+        },
+        "delay_before_seconds": {
+          "name": "Delay before (seconds)"
+        },
+        "delay_after_seconds": {
+          "name": "Delay after (seconds)"
+        }
+      }
+    },
+    "remove_action": {
+      "name": "Remove action",
+      "description": "Removes an action from a user.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "user_id": {
+          "name": "User ID"
+        },
+        "action_name": {
+          "name": "Action name"
+        }
+      }
+    },
+    "validate_access": {
+      "name": "Validate access",
+      "description": "Checks a PIN or card and runs the user's actions.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "user_pin": {
+          "name": "PIN"
+        },
+        "user_rfid": {
+          "name": "RFID card"
+        }
+      }
+    },
+    "list_users": {
+      "name": "List users",
+      "description": "Lists the users of the keypad.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        }
+      }
+    },
+    "set_admin_pin": {
+      "name": "Set admin PIN",
+      "description": "Sets or changes the admin PIN. If it is already set, the current PIN is required.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "new_pin": {
+          "name": "New PIN"
+        },
+        "current_pin": {
+          "name": "Current PIN"
+        }
+      }
+    },
+    "set_operator_pin": {
+      "name": "Set operator PIN",
+      "description": "Sets or changes the operator PIN. If it is already set, the current PIN is required.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "new_pin": {
+          "name": "New PIN"
+        },
+        "current_pin": {
+          "name": "Current PIN"
+        }
+      }
+    },
+    "clear_tamper_lock": {
+      "name": "Unlock after cover",
+      "description": "Unlocks the keypad after the cover was opened, with the operator PIN.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "pin": {
+          "name": "PIN"
+        }
+      }
+    },
+    "verify_admin_pin": {
+      "name": "Verify admin PIN",
+      "description": "Checks the admin PIN. Returns valid, locked_out and not_set.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "pin": {
+          "name": "PIN"
+        }
+      }
+    },
+    "verify_operator_pin": {
+      "name": "Verify operator PIN",
+      "description": "Checks the operator PIN.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "pin": {
+          "name": "PIN"
+        }
+      }
+    },
+    "test_access_code": {
+      "name": "Test an access code",
+      "description": "Says whose code it is, without running actions (needs the operator PIN).",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "operator_pin": {
+          "name": "Operator PIN"
+        },
+        "code": {
+          "name": "Code"
+        }
+      }
+    },
+    "set_installer_mode": {
+      "name": "Installer mode",
+      "description": "Turns installer mode on for 0-60 minutes, or off (needs the operator PIN).",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "pin": {
+          "name": "PIN"
+        },
+        "minutes": {
+          "name": "Minutes"
+        }
+      }
+    },
+    "get_user_pin": {
+      "name": "Read user PIN",
+      "description": "Returns a user's PIN. Needs the admin PIN; wrong tries count toward the lockout.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "admin_pin": {
+          "name": "Admin PIN"
+        },
+        "user_id": {
+          "name": "User ID"
+        }
+      }
+    },
+    "add_sos_action": {
+      "name": "Add SOS action",
+      "description": "Adds a global action that runs on the SOS key.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "action_name": {
+          "name": "Action name"
+        },
+        "action_entity": {
+          "name": "Entity"
+        },
+        "action_service": {
+          "name": "Service"
+        },
+        "action_data": {
+          "name": "Service data"
+        }
+      }
+    },
+    "remove_sos_action": {
+      "name": "Remove SOS action",
+      "description": "Removes a global SOS action.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "action_name": {
+          "name": "Action name"
+        }
+      }
+    },
+    "copy_user": {
+      "name": "Copy user",
+      "description": "Copies a user to another keypad. Needs the admin PIN of the target keypad.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "user_id": {
+          "name": "User ID"
+        },
+        "target_device_id": {
+          "name": "Target keypad"
+        },
+        "admin_pin": {
+          "name": "Admin PIN"
+        }
+      }
+    },
+    "discover_keypads": {
+      "name": "Discover keypads",
+      "description": "Reads the keypads available in Zigbee2MQTT."
+    },
+    "read_card": {
+      "name": "Read card",
+      "description": "Waits for the next card read on the keypad and returns it only in the response. It opens nothing. Admin only.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "timeout": {
+          "name": "Timeout (seconds)"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "admin_pin_not_set": {
+      "message": "The admin PIN is not set yet: set it first"
+    },
+    "operator_pin_not_set": {
+      "message": "The operator PIN is not set yet: set it first"
+    },
+    "admin_pin_wrong": {
+      "message": "The admin PIN is not correct"
+    },
+    "operator_pin_wrong": {
+      "message": "The operator PIN is not correct"
+    },
+    "pin_locked_out": {
+      "message": "Too many wrong attempts. Try again in {seconds_left} seconds"
+    },
+    "unknown_device": {
+      "message": "Keypad not configured: {device_id}"
+    },
+    "no_keypads": {
+      "message": "No keypad is configured"
+    },
+    "device_id_required": {
+      "message": "There are several keypads: give the device_id"
+    },
+    "system_pins_must_differ": {
+      "message": "The admin PIN and the operator PIN must be different"
+    },
+    "installer_minutes_not_number": {
+      "message": "The minutes must be a number"
+    },
+    "installer_minutes_range": {
+      "message": "The minutes must be between 0 and {max}"
+    },
+    "credential_required": {
+      "message": "Enter at least a PIN or an RFID code"
+    },
+    "code_required": {
+      "message": "Enter a PIN or an RFID code"
+    },
+    "invalid_keypad_action": {
+      "message": "Invalid keypad button: use any, disarm, arm_all_zones, arm_day_zones or arm_night_zones"
+    },
+    "pin_not_digits": {
+      "message": "The PIN must contain only digits"
+    },
+    "pin_length": {
+      "message": "The PIN must have between 4 and 8 digits"
+    },
+    "pin_example": {
+      "message": "Choose a PIN that is not one of the example values"
+    },
+    "rfid_too_short": {
+      "message": "The RFID code must have at least 8 characters"
+    },
+    "pin_is_system": {
+      "message": "This PIN is already used as a system PIN"
+    },
+    "pin_in_use": {
+      "message": "This PIN is already used by another user"
+    },
+    "rfid_in_use": {
+      "message": "This RFID code is already used by another user"
+    },
+    "end_before_start": {
+      "message": "The end date must be after the start date"
+    },
+    "uses_not_integer": {
+      "message": "The number of uses must be a whole number"
+    },
+    "uses_out_of_range": {
+      "message": "The number of uses must be between 0 and 999"
+    },
+    "user_name_required": {
+      "message": "The name and the user ID are required"
+    },
+    "user_exists": {
+      "message": "The user already exists: {user_id}"
+    },
+    "user_not_found": {
+      "message": "User not found: {user_id}"
+    },
+    "action_not_found": {
+      "message": "Action not found: {action_name}"
+    },
+    "timeout_not_number": {
+      "message": "The timeout must be a number of seconds"
+    },
+    "sos_name_required": {
+      "message": "Give the SOS action a name"
+    },
+    "sos_action_exists": {
+      "message": "An SOS action with this name already exists: {action_name}"
+    },
+    "sos_action_not_found": {
+      "message": "SOS action not found: {action_name}"
+    },
+    "copy_target_required": {
+      "message": "Choose the target keypad"
+    },
+    "copy_same_keypad": {
+      "message": "The target keypad is the one you are copying from"
+    },
+    "copy_user_exists": {
+      "message": "A user with this ID already exists on {target_id}"
+    },
+    "mqtt_unavailable": {
+      "message": "MQTT is not available: {reason}"
+    },
+    "unsupported_action_domain": {
+      "message": "Domain not allowed for an action: {domain}. Use locks, lights, switches, scripts or covers."
+    }
+  }
+}

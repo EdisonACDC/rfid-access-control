@@ -42,75 +42,312 @@
   "services": {
     "add_user": {
       "name": "Aggiungi utente",
-      "description": "Aggiunge un utente al tastierino, con PIN o tessera e accesso temporaneo facoltativo."
+      "description": "Aggiunge un utente al tastierino, con PIN o tessera e accesso temporaneo facoltativo.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "user_id": {
+          "name": "Identificativo utente"
+        },
+        "user_name": {
+          "name": "Nome utente"
+        },
+        "user_pin": {
+          "name": "PIN"
+        },
+        "user_rfid": {
+          "name": "Tessera RFID"
+        },
+        "valid_from": {
+          "name": "Valido dal"
+        },
+        "valid_until": {
+          "name": "Valido fino al"
+        },
+        "max_uses": {
+          "name": "Numero massimo di accessi"
+        }
+      }
     },
     "remove_user": {
       "name": "Rimuovi utente",
-      "description": "Rimuove un utente dal tastierino."
+      "description": "Rimuove un utente dal tastierino.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "user_id": {
+          "name": "Identificativo utente"
+        }
+      }
     },
     "update_user": {
       "name": "Aggiorna utente",
-      "description": "Aggiorna nome, PIN, tessera o accesso di un utente. PIN o tessera vuoti restano invariati."
+      "description": "Aggiorna nome, PIN, tessera o accesso. PIN o tessera vuoti restano invariati.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "user_id": {
+          "name": "Identificativo utente"
+        },
+        "user_name": {
+          "name": "Nome utente"
+        },
+        "user_pin": {
+          "name": "PIN"
+        },
+        "user_rfid": {
+          "name": "Tessera RFID"
+        },
+        "enabled": {
+          "name": "Attivo"
+        },
+        "valid_from": {
+          "name": "Valido dal"
+        },
+        "valid_until": {
+          "name": "Valido fino al"
+        },
+        "max_uses": {
+          "name": "Numero massimo di accessi"
+        }
+      }
     },
     "add_action": {
       "name": "Aggiungi azione",
-      "description": "Aggiunge un'azione che parte quando l'utente entra, con il tasto del tastierino scelto."
+      "description": "Aggiunge un'azione che parte quando l'utente entra, con il tasto scelto.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "user_id": {
+          "name": "Identificativo utente"
+        },
+        "action_name": {
+          "name": "Nome azione"
+        },
+        "action_entity": {
+          "name": "Entità"
+        },
+        "action_service": {
+          "name": "Servizio"
+        },
+        "action_data": {
+          "name": "Dati del servizio"
+        },
+        "keypad_action": {
+          "name": "Tasto del tastierino"
+        },
+        "delay_before_seconds": {
+          "name": "Ritardo prima (secondi)"
+        },
+        "delay_after_seconds": {
+          "name": "Ritardo dopo (secondi)"
+        }
+      }
     },
     "remove_action": {
       "name": "Rimuovi azione",
-      "description": "Rimuove un'azione da un utente."
+      "description": "Rimuove un'azione da un utente.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "user_id": {
+          "name": "Identificativo utente"
+        },
+        "action_name": {
+          "name": "Nome azione"
+        }
+      }
     },
     "validate_access": {
-      "name": "Valida accesso",
-      "description": "Verifica PIN o tessera ed esegue le azioni dell'utente."
+      "name": "Verifica accesso",
+      "description": "Verifica un PIN o una tessera ed esegue le azioni dell'utente.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "user_pin": {
+          "name": "PIN"
+        },
+        "user_rfid": {
+          "name": "Tessera RFID"
+        }
+      }
     },
     "list_users": {
       "name": "Elenca utenti",
-      "description": "Elenca gli utenti del tastierino."
+      "description": "Elenca gli utenti del tastierino.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        }
+      }
     },
     "set_admin_pin": {
       "name": "Imposta PIN admin",
-      "description": "Imposta o cambia il PIN admin. Se è già impostato serve il PIN attuale."
+      "description": "Imposta o cambia il PIN admin. Se è già impostato serve il PIN attuale.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "new_pin": {
+          "name": "Nuovo PIN"
+        },
+        "current_pin": {
+          "name": "PIN attuale"
+        }
+      }
     },
     "set_operator_pin": {
       "name": "Imposta PIN operatore",
-      "description": "Imposta o cambia il PIN operatore. Se è già impostato serve il PIN attuale."
+      "description": "Imposta o cambia il PIN operatore. Se è già impostato serve il PIN attuale.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "new_pin": {
+          "name": "Nuovo PIN"
+        },
+        "current_pin": {
+          "name": "PIN attuale"
+        }
+      }
     },
     "clear_tamper_lock": {
       "name": "Sblocca dopo coperchio",
-      "description": "Sblocca il tastierino dopo l'apertura del coperchio, con il PIN operatore."
+      "description": "Sblocca il tastierino dopo l'apertura del coperchio, con il PIN operatore.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "pin": {
+          "name": "PIN"
+        }
+      }
     },
     "verify_admin_pin": {
       "name": "Verifica PIN admin",
-      "description": "Controlla il PIN admin. Risponde valid, locked_out e not_set."
+      "description": "Controlla il PIN admin. Risponde valid, locked_out e not_set.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "pin": {
+          "name": "PIN"
+        }
+      }
     },
     "verify_operator_pin": {
       "name": "Verifica PIN operatore",
-      "description": "Controlla il PIN operatore."
+      "description": "Controlla il PIN operatore.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "pin": {
+          "name": "PIN"
+        }
+      }
     },
     "test_access_code": {
       "name": "Prova un codice",
-      "description": "Dice di chi è un codice, senza eseguire azioni (serve il PIN operatore)."
+      "description": "Dice di chi è un codice, senza eseguire azioni (serve il PIN operatore).",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "operator_pin": {
+          "name": "PIN operatore"
+        },
+        "code": {
+          "name": "Codice"
+        }
+      }
     },
     "set_installer_mode": {
       "name": "Modalità installatore",
-      "description": "Attiva o spegne la modalità installatore per 0-60 minuti (serve il PIN operatore)."
+      "description": "Attiva o spegne la modalità installatore per 0-60 minuti (serve il PIN operatore).",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "pin": {
+          "name": "PIN"
+        },
+        "minutes": {
+          "name": "Minuti"
+        }
+      }
     },
     "get_user_pin": {
       "name": "Leggi PIN utente",
-      "description": "Restituisce il PIN di un utente. Serve il PIN admin; i tentativi errati contano nel blocco."
+      "description": "Restituisce il PIN di un utente. Serve il PIN admin; i tentativi errati contano nel blocco.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "admin_pin": {
+          "name": "PIN admin"
+        },
+        "user_id": {
+          "name": "Identificativo utente"
+        }
+      }
     },
     "add_sos_action": {
       "name": "Aggiungi azione SOS",
-      "description": "Aggiunge un'azione globale che parte col tasto SOS."
+      "description": "Aggiunge un'azione globale che parte col tasto SOS.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "action_name": {
+          "name": "Nome azione"
+        },
+        "action_entity": {
+          "name": "Entità"
+        },
+        "action_service": {
+          "name": "Servizio"
+        },
+        "action_data": {
+          "name": "Dati del servizio"
+        }
+      }
     },
     "remove_sos_action": {
       "name": "Rimuovi azione SOS",
-      "description": "Rimuove un'azione globale del tasto SOS."
+      "description": "Rimuove un'azione globale del tasto SOS.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "action_name": {
+          "name": "Nome azione"
+        }
+      }
     },
     "copy_user": {
       "name": "Copia utente",
-      "description": "Copia un utente su un altro tastierino. Serve il PIN admin del tastierino di destinazione."
+      "description": "Copia un utente su un altro tastierino. Serve il PIN admin del tastierino di destinazione.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "user_id": {
+          "name": "Identificativo utente"
+        },
+        "target_device_id": {
+          "name": "Tastierino di destinazione"
+        },
+        "admin_pin": {
+          "name": "PIN admin"
+        }
+      }
     },
     "discover_keypads": {
       "name": "Cerca tastierini",
@@ -118,10 +355,126 @@
     },
     "read_card": {
       "name": "Leggi tessera",
-      "description": "Aspetta la prossima tessera letta sul tastierino e la restituisce solo come risposta. Non apre nulla. Solo amministratori."
+      "description": "Aspetta la prossima tessera letta sul tastierino e la restituisce solo come risposta. Non apre nulla. Solo amministratori.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "timeout": {
+          "name": "Attesa (secondi)"
+        }
+      }
     }
   },
   "exceptions": {
+    "admin_pin_not_set": {
+      "message": "Il PIN admin non è ancora impostato: impostalo prima"
+    },
+    "operator_pin_not_set": {
+      "message": "Il PIN operatore non è ancora impostato: impostalo prima"
+    },
+    "admin_pin_wrong": {
+      "message": "PIN admin non corretto"
+    },
+    "operator_pin_wrong": {
+      "message": "PIN operatore non corretto"
+    },
+    "pin_locked_out": {
+      "message": "Troppi tentativi errati. Riprova tra {seconds_left} secondi"
+    },
+    "unknown_device": {
+      "message": "Tastierino non configurato: {device_id}"
+    },
+    "no_keypads": {
+      "message": "Nessun tastierino configurato"
+    },
+    "device_id_required": {
+      "message": "Ci sono più tastierini: indica device_id"
+    },
+    "system_pins_must_differ": {
+      "message": "Il PIN admin e il PIN operatore devono essere diversi"
+    },
+    "installer_minutes_not_number": {
+      "message": "I minuti devono essere un numero"
+    },
+    "installer_minutes_range": {
+      "message": "I minuti devono essere tra 0 e {max}"
+    },
+    "credential_required": {
+      "message": "Inserisci almeno un PIN o un codice RFID"
+    },
+    "code_required": {
+      "message": "Inserisci un PIN o un codice RFID"
+    },
+    "invalid_keypad_action": {
+      "message": "Tasto del tastierino non valido: usa any, disarm, arm_all_zones, arm_day_zones o arm_night_zones"
+    },
+    "pin_not_digits": {
+      "message": "Il PIN deve contenere solo cifre"
+    },
+    "pin_length": {
+      "message": "Il PIN deve avere tra 4 e 8 cifre"
+    },
+    "pin_example": {
+      "message": "Scegli un PIN diverso dai valori di esempio"
+    },
+    "rfid_too_short": {
+      "message": "Il codice RFID deve avere almeno 8 caratteri"
+    },
+    "pin_is_system": {
+      "message": "Questo PIN coincide con un PIN di sistema"
+    },
+    "pin_in_use": {
+      "message": "Questo PIN è già usato da un altro utente"
+    },
+    "rfid_in_use": {
+      "message": "Questo codice RFID è già usato da un altro utente"
+    },
+    "end_before_start": {
+      "message": "La data di fine deve essere dopo la data di inizio"
+    },
+    "uses_not_integer": {
+      "message": "Il numero di accessi deve essere un numero intero"
+    },
+    "uses_out_of_range": {
+      "message": "Il numero di accessi deve essere tra 0 e 999"
+    },
+    "user_name_required": {
+      "message": "Nome e identificativo utente sono obbligatori"
+    },
+    "user_exists": {
+      "message": "Utente già esistente: {user_id}"
+    },
+    "user_not_found": {
+      "message": "Utente non trovato: {user_id}"
+    },
+    "action_not_found": {
+      "message": "Azione non trovata: {action_name}"
+    },
+    "timeout_not_number": {
+      "message": "Il timeout deve essere un numero di secondi"
+    },
+    "sos_name_required": {
+      "message": "Dai un nome all'azione SOS"
+    },
+    "sos_action_exists": {
+      "message": "Esiste già un'azione SOS con questo nome: {action_name}"
+    },
+    "sos_action_not_found": {
+      "message": "Azione SOS non trovata: {action_name}"
+    },
+    "copy_target_required": {
+      "message": "Indica il tastierino di destinazione"
+    },
+    "copy_same_keypad": {
+      "message": "Il tastierino di destinazione è quello da cui copi"
+    },
+    "copy_user_exists": {
+      "message": "Su {target_id} esiste già un utente con questo identificativo"
+    },
+    "mqtt_unavailable": {
+      "message": "MQTT non disponibile: {reason}"
+    },
     "unsupported_action_domain": {
       "message": "Dominio non ammesso per un'azione: {domain}. Usa luci, serrature, script, tapparelle o interruttori."
     }

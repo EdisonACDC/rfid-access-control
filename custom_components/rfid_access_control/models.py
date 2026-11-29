@@ -30,7 +30,7 @@ KEYPAD_ACTIONS = [
 def check_keypad_action(value: str) -> str:
     """Return an error message for an unknown keypad button choice, or an empty string."""
     if value not in KEYPAD_ACTIONS:
-        return "Tasto del tastierino non valido: usa any, disarm, arm_all_zones, arm_day_zones o arm_night_zones"
+        return "invalid_keypad_action"
     return ""
 
 
@@ -49,13 +49,13 @@ def parse_access_window(valid_from: str, valid_until: str, max_uses: Any) -> Dic
     start = parse_datetime(str(valid_from or "").strip())
     end = parse_datetime(str(valid_until or "").strip())
     if start and end and end <= start:
-        raise ValueError("La data di fine deve essere dopo la data di inizio")
+        raise ValueError("end_before_start")
     try:
         uses = int(max_uses or 0)
     except (TypeError, ValueError) as error:
-        raise ValueError("Il numero di accessi deve essere un numero intero") from error
+        raise ValueError("uses_not_integer") from error
     if uses < 0 or uses > 999:
-        raise ValueError("Il numero di accessi deve essere tra 0 e 999")
+        raise ValueError("uses_out_of_range")
     return {
         "valid_from": start.replace(second=0, microsecond=0).isoformat(timespec="minutes") if start else "",
         "valid_until": end.replace(second=0, microsecond=0).isoformat(timespec="minutes") if end else "",
@@ -66,18 +66,18 @@ def parse_access_window(valid_from: str, valid_until: str, max_uses: Any) -> Dic
 def check_pin_format(pin: str) -> str:
     """Return an error message for a bad PIN, or an empty string."""
     if not pin.isdigit():
-        return "Il PIN deve contenere solo cifre"
+        return "pin_not_digits"
     if len(pin) < MIN_PIN_LENGTH or len(pin) > MAX_PIN_LENGTH:
-        return f"Il PIN deve avere tra {MIN_PIN_LENGTH} e {MAX_PIN_LENGTH} cifre"
+        return "pin_length"
     if pin in LEGACY_DEFAULT_PINS:
-        return "Scegli un PIN diverso dai valori di esempio"
+        return "pin_example"
     return ""
 
 
 def check_rfid_format(rfid: str) -> str:
     """Return an error message for a bad RFID code, or an empty string."""
     if rfid and len(rfid) < MIN_RFID_LENGTH:
-        return f"Il codice RFID deve avere almeno {MIN_RFID_LENGTH} caratteri"
+        return "rfid_too_short"
     return ""
 
 
@@ -278,14 +278,14 @@ class AccessDatabase:
     def check_credentials(self, pin: str = "", rfid: str = "", exclude_user_id: str = "") -> str:
         """Return an error if the code clashes with another user or a system PIN, else ''."""
         if pin and pin in (self.admin_pin, self.operator_pin):
-            return "Questo PIN coincide con un PIN di sistema"
+            return "pin_is_system"
         for other in self.users.values():
             if other.user_id == exclude_user_id:
                 continue
             if pin and other.pin == pin:
-                return "Questo PIN è già usato da un altro utente"
+                return "pin_in_use"
             if rfid and other.rfid and other.rfid.upper().strip() == rfid.upper().strip():
-                return "Questo codice RFID è già usato da un altro utente"
+                return "rfid_in_use"
         return ""
 
     def add_user(self, user: AccessUser) -> bool:

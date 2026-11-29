@@ -183,6 +183,26 @@ Con più tastierini si passa `device_id`; la card lo fa da sola.
 
 **Arrivi dalla 1.2.x?** Togli la vecchia risorsa `/local/rfid-access-control-card.js` e la vecchia automazione. Utenti, PIN e tessere restano.
 
+## 🌍 Lingue
+
+La card e i messaggi sono disponibili in **inglese**, **italiano** e **tedesco**. La card segue la lingua del profilo di Home Assistant (la parte prima del trattino: `de-DE` diventa `de`), e per le altre lingue usa l'inglese.
+
+Per forzare una lingua usa l'editor della card (*Lingua*) oppure l'opzione YAML:
+
+```yaml
+type: custom:rfid-access-control-card
+entity: sensor.rfid_users_portoncino
+language: it   # en, it, de, oppure auto (predefinito)
+```
+
+**Aggiungere una lingua** (benvenuta una pull request):
+
+1. In `custom_components/rfid_access_control/www/rfid-access-control-card.js` copia il blocco `en` di `RFID_I18N` in un nuovo blocco con il codice della lingua (per esempio `fr`) e traduci ogni valore. Lascia invariate le chiavi e i `{segnaposto}`.
+2. Aggiungi il codice a `RFID_LANGS` nello stesso file e alla lista delle lingue dell'editor.
+3. Copia `translations/en.json` in `translations/<codice>.json` e traducilo. La sezione `exceptions` contiene i messaggi di errore.
+4. Esegui i test (`python -m unittest discover -s tests`): controllano che tutte le lingue abbiano le stesse chiavi.
+5. Apri la pull request.
+
 ## 🧪 Versioni beta
 
 Le versioni di prova sono **pre-release GitHub** di questo repository (es. `v1.3.2-beta.1`). In HACS apri RFID Access Control → ⋮ → attiva le **versioni beta (preliminari)** per questo repository. Allo stesso modo puoi sempre tornare all'ultima stabile.

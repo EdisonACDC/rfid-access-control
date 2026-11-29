@@ -1,0 +1,180 @@
+// Test della card con Node: lingue, chiavi dei dizionari e testi visibili.
+// Uso: node tests/card_i18n_test.js <percorso della card>
+// La card viene caricata con un DOM finto (HTMLElement, customElements, document).
+'use strict';
+const fs = require('fs');
+const assert = require('assert');
+
+const file = process.argv[2];
+if (!file) {
+  console.error('Indicare il file della card');
+  process.exit(2);
+}
+
+let source = fs.readFileSync(file, 'utf8');
+source += '\n;globalThis.__card = { RFIDAccessControlCard, RFIDAccessControlCardEditor, RFID_I18N, rfidT, rfidPickLanguage };';
+
+class FakeElement {
+  constructor() {
+    this.shadowRoot = {
+      innerHTML: '',
+      addEventListener() {},
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      getElementById() { return null; },
+    };
+  }
+  attachShadow() { return this.shadowRoot; }
+  addEventListener() {}
+  dispatchEvent() { return true; }
+}
+
+const registry = {};
+const sandbox = {
+  HTMLElement: FakeElement,
+  customElements: {
+    get: (name) => registry[name],
+    define: (name, cls) => { registry[name] = cls; },
+  },
+  document: { createElement: () => new FakeElement() },
+  CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options && options.detail; } },
+  Intl,
+  console,
+};
+sandbox.window = sandbox;
+vm_run();
+
+function vm_run() {
+  require('vm').runInNewContext(source, sandbox);
+}
+
+const { RFIDAccessControlCard, RFID_I18N, rfidT, rfidPickLanguage } = sandbox.__card;
+const failures = [];
+let passed = 0;
+
+function check(name, fn) {
+  try {
+    fn();
+    passed += 1;
+  } catch (error) {
+    failures.push(`${name}: ${error.message}`);
+  }
+}
+
+// ---------------------------------------------------------------- chiavi
+check('en, it e de hanno le stesse chiavi', () => {
+  const en = Object.keys(RFID_I18N.en).sort();
+  assert.deepStrictEqual(Object.keys(RFID_I18N.it).sort(), en, 'chiavi mancanti o in più in it');
+  assert.deepStrictEqual(Object.keys(RFID_I18N.de).sort(), en, 'chiavi mancanti o in più in de');
+});
+
+check('nessun testo vuoto nei dizionari', () => {
+  for (const lang of ['en', 'it', 'de']) {
+    for (const [key, text] of Object.entries(RFID_I18N[lang])) {
+      assert.ok(String(text).trim().length > 0, `${lang}.${key} è vuoto`);
+    }
+  }
+});
+
+// ---------------------------------------------------------------- lingua
+check('la lingua di Home Assistant si prende prima della parte del codice', () => {
+  assert.strictEqual(rfidPickLanguage('auto', 'de-DE'), 'de');
+  assert.strictEqual(rfidPickLanguage(undefined, 'it'), 'it');
+});
+
+check('config.language vince sulla lingua di Home Assistant', () => {
+  assert.strictEqual(rfidPickLanguage('it', 'de'), 'it');
+});
+
+check('una lingua non prevista diventa inglese', () => {
+  assert.strictEqual(rfidPickLanguage(undefined, 'fr'), 'en');
+  assert.strictEqual(rfidPickLanguage('fr', 'de'), 'en');
+  assert.strictEqual(rfidPickLanguage(undefined, undefined), 'en');
+});
+
+check('rfidT sostituisce le variabili e ricade sull\'inglese', () => {
+  assert.strictEqual(rfidT('it', 'status.locked_text', { seconds: 5 }), 'Riprova tra 5 secondi.');
+  assert.strictEqual(rfidT('de', 'status.locked_text', { seconds: 5 }), 'Erneut versuchen in 5 Sekunden.');
+  assert.strictEqual(rfidT('fr', 'home.manage'), 'Manage users');
+});
+
+// ---------------------------------------------------------------- testi visibili
+function hassFor(language, extra = {}) {
+  return {
+    locale: { language },
+    states: {
+      'sensor.rfid_users_porta': {
+        attributes: {
+          device_id: 'porta', users: [], setup_required: false, admin_pin_set: true, operator_pin_set: true,
+          tamper_active: false, keypad_locked_by_tamper: false, installer_active: false, locked_out: false,
+          sos_actions: [], ...extra,
+        },
+      },
+    },
+  };
+}
+
+function homeFor(language, configLanguage) {
+  const card = new RFIDAccessControlCard();
+  card.setConfig({ entity: 'sensor.rfid_users_porta', language: configLanguage });
+  card._hass = hassFor(language);
+  return card._homeHtml();
+}
+
+check('la Home mostra i testi in tedesco con hass.locale "de"', () => {
+  const html = homeFor('de');
+  assert.ok(html.includes('Bediener-Menü'), 'manca Bediener-Menü');
+  assert.ok(html.includes('Benutzer verwalten'), 'manca Benutzer verwalten');
+});
+
+check('la Home mostra i testi in italiano con hass.locale "it"', () => {
+  const html = homeFor('it');
+  assert.ok(html.includes('Menu operatore'));
+  assert.ok(html.includes('Gestisci utenti'));
+});
+
+check('la Home mostra l\'inglese con hass.locale "en"', () => {
+  const html = homeFor('en');
+  assert.ok(html.includes('Operator menu'));
+  assert.ok(!html.includes('Menu operatore'), 'testo italiano in una card inglese');
+});
+
+check('una lingua non prevista (fr) mostra l\'inglese', () => {
+  const html = homeFor('fr');
+  assert.ok(html.includes('Operator menu'));
+});
+
+check('config.language "it" vince sulla lingua di Home Assistant', () => {
+  const html = homeFor('de', 'it');
+  assert.ok(html.includes('Menu operatore'));
+  assert.ok(!html.includes('Bediener-Menü'));
+});
+
+check('il titolo predefinito è tradotto', () => {
+  const card = new RFIDAccessControlCard();
+  card.setConfig({ entity: 'sensor.rfid_users_porta' });
+  card._hass = hassFor('de');
+  assert.ok(card._homeHtml().includes('Zutrittskontrolle'));
+  card._hass = hassFor('it');
+  assert.ok(card._homeHtml().includes('Controllo Accessi'));
+});
+
+check('le ore usano la lingua scelta, non il formato del browser', () => {
+  const card = new RFIDAccessControlCard();
+  card.setConfig({ entity: 'sensor.rfid_users_porta', language: 'de' });
+  card._hass = hassFor('de');
+  const label = card._timeLabel('2026-11-17T18:30:00');
+  assert.ok(label.includes('17') && label.includes('18:30'), label);
+});
+
+check('l\'editor visuale è registrato e collegato alla card', () => {
+  assert.strictEqual(typeof RFIDAccessControlCard.getConfigElement, 'function');
+  assert.strictEqual(typeof RFIDAccessControlCard.getStubConfig, 'function');
+});
+
+if (failures.length) {
+  console.error(`${failures.length} test falliti:`);
+  failures.forEach((line) => console.error(' - ' + line));
+  process.exit(1);
+}
+console.log(`card i18n: ${passed} test OK`);

@@ -82,6 +82,16 @@ from .models import (
 
 _LOGGER = logging.getLogger(__name__)
 
+
+def _err(key: str, **placeholders) -> HomeAssistantError:
+    """Errore con testo tradotto: il testo sta in translations/*.json, non nel codice."""
+    return HomeAssistantError(
+        translation_domain=DOMAIN,
+        translation_key=key,
+        translation_placeholders={name: str(value) for name, value in placeholders.items()},
+    )
+
+
 PLATFORMS = ["sensor"]
 ATTR_DEVICE_ID = "device_id"
 
@@ -121,12 +131,12 @@ def _resolve(hass: HomeAssistant, call: ServiceCall) -> dict:
         for runtime in runtimes.values():
             if runtime["device_id"] == device_id:
                 return runtime
-        raise HomeAssistantError(f"Tastierino non configurato: {device_id}")
+        raise _err("unknown_device", device_id=device_id)
     if len(runtimes) == 1:
         return next(iter(runtimes.values()))
     if not runtimes:
-        raise HomeAssistantError("Nessun tastierino configurato")
-    raise HomeAssistantError("Ci sono più tastierini: indica device_id")
+        raise _err("no_keypads")
+    raise _err("device_id_required")
 
 
 def _update_sensor(rt: dict):
@@ -290,16 +300,14 @@ def _verified(rt: dict, lockout_name: str, expected: str, given: str) -> dict:
     return verify_pin(rt["lockouts"][lockout_name], expected, given)
 
 
-def _require_valid(result: dict, label: str):
-    """Turn a failed PIN check into a HomeAssistantError with a clear message."""
+def _require_valid(result: dict, which: str):
+    """Turn a failed PIN check into a translated HomeAssistantError. which: "admin" or "operator"."""
     if result.get("not_set"):
-        raise HomeAssistantError(f"Il {label} non è ancora impostato: impostalo prima")
+        raise _err(f"{which}_pin_not_set")
     if result.get("locked_out"):
-        raise HomeAssistantError(
-            f"Troppi tentativi errati. Riprova tra {result.get('seconds_left', 0)} secondi"
-        )
+        raise _err("pin_locked_out", seconds_left=result.get("seconds_left", 0))
     if not result.get("valid"):
-        raise HomeAssistantError(f"{label.capitalize()} non corretto")
+        raise _err(f"{which}_pin_wrong")
 
 
 async def _set_system_pin(hass: HomeAssistant, rt: dict, call: ServiceCall, which: str):
@@ -308,15 +316,15 @@ async def _set_system_pin(hass: HomeAssistant, rt: dict, call: ServiceCall, whic
     new_pin = str(call.data.get("new_pin", "")).strip()
     error = check_pin_format(new_pin)
     if error:
-        raise HomeAssistantError(error)
+        raise _err(error)
     other = db.operator_pin if which == "admin" else db.admin_pin
     if new_pin == other:
-        raise HomeAssistantError("Il PIN admin e il PIN operatore devono essere diversi")
+        raise _err("system_pins_must_differ")
 
     current = db.admin_pin if which == "admin" else db.operator_pin
     if current:
         given = str(call.data.get("current_pin", "")).strip()
-        _require_valid(_verified(rt, which, current, given), f"PIN {which}")
+        _require_valid(_verified(rt, which, current, given), which)
 
     if which == "admin":
         db.admin_pin = new_pin
@@ -330,13 +338,13 @@ async def _set_system_pin(hass: HomeAssistant, rt: dict, call: ServiceCall, whic
 async def _set_installer_mode(hass: HomeAssistant, rt: dict, call: ServiceCall):
     """Start or stop installer mode (needs the operator PIN)."""
     db: AccessDatabase = rt["db"]
-    _require_valid(_verified(rt, "operator", db.operator_pin, str(call.data.get("pin", ""))), "PIN operatore")
+    _require_valid(_verified(rt, "operator", db.operator_pin, str(call.data.get("pin", ""))), "operator")
     try:
         minutes = int(call.data.get("minutes", 0))
     except (TypeError, ValueError) as error:
-        raise HomeAssistantError("I minuti devono essere un numero") from error
+        raise _err("installer_minutes_not_number") from error
     if minutes < 0 or minutes > INSTALLER_MODE_MAX_MINUTES:
-        raise HomeAssistantError(f"I minuti devono essere tra 0 e {INSTALLER_MODE_MAX_MINUTES}")
+        raise _err("installer_minutes_range", max=INSTALLER_MODE_MAX_MINUTES)
 
     rt["installer_until"] = time.time() + minutes * 60 if minutes else 0.0
     if rt.get("installer_timer"):
@@ -489,19 +497,19 @@ async def _svc_add_user(hass, rt, call):
     pin = str(call.data.get(ATTR_USER_PIN, "")).strip()
     rfid = str(call.data.get(ATTR_USER_RFID, "")).strip().upper()
     if not pin and not rfid:
-        raise HomeAssistantError("Inserisci almeno un PIN o un codice RFID")
+        raise _err("credential_required")
     error = (check_pin_format(pin) if pin else "") or check_rfid_format(rfid)
     if error:
-        raise HomeAssistantError(error)
+        raise _err(error)
     error = db.check_credentials(pin=pin, rfid=rfid)
     if error:
-        raise HomeAssistantError(error)
+        raise _err(error)
     try:
         window = parse_access_window(
             call.data.get("valid_from", ""), call.data.get("valid_until", ""), call.data.get("max_uses", 0),
         )
     except ValueError as error:
-        raise HomeAssistantError(str(error)) from error
+        raise _err(str(error)) from error
 
     user = AccessUser(
         user_id=str(call.data.get(ATTR_USER_ID, "")),
@@ -511,9 +519,9 @@ async def _svc_add_user(hass, rt, call):
         **window,
     )
     if not user.user_id or not user.user_name:
-        raise HomeAssistantError("Nome e identificativo utente sono obbligatori")
+        raise _err("user_name_required")
     if not db.add_user(user):
-        raise HomeAssistantError(f"Utente già esistente: {user.user_id}")
+        raise _err("user_exists", user_id=user.user_id)
     await _save(hass, rt)
     _update_sensor(rt)
     hass.bus.async_fire(EVENT_USER_ADDED, {ATTR_USER_ID: user.user_id, ATTR_USER_NAME: user.user_name,
@@ -523,7 +531,7 @@ async def _svc_add_user(hass, rt, call):
 async def _svc_remove_user(hass, rt, call):
     user_id = call.data.get(ATTR_USER_ID)
     if not rt["db"].remove_user(user_id):
-        raise HomeAssistantError(f"Utente non trovato: {user_id}")
+        raise _err("user_not_found", user_id=user_id)
     await _save(hass, rt)
     _update_sensor(rt)
     hass.bus.async_fire(EVENT_USER_REMOVED, {ATTR_USER_ID: user_id, ATTR_DEVICE_ID: rt["device_id"]})
@@ -534,17 +542,17 @@ async def _svc_update_user(hass, rt, call):
     user_id = call.data.get(ATTR_USER_ID)
     user = db.get_user(user_id)
     if not user:
-        raise HomeAssistantError(f"Utente non trovato: {user_id}")
+        raise _err("user_not_found", user_id=user_id)
     pin = str(call.data.get(ATTR_USER_PIN, "") or "").strip()
     rfid = str(call.data.get(ATTR_USER_RFID, "") or "").strip().upper()
     if pin:
         error = check_pin_format(pin) or db.check_credentials(pin=pin, exclude_user_id=user_id)
         if error:
-            raise HomeAssistantError(error)
+            raise _err(error)
     if rfid:
         error = check_rfid_format(rfid) or db.check_credentials(rfid=rfid, exclude_user_id=user_id)
         if error:
-            raise HomeAssistantError(error)
+            raise _err(error)
     changes = {"user_name": call.data.get(ATTR_USER_NAME, ""), "pin": pin, "rfid": rfid}
     if "enabled" in call.data:
         changes["enabled"] = call.data["enabled"]
@@ -554,7 +562,7 @@ async def _svc_update_user(hass, rt, call):
                 call.data.get("valid_from", ""), call.data.get("valid_until", ""), call.data.get("max_uses", 0),
             ))
         except ValueError as error:
-            raise HomeAssistantError(str(error)) from error
+            raise _err(str(error)) from error
     db.update_user(user_id, changes)
     await _save(hass, rt)
     _update_sensor(rt)
@@ -564,11 +572,11 @@ async def _svc_add_action(hass, rt, call):
     user_id = call.data.get(ATTR_USER_ID)
     user = rt["db"].get_user(user_id)
     if not user:
-        raise HomeAssistantError(f"Utente non trovato: {user_id}")
+        raise _err("user_not_found", user_id=user_id)
     keypad_action = str(call.data.get("keypad_action", "") or "any")
     error = check_keypad_action(keypad_action)
     if error:
-        raise HomeAssistantError(error)
+        raise _err(error)
     _check_action_target(call)
     user.actions.append(AccessAction(
         entity_id=call.data.get(ATTR_ACTION_ENTITY, ""),
@@ -588,11 +596,11 @@ async def _svc_remove_action(hass, rt, call):
     action_name = call.data.get("action_name", "")
     user = rt["db"].get_user(user_id)
     if not user:
-        raise HomeAssistantError(f"Utente non trovato: {user_id}")
+        raise _err("user_not_found", user_id=user_id)
     before = len(user.actions)
     user.actions = [a for a in user.actions if a.action_name != action_name]
     if len(user.actions) == before:
-        raise HomeAssistantError(f"Azione non trovata: {action_name}")
+        raise _err("action_not_found", action_name=action_name)
     await _save(hass, rt)
     _update_sensor(rt)
 
@@ -600,7 +608,7 @@ async def _svc_remove_action(hass, rt, call):
 async def _svc_validate_access(hass, rt, call):
     code = str(call.data.get(ATTR_USER_PIN, "") or call.data.get(ATTR_USER_RFID, "")).strip()
     if not code:
-        raise HomeAssistantError("Inserisci un PIN o un codice RFID")
+        raise _err("code_required")
     await _mqtt_validate(hass, rt, code, "")
 
 
@@ -618,7 +626,7 @@ async def _svc_set_operator_pin(hass, rt, call):
 
 async def _svc_clear_tamper_lock(hass, rt, call):
     db: AccessDatabase = rt["db"]
-    _require_valid(_verified(rt, "operator", db.operator_pin, str(call.data.get("pin", ""))), "PIN operatore")
+    _require_valid(_verified(rt, "operator", db.operator_pin, str(call.data.get("pin", ""))), "operator")
     rt["keypad_locked_by_tamper"] = False
     _update_sensor(rt)
     hass.bus.async_fire("rfid_tamper_unlocked", {"device_id": rt["device_id"], "source": "operator_card"})
@@ -645,7 +653,7 @@ def _verification_response(result: dict) -> dict:
 async def _svc_test_access_code(hass, rt, call):
     """Operator menu: say which user a code belongs to, without running actions."""
     db: AccessDatabase = rt["db"]
-    _require_valid(_verified(rt, "operator", db.operator_pin, str(call.data.get("operator_pin", ""))), "PIN operatore")
+    _require_valid(_verified(rt, "operator", db.operator_pin, str(call.data.get("operator_pin", ""))), "operator")
     code = str(call.data.get("code", "")).strip()
     user = _find_user(rt, code) if code else None
     if not user:
@@ -660,11 +668,11 @@ async def _svc_set_installer_mode(hass, rt, call):
 async def _svc_get_user_pin(hass, rt, call):
     """Card: show a user's PIN. Needs the admin PIN and counts wrong tries like the other checks."""
     db: AccessDatabase = rt["db"]
-    _require_valid(_verified(rt, "admin", db.admin_pin, str(call.data.get("admin_pin", ""))), "PIN admin")
+    _require_valid(_verified(rt, "admin", db.admin_pin, str(call.data.get("admin_pin", ""))), "admin")
     user_id = call.data.get(ATTR_USER_ID)
     user = db.get_user(user_id)
     if not user:
-        raise HomeAssistantError(f"Utente non trovato: {user_id}")
+        raise _err("user_not_found", user_id=user_id)
     return {"user_id": user_id, "pin": user.pin}
 
 
@@ -686,7 +694,7 @@ async def _svc_read_card(hass, rt, call):
     try:
         timeout = int(call.data.get("timeout", DEFAULT_CARD_TIMEOUT))
     except (TypeError, ValueError) as error:
-        raise HomeAssistantError("Il timeout deve essere un numero di secondi") from error
+        raise _err("timeout_not_number") from error
     timeout = max(1, min(MAX_CARD_TIMEOUT, timeout))
     waiter = asyncio.get_running_loop().create_future()
     rt["card_waiters"].append(waiter)
@@ -705,10 +713,10 @@ async def _svc_add_sos_action(hass, rt, call):
     db: AccessDatabase = rt["db"]
     action_name = str(call.data.get("action_name", "") or "").strip()
     if not action_name:
-        raise HomeAssistantError("Dai un nome all'azione SOS")
+        raise _err("sos_name_required")
     _check_action_target(call)
     if any(a.action_name == action_name for a in db.sos_actions):
-        raise HomeAssistantError(f"Esiste già un'azione SOS con questo nome: {action_name}")
+        raise _err("sos_action_exists", action_name=action_name)
     db.sos_actions.append(AccessAction(
         entity_id=call.data.get(ATTR_ACTION_ENTITY, ""),
         service=call.data.get(ATTR_ACTION_SERVICE, ""),
@@ -725,7 +733,7 @@ async def _svc_remove_sos_action(hass, rt, call):
     before = len(db.sos_actions)
     db.sos_actions = [a for a in db.sos_actions if a.action_name != action_name]
     if len(db.sos_actions) == before:
-        raise HomeAssistantError(f"Azione SOS non trovata: {action_name}")
+        raise _err("sos_action_not_found", action_name=action_name)
     await _save(hass, rt)
     _update_sensor(rt)
 
@@ -739,26 +747,26 @@ async def _svc_copy_user(hass, rt, call):
     user_id = call.data.get(ATTR_USER_ID)
     user = rt["db"].get_user(user_id)
     if not user:
-        raise HomeAssistantError(f"Utente non trovato: {user_id}")
+        raise _err("user_not_found", user_id=user_id)
     target_id = str(call.data.get("target_device_id", "") or "").strip()
     if not target_id:
-        raise HomeAssistantError("Indica il tastierino di destinazione")
+        raise _err("copy_target_required")
     if target_id == rt["device_id"]:
-        raise HomeAssistantError("Il tastierino di destinazione è quello da cui copi")
+        raise _err("copy_same_keypad")
     target = next((r for r in _runtimes(hass).values() if r["device_id"] == target_id), None)
     if target is None:
-        raise HomeAssistantError(f"Tastierino non configurato: {target_id}")
+        raise _err("unknown_device", device_id=target_id)
 
     target_db: AccessDatabase = target["db"]
     _require_valid(
         _verified(target, "admin", target_db.admin_pin, str(call.data.get("admin_pin", ""))),
-        f"PIN admin di {target_id}",
+        "admin",
     )
     if target_db.get_user(user_id):
-        raise HomeAssistantError(f"Su {target_id} esiste già un utente con questo identificativo")
+        raise _err("copy_user_exists", target_id=target_id)
     error = target_db.check_credentials(pin=user.pin, rfid=user.rfid)
     if error:
-        raise HomeAssistantError(f"Su {target_id}: {error}")
+        raise _err(error)
 
     target_db.add_user(AccessUser(
         user_id=user.user_id,
@@ -819,7 +827,7 @@ async def _discover_keypads(hass: HomeAssistant) -> dict:
     try:
         unsubscribe = await mqtt.async_subscribe(hass, ZIGBEE_DEVICES_TOPIC, _on_devices, qos=0)
     except Exception as error:
-        raise HomeAssistantError(f"MQTT non disponibile: {error}") from error
+        raise _err("mqtt_unavailable", reason=str(error)) from error
     try:
         await asyncio.wait_for(got_list.wait(), timeout=DISCOVERY_TIMEOUT_SECONDS)
     except asyncio.TimeoutError:

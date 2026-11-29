@@ -6,6 +6,9 @@
  * I PIN non restano nella pagina: si digitano su un tastierino a schermo e
  * vengono verificati dal server. Il PIN di un utente si vede solo dopo aver
  * digitato il PIN admin.
+ *
+ * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
+ * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
 const RFID_CARD_VERSION = '1.4.0';
 
@@ -104,6 +107,7 @@ input.field, select.field {
 .chip.on { background: var(--primary-color, #1557b0); border-color: var(--primary-color, #1557b0); color: #fff; }
 .act { min-height: 60px; border-radius: 14px; padding: 10px 14px; display: flex; align-items: center; gap: 12px; font: inherit; color: inherit; cursor: pointer; background: var(--card-background-color, #fff); border: 1px solid var(--divider-color, #e3e7ec); width: 100%; box-sizing: border-box; text-align: left; }
 .act.on { border: 2px solid var(--primary-color, #1557b0); background: rgba(21,87,176,.08); }
+.act:disabled { opacity: .55; cursor: default; }
 .box { width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0; box-sizing: border-box; border: 2px solid var(--secondary-text-color, #9aa4b0); }
 .act.on .box { background: var(--primary-color, #1557b0); border-color: var(--primary-color, #1557b0); }
 .dur { min-height: 44px; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; background: var(--card-background-color, #fff); color: inherit; border: 1px solid var(--divider-color, #e8d3b5); }
@@ -123,20 +127,765 @@ input.field, select.field {
 .kp span { line-height: 1.1; text-align: center; }
 .kp.on { border: 2px solid var(--primary-color, #1557b0); background: rgba(21,87,176,.14); font-weight: 700; }
 .pinline { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.kp-switch { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
-.act:disabled { opacity: .55; cursor: default; }
 .pinline b { font-size: 18px; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
+.kp-switch { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 `;
 
 const RFID_AVATAR_COLORS = ['#1557b0', '#6a1b9a', '#00695c', '#ad1457', '#e65100', '#7a3e00', '#5b6470'];
 
+// ---------------------------------------------------------------- lingue
+// MULTI-I18N-BEGIN
+const RFID_LANGS = ['en', 'it', 'de'];
+
+const RFID_I18N = {
+  en: {
+    'card.default_title': 'Access Control',
+    'footer': 'RFID Access Control v{version}',
+    'loading': 'Loading…',
+    'error.entity_required': 'Set "entity" to the sensor of the RFID Access Control integration',
+    'lock_exit': 'Lock and exit',
+    'back': 'Back',
+    'status.tamper_open_title': 'Cover open',
+    'status.tamper_locked_title': 'Locked after the cover was opened',
+    'status.no_codes': 'The keypad accepts no code.',
+    'status.installer_title': 'Installer mode active',
+    'status.installer_text': 'The keypad works even with the cover open.',
+    'status.locked_title': 'Too many wrong codes',
+    'status.locked_text': 'Try again in {seconds} seconds.',
+    'status.ok_title': 'All good',
+    'status.ok_text': 'The keypad accepts codes.',
+    'keypad.switch_aria': 'Keypad',
+    'keypad.already_added': 'already added',
+    'keypad.disarm': 'Unlock padlock',
+    'keypad.arm_all_zones': 'Lock padlock',
+    'keypad.arm_day_zones': 'Home',
+    'keypad.arm_night_zones': 'Night',
+    'keypad.any': 'Any key',
+    'setup.title': 'Initial setup',
+    'setup.text_both': 'Choose the admin PIN and the operator PIN of this keypad. Do not use example values.',
+    'setup.text_operator': 'Choose the operator PIN of this keypad. Do not use example values.',
+    'setup.button_both': 'Set the PINs',
+    'setup.button_operator': 'Set the operator PIN',
+    'home.stat': 'active users out of {total}',
+    'home.view_alarm': 'View alarm',
+    'home.manage': 'Manage users',
+    'home.manage_sub': 'Add, edit, disable',
+    'home.operator': 'Operator menu',
+    'home.operator_sub': 'Cover, installer, test a code',
+    'home.last_access': 'Last access',
+    'tamper.title': 'Cover alarm',
+    'tamper.reactivate': 'To re-enable it',
+    'tamper.step1': 'Close the cover',
+    'tamper.step1_open': 'The sensor still sees it open',
+    'tamper.step1_closed': 'The sensor sees the cover closed',
+    'tamper.step2': 'Unlock with the operator PIN',
+    'tamper.step2_text': 'On the keypad: operator PIN, then ARM ALL. Or from here.',
+    'tamper.unlock_here': 'Unlock from here',
+    'users.title': 'Users {count}',
+    'users.search_placeholder': 'Search by name',
+    'users.search_aria': 'Search by name',
+    'users.none_match': 'No user with this name.',
+    'users.none': 'No user. Press "New user".',
+    'users.new': 'New user',
+    'users.change_admin': 'Change admin PIN',
+    'users.switch_on': 'Active',
+    'users.switch_off': 'Disabled',
+    'users.saved': 'Changes saved.',
+    'users.created': 'User "{name}" created.',
+    'users.deleted': 'User "{name}" deleted.',
+    'users.save_failed': 'Save failed',
+    'users.delete_failed': 'Delete failed',
+    'users.op_failed': 'Operation failed',
+    'users.name_required': 'Enter the name.',
+    'users.pin_or_card': 'Enter a PIN or read a card.',
+    'users.pin_length': 'The PIN must have 4 to 8 digits.',
+    'users.until_after': 'The end date must be after the start date.',
+    'users.read_card_ok': 'Card read.',
+    'users.read_card_none': 'No card read in {seconds} seconds. Try again.',
+    'users.read_failed': 'Reading failed',
+    'users.choose_entity': 'Choose an entity.',
+    'users.format_error': 'Write the service as domain.service.',
+    'tag.pin': 'PIN',
+    'tag.rfid': 'Card',
+    'tag.temp_until': 'until {date}',
+    'tag.temp': 'temporary',
+    'tag.off': 'Disabled',
+    'newuser.title_new': 'New user',
+    'newuser.title_edit': 'Edit: {name}',
+    'step.who': 'Who',
+    'step.how': 'How they enter',
+    'step.what': 'What happens',
+    'newuser.name_label': 'What is their name?',
+    'newuser.name_placeholder': 'e.g. Mario Rossi',
+    'newuser.name_hint': 'The name appears in the log and in notifications.',
+    'newuser.next': 'Next',
+    'newuser.save_edit': 'Save changes',
+    'newuser.save_new': 'Create user',
+    'entry.current_pin': 'Current PIN',
+    'entry.no_pin': 'This user has no PIN.',
+    'entry.show_pin': 'Show the PIN',
+    'entry.hide_pin': 'Hide the PIN',
+    'entry.pin_to_type': 'PIN to type',
+    'entry.keep_pin': '(leave empty to keep it)',
+    'entry.pin_hint': '4 to 8 digits. It must differ from the other users.',
+    'entry.card_label': 'Card or key fob',
+    'entry.optional': '(optional)',
+    'entry.listening': 'Listening… hold the card to the keypad',
+    'entry.read_card': 'Read card from the keypad',
+    'entry.rfid_placeholder': 'RFID code (or read it)',
+    'entry.rfid_set': 'Card set ····{hint}: leave empty to keep it',
+    'entry.temp_title': 'Temporary access',
+    'entry.temp_sub': 'For guests, couriers, companies',
+    'entry.switch_aria': 'Temporary access',
+    'entry.from': 'From',
+    'entry.until': 'To',
+    'entry.uses': 'Number of accesses',
+    'actions.title': 'When they come in, what happens?',
+    'actions.none': 'No action available: there are no lights, locks or scripts in Home Assistant.',
+    'actions.picker_aria': 'Which keypad button triggers {title}',
+    'actions.key_aria': 'Button: {label}',
+    'actions.entity': 'Entity',
+    'actions.service': 'Service',
+    'actions.name': 'Name',
+    'actions.choose': '— Choose —',
+    'actions.service_placeholder': 'e.g. light.turn_on',
+    'actions.name_placeholder': 'e.g. Open the gate',
+    'actions.custom_open': 'Custom action',
+    'actions.add': 'Add',
+    'actions.cancel': 'Cancel',
+    'actions.custom_default_title': '{service} on {entity}',
+    'verb.open': 'Open',
+    'verb.on': 'Turn on',
+    'verb.activate': 'Activate',
+    'verb.run': 'Start',
+    'preset.title': '{verb} {name}',
+    'delete.ask': 'Delete user',
+    'delete.confirm_title': 'Delete {name}?',
+    'delete.cannot_undo': 'This cannot be undone.',
+    'delete.yes': 'Yes, delete',
+    'copy.title': 'Copy to another keypad',
+    'copy.text': 'Copies the saved user: name, PIN, card and actions. Check the actions: the entities may differ on the other keypad.',
+    'copy.keypad': 'Keypad',
+    'copy.start': 'Copy',
+    'copy.done': 'User "{name}" copied to {keypad}. Check its actions: they may differ.',
+    'copy.target_title': 'Admin PIN of the target keypad',
+    'copy.target_sub': 'Of the keypad {keypad}',
+    'addkp.title': 'Add keypad',
+    'addkp.discover_text': 'Reads the device list from Zigbee2MQTT. If the keypad does not appear, type it below.',
+    'addkp.discover': 'Find keypads',
+    'addkp.searching': 'Searching…',
+    'addkp.found': 'Found',
+    'addkp.none': 'No keypad found. Check that Zigbee2MQTT is running and the keypad is connected.',
+    'addkp.name_label': 'Keypad name',
+    'addkp.topic_label': 'MQTT topic',
+    'addkp.name_placeholder': 'e.g. keypad_garage',
+    'addkp.topic_placeholder': 'zigbee2mqtt/keypad_garage',
+    'addkp.create': 'Add keypad',
+    'addkp.need_name': 'Enter the keypad name.',
+    'addkp.need_topic': 'The topic must look like zigbee2mqtt/name.',
+    'addkp.created': 'Keypad "{name}" added. It appears in the keypads in a few seconds.',
+    'addkp.already': 'This keypad is already added.',
+    'addkp.check': 'Check the keypad name and topic.',
+    'addkp.cancelled': 'Adding cancelled.',
+    'addkp.failed': 'Adding failed',
+    'addkp.discover_failed': 'Search failed',
+    'sos.title': 'SOS button',
+    'sos.text': 'Global actions: they run with the SOS button, for everybody, even without a code.',
+    'sos.none': 'No SOS action: the SOS button only records the event.',
+    'sos.remove': 'Remove',
+    'sos.remove_aria': 'Remove {name}',
+    'sos.add_open': 'Add SOS action',
+    'sos.add': 'Add',
+    'sos.cancel': 'Cancel',
+    'sos.service_placeholder': 'e.g. siren.turn_on',
+    'sos.name_placeholder': 'e.g. Yard siren',
+    'sos.pick_entity': 'Choose an entity.',
+    'sos.service_format': 'Write the service as domain.service.',
+    'sos.added': 'SOS action added.',
+    'sos.removed': 'SOS action removed.',
+    'sos.op_failed': 'Operation failed',
+    'sos.default_name': 'SOS {entity}',
+    'operator.title': 'Operator menu',
+    'operator.status': 'Status',
+    'operator.cover': 'Cover',
+    'operator.cover_open': 'Open',
+    'operator.cover_closed': 'Closed',
+    'operator.antitamper': 'Tamper lock',
+    'operator.active': 'Active',
+    'operator.none': 'None',
+    'installer.title': 'Installer mode',
+    'installer.text': 'The keypad works even with the cover open.',
+    'installer.remaining': 'left',
+    'installer.stop': 'Stop now',
+    'installer.start': 'Activate for {minutes} minutes',
+    'installer.on_msg': 'Installer mode active for {minutes} minutes.',
+    'installer.off_msg': 'Installer mode off.',
+    'duration.minutes': '{minutes} min',
+    'test.title': 'Test a code',
+    'test.text': 'Tells whose it is, without opening anything.',
+    'test.button': 'Test',
+    'test.aria': 'Code to test',
+    'test.user_active': 'active user',
+    'test.user_inactive': 'not valid right now',
+    'test.none': 'No user with this code',
+    'test.failed': 'Test failed',
+    'operator.change_pin': 'Change operator PIN',
+    'pin.title.admin': 'Admin PIN',
+    'pin.sub.admin': 'To manage the users of this keypad',
+    'pin.title.operator': 'Operator PIN',
+    'pin.sub.operator': 'For the operator menu',
+    'pin.title.unlock': 'Operator PIN',
+    'pin.sub.unlock': 'To unlock the keypad after tamper',
+    'pin.title.newOperator': 'New operator PIN',
+    'pin.sub.newOperator': '4 to 8 digits',
+    'pin.title.confirmOperator': 'Repeat the operator PIN',
+    'pin.sub.confirmOperator': 'To confirm',
+    'pin.title.setupAdmin': 'Choose the admin PIN',
+    'pin.sub.setupAdmin': '4 to 8 digits. Do not use example values',
+    'pin.title.confirmAdmin': 'Repeat the admin PIN',
+    'pin.sub.confirmAdmin': 'To confirm',
+    'pin.title.setupOperator': 'Choose the operator PIN',
+    'pin.sub.setupOperator': '4 to 8 digits, different from the admin PIN',
+    'pin.title.confirmSetupOperator': 'Repeat the operator PIN',
+    'pin.sub.confirmSetupOperator': 'To confirm',
+    'pin.title.revealPin': 'Admin PIN',
+    'pin.sub.revealPin': 'To see this user\'s PIN',
+    'pin.title.changeAdminCurrent': 'Current admin PIN',
+    'pin.sub.changeAdminCurrent': 'To change it',
+    'pin.title.changeAdminNew': 'New admin PIN',
+    'pin.sub.changeAdminNew': '4 to 8 digits, different from the operator PIN',
+    'pin.title.changeAdminConfirm': 'Repeat the new admin PIN',
+    'pin.sub.changeAdminConfirm': 'To confirm',
+    'pin.title.copyUser': 'Admin PIN of the target keypad',
+    'pin.title.default': 'PIN',
+    'pin.enter': 'Enter',
+    'pin.delete_aria': 'Delete',
+    'pin.digits_aria': '{count} digits entered',
+    'pin.mismatch': 'The PINs do not match. Try again.',
+    'pin.admin_changed': 'Admin PIN changed.',
+    'pin.operator_changed': 'Operator PIN changed.',
+    'pin.admin_saved': 'Admin PIN saved.',
+    'pin.operator_saved': 'Operator PIN saved. The setup is complete.',
+    'pin.unlocked': 'Keypad unlocked. It accepts codes again.',
+    'pin.not_set_yet': 'PIN not set yet: complete the setup.',
+    'pin.wrong_admin': 'Admin PIN is not correct',
+    'pin.wrong_operator': 'Operator PIN is not correct',
+    'pin.locked': 'Too many wrong attempts. Try again in {seconds} seconds.',
+    'pin.op_failed': 'Operation failed',
+    'editor.entity': 'Keypad sensor',
+    'editor.title': 'Title',
+    'editor.lock_timeout': 'Minutes before automatic lock',
+    'editor.language': 'Language',
+    'editor.lang_auto': 'Automatic (Home Assistant)',
+  },
+  it: {
+    'card.default_title': 'Controllo Accessi',
+    'footer': 'RFID Access Control v{version}',
+    'loading': 'Caricamento…',
+    'error.entity_required': 'Indica "entity": il sensore dell\'integrazione RFID Access Control',
+    'lock_exit': 'Blocca e esci',
+    'back': 'Indietro',
+    'status.tamper_open_title': 'Coperchio aperto',
+    'status.tamper_locked_title': 'Bloccato dopo apertura coperchio',
+    'status.no_codes': 'Il tastierino non accetta nessun codice.',
+    'status.installer_title': 'Modalità installatore attiva',
+    'status.installer_text': 'Il tastierino funziona anche con il coperchio aperto.',
+    'status.locked_title': 'Troppi codici errati',
+    'status.locked_text': 'Riprova tra {seconds} secondi.',
+    'status.ok_title': 'Tutto a posto',
+    'status.ok_text': 'Il tastierino accetta i codici.',
+    'keypad.switch_aria': 'Tastierino',
+    'keypad.already_added': 'già aggiunto',
+    'keypad.disarm': 'Lucchetto aperto',
+    'keypad.arm_all_zones': 'Lucchetto chiuso',
+    'keypad.arm_day_zones': 'Casa',
+    'keypad.arm_night_zones': 'Luna',
+    'keypad.any': 'Qualsiasi tasto',
+    'setup.title': 'Configurazione iniziale',
+    'setup.text_both': 'Scegli il PIN admin e il PIN operatore di questo tastierino. Non usare valori di esempio.',
+    'setup.text_operator': 'Scegli il PIN operatore di questo tastierino. Non usare valori di esempio.',
+    'setup.button_both': 'Imposta i PIN',
+    'setup.button_operator': 'Imposta il PIN operatore',
+    'home.stat': 'utenti attivi su {total}',
+    'home.view_alarm': 'Vedi allarme',
+    'home.manage': 'Gestisci utenti',
+    'home.manage_sub': 'Aggiungi, modifica, disattiva',
+    'home.operator': 'Menu operatore',
+    'home.operator_sub': 'Coperchio, installatore, prova codice',
+    'home.last_access': 'Ultimi accessi',
+    'tamper.title': 'Allarme coperchio',
+    'tamper.reactivate': 'Per riattivarlo',
+    'tamper.step1': 'Chiudi il coperchio',
+    'tamper.step1_open': 'Il sensore lo vede ancora aperto',
+    'tamper.step1_closed': 'Il sensore vede il coperchio chiuso',
+    'tamper.step2': 'Sblocca con il PIN operatore',
+    'tamper.step2_text': 'Sul tastierino: PIN operatore, poi ARMA TUTTO. Oppure da qui.',
+    'tamper.unlock_here': 'Sblocca da qui',
+    'users.title': 'Utenti {count}',
+    'users.search_placeholder': 'Cerca per nome',
+    'users.search_aria': 'Cerca per nome',
+    'users.none_match': 'Nessun utente con questo nome.',
+    'users.none': 'Nessun utente. Premi "Nuovo utente".',
+    'users.new': 'Nuovo utente',
+    'users.change_admin': 'Cambia PIN admin',
+    'users.switch_on': 'Attivo',
+    'users.switch_off': 'Disattivato',
+    'users.saved': 'Modifiche salvate.',
+    'users.created': 'Utente "{name}" creato.',
+    'users.deleted': 'Utente "{name}" eliminato.',
+    'users.save_failed': 'Salvataggio non riuscito',
+    'users.delete_failed': 'Eliminazione non riuscita',
+    'users.op_failed': 'Operazione non riuscita',
+    'users.name_required': 'Inserisci il nome.',
+    'users.pin_or_card': 'Inserisci un PIN o leggi una tessera.',
+    'users.pin_length': 'Il PIN deve avere da 4 a 8 cifre.',
+    'users.until_after': 'La data di fine deve essere dopo quella di inizio.',
+    'users.read_card_ok': 'Tessera letta.',
+    'users.read_card_none': 'Nessuna tessera letta in {seconds} secondi. Riprova.',
+    'users.read_failed': 'Lettura non riuscita',
+    'users.choose_entity': 'Scegli un\'entità.',
+    'users.format_error': 'Scrivi il servizio nella forma dominio.servizio.',
+    'tag.pin': 'PIN',
+    'tag.rfid': 'Tessera',
+    'tag.temp_until': 'fino al {date}',
+    'tag.temp': 'temporaneo',
+    'tag.off': 'Disattivato',
+    'newuser.title_new': 'Nuovo utente',
+    'newuser.title_edit': 'Modifica: {name}',
+    'step.who': 'Chi è',
+    'step.how': 'Come entra',
+    'step.what': 'Cosa succede',
+    'newuser.name_label': 'Come si chiama?',
+    'newuser.name_placeholder': 'Es: Mario Rossi',
+    'newuser.name_hint': 'Il nome compare nel registro e nelle notifiche.',
+    'newuser.next': 'Avanti',
+    'newuser.save_edit': 'Salva modifiche',
+    'newuser.save_new': 'Crea utente',
+    'entry.current_pin': 'PIN attuale',
+    'entry.no_pin': 'Questo utente non ha un PIN.',
+    'entry.show_pin': 'Mostra il PIN',
+    'entry.hide_pin': 'Nascondi il PIN',
+    'entry.pin_to_type': 'PIN da digitare',
+    'entry.keep_pin': '(lascia vuoto per non cambiarlo)',
+    'entry.pin_hint': 'Da 4 a 8 cifre. Deve essere diverso dagli altri utenti.',
+    'entry.card_label': 'Tessera o portachiavi',
+    'entry.optional': '(facoltativo)',
+    'entry.listening': 'In ascolto… avvicina la tessera',
+    'entry.read_card': 'Leggi tessera dal tastierino',
+    'entry.rfid_placeholder': 'Codice RFID (oppure leggilo)',
+    'entry.rfid_set': 'Tessera impostata ····{hint}: lascia vuoto per non cambiarla',
+    'entry.temp_title': 'Accesso temporaneo',
+    'entry.temp_sub': 'Per ospiti, corrieri, ditte',
+    'entry.switch_aria': 'Accesso temporaneo',
+    'entry.from': 'Dal',
+    'entry.until': 'Al',
+    'entry.uses': 'Numero di accessi',
+    'actions.title': 'Quando entra, cosa succede?',
+    'actions.none': 'Nessuna azione disponibile: non ci sono luci, serrature o script in Home Assistant.',
+    'actions.picker_aria': 'Quale tasto attiva {title}',
+    'actions.key_aria': 'Tasto: {label}',
+    'actions.entity': 'Entità',
+    'actions.service': 'Servizio',
+    'actions.name': 'Nome',
+    'actions.choose': '— Scegli —',
+    'actions.service_placeholder': 'es: light.turn_on',
+    'actions.name_placeholder': 'Es: Apri il cancello',
+    'actions.custom_open': 'Azione personalizzata',
+    'actions.add': 'Aggiungi',
+    'actions.cancel': 'Annulla',
+    'actions.custom_default_title': '{service} su {entity}',
+    'verb.open': 'Apri',
+    'verb.on': 'Accendi',
+    'verb.activate': 'Attiva',
+    'verb.run': 'Avvia',
+    'preset.title': '{verb} {name}',
+    'delete.ask': 'Elimina utente',
+    'delete.confirm_title': 'Eliminare {name}?',
+    'delete.cannot_undo': 'Non si può annullare.',
+    'delete.yes': 'Sì, elimina',
+    'copy.title': 'Copia su altro tastierino',
+    'copy.text': 'Copia l\'utente com\'è salvato: nome, PIN, tessera e azioni. Controlla le azioni: le entità possono essere diverse sull\'altro tastierino.',
+    'copy.keypad': 'Tastierino',
+    'copy.start': 'Copia',
+    'copy.done': 'Utente "{name}" copiato su {keypad}. Controlla le sue azioni: possono essere diverse.',
+    'copy.target_title': 'PIN admin di destinazione',
+    'copy.target_sub': 'Del tastierino {keypad}',
+    'addkp.title': 'Aggiungi tastierino',
+    'addkp.discover_text': 'Legge l\'elenco dei dispositivi da Zigbee2MQTT. Se il tastierino non compare, scrivilo a mano qui sotto.',
+    'addkp.discover': 'Cerca tastierini',
+    'addkp.searching': 'Ricerca in corso…',
+    'addkp.found': 'Trovati',
+    'addkp.none': 'Nessun tastierino trovato. Controlla che Zigbee2MQTT sia acceso e il tastierino collegato.',
+    'addkp.name_label': 'Nome del tastierino',
+    'addkp.topic_label': 'Topic MQTT',
+    'addkp.name_placeholder': 'es: tastierino_garage',
+    'addkp.topic_placeholder': 'zigbee2mqtt/tastierino_garage',
+    'addkp.create': 'Aggiungi tastierino',
+    'addkp.need_name': 'Scrivi il nome del tastierino.',
+    'addkp.need_topic': 'Il topic deve avere la forma zigbee2mqtt/nome.',
+    'addkp.created': 'Tastierino "{name}" aggiunto. Compare tra i tastierini tra qualche secondo.',
+    'addkp.already': 'Questo tastierino è già aggiunto.',
+    'addkp.check': 'Controlla nome e topic del tastierino.',
+    'addkp.cancelled': 'Aggiunta annullata.',
+    'addkp.failed': 'Aggiunta non riuscita',
+    'addkp.discover_failed': 'Ricerca non riuscita',
+    'sos.title': 'Tasto SOS',
+    'sos.text': 'Azioni globali: partono con il tasto SOS, per tutti, anche senza codice.',
+    'sos.none': 'Nessuna azione SOS: il tasto SOS registra solo l\'evento.',
+    'sos.remove': 'Rimuovi',
+    'sos.remove_aria': 'Rimuovi {name}',
+    'sos.add_open': 'Aggiungi azione SOS',
+    'sos.add': 'Aggiungi',
+    'sos.cancel': 'Annulla',
+    'sos.service_placeholder': 'es: siren.turn_on',
+    'sos.name_placeholder': 'Es: Sirena cortile',
+    'sos.pick_entity': 'Scegli un\'entità.',
+    'sos.service_format': 'Scrivi il servizio nella forma dominio.servizio.',
+    'sos.added': 'Azione SOS aggiunta.',
+    'sos.removed': 'Azione SOS rimossa.',
+    'sos.op_failed': 'Operazione non riuscita',
+    'sos.default_name': 'SOS {entity}',
+    'operator.title': 'Menu operatore',
+    'operator.status': 'Stato',
+    'operator.cover': 'Coperchio',
+    'operator.cover_open': 'Aperto',
+    'operator.cover_closed': 'Chiuso',
+    'operator.antitamper': 'Blocco anti-manomissione',
+    'operator.active': 'Attivo',
+    'operator.none': 'Nessuno',
+    'installer.title': 'Modalità installatore',
+    'installer.text': 'Il tastierino funziona anche con il coperchio aperto.',
+    'installer.remaining': 'rimasti',
+    'installer.stop': 'Termina ora',
+    'installer.start': 'Attiva per {minutes} minuti',
+    'installer.on_msg': 'Modalità installatore attiva per {minutes} minuti.',
+    'installer.off_msg': 'Modalità installatore spenta.',
+    'duration.minutes': '{minutes} min',
+    'test.title': 'Prova un codice',
+    'test.text': 'Dice di chi è, senza aprire niente.',
+    'test.button': 'Prova',
+    'test.aria': 'Codice da provare',
+    'test.user_active': 'utente attivo',
+    'test.user_inactive': 'non valido adesso',
+    'test.none': 'Nessun utente con questo codice',
+    'test.failed': 'Prova non riuscita',
+    'operator.change_pin': 'Cambia PIN operatore',
+    'pin.title.admin': 'PIN admin',
+    'pin.sub.admin': 'Per gestire gli utenti del tastierino',
+    'pin.title.operator': 'PIN operatore',
+    'pin.sub.operator': 'Per il menu operatore',
+    'pin.title.unlock': 'PIN operatore',
+    'pin.sub.unlock': 'Per sbloccare il tastierino dopo il tamper',
+    'pin.title.newOperator': 'Nuovo PIN operatore',
+    'pin.sub.newOperator': 'Da 4 a 8 cifre',
+    'pin.title.confirmOperator': 'Ripeti il PIN operatore',
+    'pin.sub.confirmOperator': 'Per confermare',
+    'pin.title.setupAdmin': 'Scegli il PIN admin',
+    'pin.sub.setupAdmin': 'Da 4 a 8 cifre. Non usare valori di esempio',
+    'pin.title.confirmAdmin': 'Ripeti il PIN admin',
+    'pin.sub.confirmAdmin': 'Per confermare',
+    'pin.title.setupOperator': 'Scegli il PIN operatore',
+    'pin.sub.setupOperator': 'Da 4 a 8 cifre, diverso dal PIN admin',
+    'pin.title.confirmSetupOperator': 'Ripeti il PIN operatore',
+    'pin.sub.confirmSetupOperator': 'Per confermare',
+    'pin.title.revealPin': 'PIN admin',
+    'pin.sub.revealPin': 'Per vedere il PIN di questo utente',
+    'pin.title.changeAdminCurrent': 'PIN admin attuale',
+    'pin.sub.changeAdminCurrent': 'Per cambiarlo',
+    'pin.title.changeAdminNew': 'Nuovo PIN admin',
+    'pin.sub.changeAdminNew': 'Da 4 a 8 cifre, diverso dal PIN operatore',
+    'pin.title.changeAdminConfirm': 'Ripeti il nuovo PIN admin',
+    'pin.sub.changeAdminConfirm': 'Per confermare',
+    'pin.title.copyUser': 'PIN admin di destinazione',
+    'pin.title.default': 'PIN',
+    'pin.enter': 'Entra',
+    'pin.delete_aria': 'Cancella',
+    'pin.digits_aria': '{count} cifre inserite',
+    'pin.mismatch': 'I PIN non corrispondono. Riprova.',
+    'pin.admin_changed': 'PIN admin cambiato.',
+    'pin.operator_changed': 'PIN operatore cambiato.',
+    'pin.admin_saved': 'PIN admin salvato.',
+    'pin.operator_saved': 'PIN operatore salvato. La configurazione è completa.',
+    'pin.unlocked': 'Tastierino sbloccato. Ora accetta di nuovo i codici.',
+    'pin.not_set_yet': 'PIN non ancora impostato: completa la configurazione.',
+    'pin.wrong_admin': 'PIN admin non corretto',
+    'pin.wrong_operator': 'PIN operatore non corretto',
+    'pin.locked': 'Troppi tentativi errati. Riprova tra {seconds} secondi.',
+    'pin.op_failed': 'Operazione non riuscita',
+    'editor.entity': 'Sensore del tastierino',
+    'editor.title': 'Titolo',
+    'editor.lock_timeout': 'Minuti prima del blocco automatico',
+    'editor.language': 'Lingua',
+    'editor.lang_auto': 'Automatica (Home Assistant)',
+  },
+  de: {
+    'card.default_title': 'Zutrittskontrolle',
+    'footer': 'RFID-Zutrittskontrolle v{version}',
+    'loading': 'Wird geladen…',
+    'error.entity_required': 'Bitte "entity" auf den Sensor der RFID-Zutrittskontrolle setzen',
+    'lock_exit': 'Sperren und beenden',
+    'back': 'Zurück',
+    'status.tamper_open_title': 'Gehäuse offen',
+    'status.tamper_locked_title': 'Nach dem Öffnen des Gehäuses gesperrt',
+    'status.no_codes': 'Die Tastatur nimmt keinen Code an.',
+    'status.installer_title': 'Installateurmodus aktiv',
+    'status.installer_text': 'Die Tastatur funktioniert auch bei geöffnetem Gehäuse.',
+    'status.locked_title': 'Zu viele Fehlcodes',
+    'status.locked_text': 'Erneut versuchen in {seconds} Sekunden.',
+    'status.ok_title': 'Alles in Ordnung',
+    'status.ok_text': 'Die Tastatur nimmt Codes an.',
+    'keypad.switch_aria': 'Tastatur',
+    'keypad.already_added': 'bereits hinzugefügt',
+    'keypad.disarm': 'Schloss offen',
+    'keypad.arm_all_zones': 'Schloss zu',
+    'keypad.arm_day_zones': 'Zuhause',
+    'keypad.arm_night_zones': 'Nacht',
+    'keypad.any': 'Beliebige Taste',
+    'setup.title': 'Ersteinrichtung',
+    'setup.text_both': 'Lege die Admin-PIN und die Bediener-PIN dieser Tastatur fest. Keine Beispielwerte verwenden.',
+    'setup.text_operator': 'Lege die Bediener-PIN dieser Tastatur fest. Keine Beispielwerte verwenden.',
+    'setup.button_both': 'PINs festlegen',
+    'setup.button_operator': 'Bediener-PIN festlegen',
+    'home.stat': 'aktive Benutzer von {total}',
+    'home.view_alarm': 'Alarm anzeigen',
+    'home.manage': 'Benutzer verwalten',
+    'home.manage_sub': 'Hinzufügen, bearbeiten, deaktivieren',
+    'home.operator': 'Bediener-Menü',
+    'home.operator_sub': 'Gehäuse, Installateur, Code testen',
+    'home.last_access': 'Letzte Zugriffe',
+    'tamper.title': 'Gehäusealarm',
+    'tamper.reactivate': 'Zum Wiedereinschalten',
+    'tamper.step1': 'Gehäuse schließen',
+    'tamper.step1_open': 'Der Sensor meldet es weiterhin als offen',
+    'tamper.step1_closed': 'Der Sensor meldet das Gehäuse als geschlossen',
+    'tamper.step2': 'Mit der Bediener-PIN entsperren',
+    'tamper.step2_text': 'An der Tastatur: Bediener-PIN, dann ALLES SCHARF. Oder hier.',
+    'tamper.unlock_here': 'Hier entsperren',
+    'users.title': 'Benutzer {count}',
+    'users.search_placeholder': 'Nach Name suchen',
+    'users.search_aria': 'Nach Name suchen',
+    'users.none_match': 'Kein Benutzer mit diesem Namen.',
+    'users.none': 'Kein Benutzer. Drücke „Neuer Benutzer“.',
+    'users.new': 'Neuer Benutzer',
+    'users.change_admin': 'Admin-PIN ändern',
+    'users.switch_on': 'Aktiv',
+    'users.switch_off': 'Deaktiviert',
+    'users.saved': 'Änderungen gespeichert.',
+    'users.created': 'Benutzer „{name}“ angelegt.',
+    'users.deleted': 'Benutzer „{name}“ gelöscht.',
+    'users.save_failed': 'Speichern fehlgeschlagen',
+    'users.delete_failed': 'Löschen fehlgeschlagen',
+    'users.op_failed': 'Vorgang fehlgeschlagen',
+    'users.name_required': 'Bitte den Namen eingeben.',
+    'users.pin_or_card': 'Bitte eine PIN eingeben oder eine Karte einlesen.',
+    'users.pin_length': 'Die PIN muss 4 bis 8 Ziffern haben.',
+    'users.until_after': 'Das Enddatum muss nach dem Startdatum liegen.',
+    'users.read_card_ok': 'Karte gelesen.',
+    'users.read_card_none': 'Keine Karte in {seconds} Sekunden gelesen. Erneut versuchen.',
+    'users.read_failed': 'Lesen fehlgeschlagen',
+    'users.choose_entity': 'Bitte eine Entität auswählen.',
+    'users.format_error': 'Den Dienst in der Form bereich.dienst eingeben.',
+    'tag.pin': 'PIN',
+    'tag.rfid': 'Karte',
+    'tag.temp_until': 'bis {date}',
+    'tag.temp': 'befristet',
+    'tag.off': 'Deaktiviert',
+    'newuser.title_new': 'Neuer Benutzer',
+    'newuser.title_edit': 'Bearbeiten: {name}',
+    'step.who': 'Wer',
+    'step.how': 'Zugang',
+    'step.what': 'Aktion',
+    'newuser.name_label': 'Wie heißt die Person?',
+    'newuser.name_placeholder': 'z. B. Max Mustermann',
+    'newuser.name_hint': 'Der Name erscheint im Protokoll und in Benachrichtigungen.',
+    'newuser.next': 'Weiter',
+    'newuser.save_edit': 'Änderungen speichern',
+    'newuser.save_new': 'Benutzer anlegen',
+    'entry.current_pin': 'Aktuelle PIN',
+    'entry.no_pin': 'Dieser Benutzer hat keine PIN.',
+    'entry.show_pin': 'PIN anzeigen',
+    'entry.hide_pin': 'PIN verbergen',
+    'entry.pin_to_type': 'PIN eingeben',
+    'entry.keep_pin': '(leer lassen, um sie nicht zu ändern)',
+    'entry.pin_hint': '4 bis 8 Ziffern. Sie muss sich von den anderen Benutzern unterscheiden.',
+    'entry.card_label': 'Karte oder Schlüsselanhänger',
+    'entry.optional': '(optional)',
+    'entry.listening': 'Warte… Karte an die Tastatur halten',
+    'entry.read_card': 'Karte an der Tastatur lesen',
+    'entry.rfid_placeholder': 'RFID-Code (oder einlesen)',
+    'entry.rfid_set': 'Karte hinterlegt ····{hint}: leer lassen, um sie nicht zu ändern',
+    'entry.temp_title': 'Befristeter Zugang',
+    'entry.temp_sub': 'Für Gäste, Lieferdienste, Firmen',
+    'entry.switch_aria': 'Befristeter Zugang',
+    'entry.from': 'Ab',
+    'entry.until': 'Bis',
+    'entry.uses': 'Anzahl Zugänge',
+    'actions.title': 'Was passiert beim Eintreten?',
+    'actions.none': 'Keine Aktion verfügbar: In Home Assistant gibt es keine Lichter, Schlösser oder Skripte.',
+    'actions.picker_aria': 'Welche Taste {title} auslöst',
+    'actions.key_aria': 'Taste: {label}',
+    'actions.entity': 'Entität',
+    'actions.service': 'Dienst',
+    'actions.name': 'Name',
+    'actions.choose': '— Auswählen —',
+    'actions.service_placeholder': 'z. B. light.turn_on',
+    'actions.name_placeholder': 'z. B. Tor öffnen',
+    'actions.custom_open': 'Eigene Aktion',
+    'actions.add': 'Hinzufügen',
+    'actions.cancel': 'Abbrechen',
+    'actions.custom_default_title': '{service} auf {entity}',
+    'verb.open': 'Öffnen',
+    'verb.on': 'Einschalten',
+    'verb.activate': 'Aktivieren',
+    'verb.run': 'Starten',
+    'preset.title': '{verb} {name}',
+    'delete.ask': 'Benutzer löschen',
+    'delete.confirm_title': '{name} löschen?',
+    'delete.cannot_undo': 'Dies kann nicht rückgängig gemacht werden.',
+    'delete.yes': 'Ja, löschen',
+    'copy.title': 'Auf andere Tastatur kopieren',
+    'copy.text': 'Kopiert den gespeicherten Benutzer: Name, PIN, Karte und Aktionen. Prüfe die Aktionen: Die Entitäten können auf der anderen Tastatur anders sein.',
+    'copy.keypad': 'Tastatur',
+    'copy.start': 'Kopieren',
+    'copy.done': 'Benutzer „{name}“ auf {keypad} kopiert. Prüfe seine Aktionen: Sie können abweichen.',
+    'copy.target_title': 'Admin-PIN der Ziel-Tastatur',
+    'copy.target_sub': 'Für die Tastatur {keypad}',
+    'addkp.title': 'Tastatur hinzufügen',
+    'addkp.discover_text': 'Liest die Geräteliste aus Zigbee2MQTT. Erscheint die Tastatur nicht, unten von Hand eintragen.',
+    'addkp.discover': 'Tastaturen suchen',
+    'addkp.searching': 'Suche läuft…',
+    'addkp.found': 'Gefunden',
+    'addkp.none': 'Keine Tastatur gefunden. Prüfe, ob Zigbee2MQTT läuft und die Tastatur verbunden ist.',
+    'addkp.name_label': 'Name der Tastatur',
+    'addkp.topic_label': 'MQTT-Topic',
+    'addkp.name_placeholder': 'z. B. tastatur_garage',
+    'addkp.topic_placeholder': 'zigbee2mqtt/tastatur_garage',
+    'addkp.create': 'Tastatur hinzufügen',
+    'addkp.need_name': 'Bitte den Namen der Tastatur eingeben.',
+    'addkp.need_topic': 'Das Topic muss die Form zigbee2mqtt/name haben.',
+    'addkp.created': 'Tastatur „{name}“ hinzugefügt. Sie erscheint in wenigen Sekunden.',
+    'addkp.already': 'Diese Tastatur ist bereits hinzugefügt.',
+    'addkp.check': 'Name und Topic der Tastatur prüfen.',
+    'addkp.cancelled': 'Hinzufügen abgebrochen.',
+    'addkp.failed': 'Hinzufügen fehlgeschlagen',
+    'addkp.discover_failed': 'Suche fehlgeschlagen',
+    'sos.title': 'SOS-Taste',
+    'sos.text': 'Allgemeine Aktionen: laufen mit der SOS-Taste, für alle, auch ohne Code.',
+    'sos.none': 'Keine SOS-Aktion: die SOS-Taste protokolliert nur das Ereignis.',
+    'sos.remove': 'Entfernen',
+    'sos.remove_aria': '{name} entfernen',
+    'sos.add_open': 'SOS-Aktion hinzufügen',
+    'sos.add': 'Hinzufügen',
+    'sos.cancel': 'Abbrechen',
+    'sos.service_placeholder': 'z. B. siren.turn_on',
+    'sos.name_placeholder': 'z. B. Sirene Hof',
+    'sos.pick_entity': 'Bitte eine Entität auswählen.',
+    'sos.service_format': 'Den Dienst in der Form bereich.dienst eingeben.',
+    'sos.added': 'SOS-Aktion hinzugefügt.',
+    'sos.removed': 'SOS-Aktion entfernt.',
+    'sos.op_failed': 'Vorgang fehlgeschlagen',
+    'sos.default_name': 'SOS {entity}',
+    'operator.title': 'Bediener-Menü',
+    'operator.status': 'Status',
+    'operator.cover': 'Gehäuse',
+    'operator.cover_open': 'Offen',
+    'operator.cover_closed': 'Geschlossen',
+    'operator.antitamper': 'Manipulationsschutz',
+    'operator.active': 'Aktiv',
+    'operator.none': 'Keiner',
+    'installer.title': 'Installateurmodus',
+    'installer.text': 'Die Tastatur funktioniert auch bei geöffnetem Gehäuse.',
+    'installer.remaining': 'verbleibend',
+    'installer.stop': 'Jetzt beenden',
+    'installer.start': 'Für {minutes} Minuten aktivieren',
+    'installer.on_msg': 'Installateurmodus für {minutes} Minuten aktiv.',
+    'installer.off_msg': 'Installateurmodus aus.',
+    'duration.minutes': '{minutes} Min.',
+    'test.title': 'Code testen',
+    'test.text': 'Zeigt, wem der Code gehört, ohne etwas zu öffnen.',
+    'test.button': 'Testen',
+    'test.aria': 'Zu testender Code',
+    'test.user_active': 'aktiver Benutzer',
+    'test.user_inactive': 'im Moment nicht gültig',
+    'test.none': 'Kein Benutzer mit diesem Code',
+    'test.failed': 'Test fehlgeschlagen',
+    'operator.change_pin': 'Bediener-PIN ändern',
+    'pin.title.admin': 'Admin-PIN',
+    'pin.sub.admin': 'Zum Verwalten der Benutzer dieser Tastatur',
+    'pin.title.operator': 'Bediener-PIN',
+    'pin.sub.operator': 'Für das Bediener-Menü',
+    'pin.title.unlock': 'Bediener-PIN',
+    'pin.sub.unlock': 'Zum Entsperren der Tastatur nach Manipulation',
+    'pin.title.newOperator': 'Neue Bediener-PIN',
+    'pin.sub.newOperator': '4 bis 8 Ziffern',
+    'pin.title.confirmOperator': 'Bediener-PIN wiederholen',
+    'pin.sub.confirmOperator': 'Zur Bestätigung',
+    'pin.title.setupAdmin': 'Admin-PIN festlegen',
+    'pin.sub.setupAdmin': '4 bis 8 Ziffern. Keine Beispielwerte verwenden',
+    'pin.title.confirmAdmin': 'Admin-PIN wiederholen',
+    'pin.sub.confirmAdmin': 'Zur Bestätigung',
+    'pin.title.setupOperator': 'Bediener-PIN festlegen',
+    'pin.sub.setupOperator': '4 bis 8 Ziffern, anders als die Admin-PIN',
+    'pin.title.confirmSetupOperator': 'Bediener-PIN wiederholen',
+    'pin.sub.confirmSetupOperator': 'Zur Bestätigung',
+    'pin.title.revealPin': 'Admin-PIN',
+    'pin.sub.revealPin': 'Um die PIN dieses Benutzers zu sehen',
+    'pin.title.changeAdminCurrent': 'Aktuelle Admin-PIN',
+    'pin.sub.changeAdminCurrent': 'Zum Ändern',
+    'pin.title.changeAdminNew': 'Neue Admin-PIN',
+    'pin.sub.changeAdminNew': '4 bis 8 Ziffern, anders als die Bediener-PIN',
+    'pin.title.changeAdminConfirm': 'Neue Admin-PIN wiederholen',
+    'pin.sub.changeAdminConfirm': 'Zur Bestätigung',
+    'pin.title.copyUser': 'Admin-PIN der Ziel-Tastatur',
+    'pin.title.default': 'PIN',
+    'pin.enter': 'Bestätigen',
+    'pin.delete_aria': 'Löschen',
+    'pin.digits_aria': '{count} Ziffern eingegeben',
+    'pin.mismatch': 'Die PINs stimmen nicht überein. Bitte erneut versuchen.',
+    'pin.admin_changed': 'Admin-PIN geändert.',
+    'pin.operator_changed': 'Bediener-PIN geändert.',
+    'pin.admin_saved': 'Admin-PIN gespeichert.',
+    'pin.operator_saved': 'Bediener-PIN gespeichert. Die Einrichtung ist abgeschlossen.',
+    'pin.unlocked': 'Tastatur entsperrt. Sie nimmt wieder Codes an.',
+    'pin.not_set_yet': 'PIN noch nicht festgelegt: Einrichtung abschließen.',
+    'pin.wrong_admin': 'Admin-PIN ist falsch',
+    'pin.wrong_operator': 'Bediener-PIN ist falsch',
+    'pin.locked': 'Zu viele Fehlversuche. Erneut in {seconds} Sekunden versuchen.',
+    'pin.op_failed': 'Vorgang fehlgeschlagen',
+    'editor.entity': 'Sensor der Tastatur',
+    'editor.title': 'Titel',
+    'editor.lock_timeout': 'Minuten bis zur automatischen Sperre',
+    'editor.language': 'Sprache',
+    'editor.lang_auto': 'Automatisch (Home Assistant)',
+  },
+};
+
+function rfidPickLanguage(configLang, hassLang) {
+  const short = (value) => String(value || '').toLowerCase().split('-')[0];
+  const configured = short(configLang);
+  if (configured && configured !== 'auto') return RFID_LANGS.includes(configured) ? configured : 'en';
+  const fromHass = short(hassLang);
+  return RFID_LANGS.includes(fromHass) ? fromHass : 'en';
+}
+
+function rfidT(lang, key, vars) {
+  const table = RFID_I18N[lang] || RFID_I18N.en;
+  let text = table[key];
+  if (text === undefined) text = RFID_I18N.en[key];
+  if (text === undefined) return key;
+  return String(text).replace(/\{(\w+)\}/g, (match, name) => (
+    vars && vars[name] !== undefined ? String(vars[name]) : match
+  ));
+}
+// MULTI-I18N-END
+
 // Tasti del Develco KEPZB-110 (action di Zigbee2MQTT) e icona di ciascuno.
 const RFID_KEYPAD = [
-  { value: 'disarm', icon: 'unlock', label: 'Lucchetto aperto' },
-  { value: 'arm_all_zones', icon: 'lock', label: 'Lucchetto chiuso' },
-  { value: 'arm_day_zones', icon: 'home', label: 'Casa' },
-  { value: 'arm_night_zones', icon: 'moon', label: 'Luna' },
-  { value: 'any', icon: 'star', label: 'Qualsiasi tasto' },
+  { value: 'disarm', icon: 'unlock', labelKey: 'keypad.disarm' },
+  { value: 'arm_all_zones', icon: 'lock', labelKey: 'keypad.arm_all_zones' },
+  { value: 'arm_day_zones', icon: 'home', labelKey: 'keypad.arm_day_zones' },
+  { value: 'arm_night_zones', icon: 'moon', labelKey: 'keypad.arm_night_zones' },
+  { value: 'any', icon: 'star', labelKey: 'keypad.any' },
 ];
 
 function rfidKeypad(value) {
@@ -161,6 +910,15 @@ function rfidColor(name) {
 function rfidSlug(name) {
   return String(name || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'utente';
+}
+
+function rfidFormatDate(lang, value, withYear) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value || '');
+  const options = withYear
+    ? { day: '2-digit', month: '2-digit', year: 'numeric' }
+    : { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' };
+  return new Intl.DateTimeFormat(lang, options).format(d);
 }
 
 const RFID_ICON = {
@@ -238,6 +996,7 @@ class RFIDAccessControlCard extends HTMLElement {
     this._lockTimer = null;
     this._tickTimer = null;
     this._snapshot = '';
+    this._renderedLang = '';
     this._busy = false;
     this._instMinutes = 30;
     this._testResult = null;
@@ -262,14 +1021,23 @@ class RFIDAccessControlCard extends HTMLElement {
     this._clearTimers();
   }
 
+  static getConfigElement() {
+    return document.createElement('rfid-access-control-card-editor');
+  }
+
+  static getStubConfig() {
+    return { entity: '', title: '', language: 'auto', lock_timeout: 5 };
+  }
+
   setConfig(config) {
     if (!config || !config.entity) {
-      throw new Error('Indica "entity": il sensore dell\'integrazione RFID Access Control');
+      throw new Error(rfidT(rfidPickLanguage(config && config.language, null), 'error.entity_required'));
     }
     this.config = {
       entity: config.entity,
       device_id: config.device_id || null,
-      title: config.title || 'Controllo Accessi',
+      title: config.title || null,
+      language: config.language || 'auto',
       lock_timeout: Number(config.lock_timeout) || 5,
     };
     this._render();
@@ -280,14 +1048,31 @@ class RFIDAccessControlCard extends HTMLElement {
     const snapshot = this._statusSnapshot();
     const changed = snapshot !== this._snapshot;
     this._snapshot = snapshot;
+    const langChanged = this._lang() !== this._renderedLang;
 
-    // Ridisegna solo le schermate di stato: le altre non perdono ciò che l'utente sta scrivendo.
-    if (changed && (this._view === 'home' || this._view === 'tamper')) this._render();
+    // Lingua cambiata nel profilo: si ridisegna tutto. Altrimenti solo le schermate di stato.
+    if (langChanged) this._render();
+    else if (changed && (this._view === 'home' || this._view === 'tamper')) this._render();
     else if (!this.shadowRoot.innerHTML) this._render();
   }
 
   getCardSize() {
     return 8;
+  }
+
+  // ---------------------------------------------------------------- lingua e testi
+  _lang() {
+    const h = this._hass || {};
+    const hassLang = (h.locale && h.locale.language) || h.language;
+    return rfidPickLanguage(this.config && this.config.language, hassLang);
+  }
+
+  _t(key, vars) {
+    return rfidT(this._lang(), key, vars);
+  }
+
+  _title() {
+    return (this.config && this.config.title) || this._t('card.default_title');
   }
 
   // ---------------------------------------------------------------- dati
@@ -323,16 +1108,16 @@ class RFIDAccessControlCard extends HTMLElement {
   _status() {
     const a = this._attrs();
     if ((a.tamper_active || a.keypad_locked_by_tamper) && !a.installer_active) {
-      const title = a.tamper_active ? 'Coperchio aperto' : 'Bloccato dopo apertura coperchio';
-      return { kind: 'alarm', icon: 'alert', title, text: 'Il tastierino non accetta nessun codice.' };
+      const title = a.tamper_active ? this._t('status.tamper_open_title') : this._t('status.tamper_locked_title');
+      return { kind: 'alarm', icon: 'alert', title, text: this._t('status.no_codes') };
     }
     if (a.installer_active) {
-      return { kind: 'warn', icon: 'tool', title: 'Modalità installatore attiva', text: 'Il tastierino funziona anche con il coperchio aperto.' };
+      return { kind: 'warn', icon: 'tool', title: this._t('status.installer_title'), text: this._t('status.installer_text') };
     }
     if (a.locked_out) {
-      return { kind: 'warn', icon: 'alert', title: 'Troppi codici errati', text: `Riprova tra ${a.lockout_seconds_left || 60} secondi.` };
+      return { kind: 'warn', icon: 'alert', title: this._t('status.locked_title'), text: this._t('status.locked_text', { seconds: a.lockout_seconds_left || 60 }) };
     }
-    return { kind: 'ok', icon: 'check', title: 'Tutto a posto', text: 'Il tastierino accetta i codici.' };
+    return { kind: 'ok', icon: 'check', title: this._t('status.ok_title'), text: this._t('status.ok_text') };
   }
 
   _lastAccesses() {
@@ -363,10 +1148,10 @@ class RFIDAccessControlCard extends HTMLElement {
     return (response && response.response) || {};
   }
 
-  _pinFailure(result, fallback) {
-    if (result.locked_out) return `Troppi tentativi errati. Riprova tra ${result.seconds_left || 60} secondi.`;
-    if (result.not_set) return 'PIN non ancora impostato: completa la configurazione.';
-    return fallback;
+  _pinFailure(result, fallbackKey) {
+    if (result.locked_out) return this._t('pin.locked', { seconds: result.seconds_left || 60 });
+    if (result.not_set) return this._t('pin.not_set_yet');
+    return this._t(fallbackKey);
   }
 
   // ---------------------------------------------------------------- stato della card
@@ -421,23 +1206,13 @@ class RFIDAccessControlCard extends HTMLElement {
   }
 
   _pinTitle() {
-    const titles = {
-      admin: ['PIN admin', 'Per gestire gli utenti del tastierino'],
-      operator: ['PIN operatore', 'Per il menu operatore'],
-      unlock: ['PIN operatore', 'Per sbloccare il tastierino dopo il tamper'],
-      newOperator: ['Nuovo PIN operatore', 'Da 4 a 8 cifre'],
-      confirmOperator: ['Ripeti il PIN operatore', 'Per confermare'],
-      setupAdmin: ['Scegli il PIN admin', 'Da 4 a 8 cifre. Non usare valori di esempio'],
-      confirmAdmin: ['Ripeti il PIN admin', 'Per confermare'],
-      setupOperator: ['Scegli il PIN operatore', 'Da 4 a 8 cifre, diverso dal PIN admin'],
-      confirmSetupOperator: ['Ripeti il PIN operatore', 'Per confermare'],
-      revealPin: ['PIN admin', 'Per vedere il PIN di questo utente'],
-      changeAdminCurrent: ['PIN admin attuale', 'Per cambiarlo'],
-      changeAdminNew: ['Nuovo PIN admin', 'Da 4 a 8 cifre, diverso dal PIN operatore'],
-      changeAdminConfirm: ['Ripeti il nuovo PIN admin', 'Per confermare'],
-      copyUser: ['PIN admin di destinazione', `Del tastierino ${this._copyTargetLabel()}`],
-    };
-    return titles[this._pinPurpose] || ['PIN', ''];
+    const p = this._pinPurpose;
+    const known = ['admin', 'operator', 'unlock', 'newOperator', 'confirmOperator', 'setupAdmin', 'confirmAdmin',
+      'setupOperator', 'confirmSetupOperator', 'revealPin', 'changeAdminCurrent', 'changeAdminNew', 'changeAdminConfirm', 'copyUser'];
+    if (!known.includes(p)) return [this._t('pin.title.default'), ''];
+    const title = this._t(`pin.title.${p}`);
+    const sub = p === 'copyUser' ? this._t('copy.target_sub', { keypad: rfidKeypadLabel(this._copyTarget) }) : this._t(`pin.sub.${p}`);
+    return [title, sub];
   }
 
   _pinHtml() {
@@ -447,7 +1222,7 @@ class RFIDAccessControlCard extends HTMLElement {
     const dotHtml = Array.from({ length: dots }, (_, i) => `<span class="${i < n ? 'on' : ''}"></span>`).join('');
     const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map((k) => {
       if (k === '') return '<span></span>';
-      if (k === 'del') return `<button class="key fn" data-act="key-del" aria-label="Cancella" ${this._busy ? 'disabled' : ''}>⌫</button>`;
+      if (k === 'del') return `<button class="key fn" data-act="key-del" aria-label="${rfidEsc(this._t('pin.delete_aria'))}" ${this._busy ? 'disabled' : ''}>⌫</button>`;
       return `<button class="key" data-act="key" data-v="${k}" aria-label="${k}" ${this._busy ? 'disabled' : ''}>${k}</button>`;
     }).join('');
     const ready = n >= 4 && !this._busy;
@@ -455,10 +1230,10 @@ class RFIDAccessControlCard extends HTMLElement {
       ${this._topHtml(title, this._pinBack())}
       <div class="center">
         <div class="sub">${rfidEsc(sub)}</div>
-        <div class="dots" aria-label="${n} cifre inserite">${dotHtml}</div>
+        <div class="dots" aria-label="${rfidEsc(this._t('pin.digits_aria', { count: n }))}">${dotHtml}</div>
         ${this._pinError ? `<div class="msg err" role="alert">${rfidEsc(this._pinError)}</div>` : ''}
         <div class="keys">${keys}</div>
-        <button class="btn" data-act="pin-submit" ${ready ? '' : 'disabled'} style="max-width:300px;width:100%">Entra</button>
+        <button class="btn" data-act="pin-submit" ${ready ? '' : 'disabled'} style="max-width:300px;width:100%">${rfidEsc(this._t('pin.enter'))}</button>
       </div>`;
   }
 
@@ -480,13 +1255,13 @@ class RFIDAccessControlCard extends HTMLElement {
       const purpose = this._pinPurpose;
       if (purpose === 'admin') {
         const r = await this._resp('verify_admin_pin', { pin });
-        if (!r.valid) return this._pinFail(this._pinFailure(r, 'PIN admin non corretto'));
+        if (!r.valid) return this._pinFail(this._pinFailure(r, 'pin.wrong_admin'));
         this._unlocked = true;
         return this._go(this._pinTarget);
       }
       if (purpose === 'operator') {
         const r = await this._resp('verify_operator_pin', { pin });
-        if (!r.valid) return this._pinFail(this._pinFailure(r, 'PIN operatore non corretto'));
+        if (!r.valid) return this._pinFail(this._pinFailure(r, 'pin.wrong_operator'));
         this._operatorPin = pin;
         this._unlocked = true;
         return this._go('operator', { _pin: '' });
@@ -502,7 +1277,7 @@ class RFIDAccessControlCard extends HTMLElement {
       }
       if (purpose === 'changeAdminCurrent') {
         const r = await this._resp('verify_admin_pin', { pin });
-        if (!r.valid) return this._pinFail(this._pinFailure(r, 'PIN admin non corretto'));
+        if (!r.valid) return this._pinFail(this._pinFailure(r, 'pin.wrong_admin'));
         this._adminCurrent = pin;
         this._pin = '';
         return this._go('pin', { _pinPurpose: 'changeAdminNew' });
@@ -513,12 +1288,12 @@ class RFIDAccessControlCard extends HTMLElement {
         return this._go('pin', { _pinPurpose: 'changeAdminConfirm' });
       }
       if (purpose === 'changeAdminConfirm') {
-        if (pin !== this._adminNew) return this._pinFail('I PIN non corrispondono. Riprova.', 'changeAdminNew');
+        if (pin !== this._adminNew) return this._pinFail(this._t('pin.mismatch'), 'changeAdminNew');
         await this._call('set_admin_pin', { new_pin: pin, current_pin: this._adminCurrent });
         this._adminCurrent = '';
         this._adminNew = '';
         this._pin = '';
-        this._setMsg('PIN admin cambiato.', 'ok');
+        this._setMsg(this._t('pin.admin_changed'), 'ok');
         return this._go('users');
       }
       if (purpose === 'copyUser') {
@@ -529,13 +1304,13 @@ class RFIDAccessControlCard extends HTMLElement {
         this._draft = null;
         this._copyTarget = '';
         this._pin = '';
-        this._setMsg(`Utente "${name}" copiato su ${rfidKeypadLabel(target)}. Controlla le sue azioni: possono essere diverse.`, 'ok');
+        this._setMsg(this._t('copy.done', { name, keypad: rfidKeypadLabel(target) }), 'ok');
         return this._go('users');
       }
       if (purpose === 'unlock') {
         await this._call('clear_tamper_lock', { pin });
         this._operatorPin = pin;
-        this._setMsg('Tastierino sbloccato. Ora accetta di nuovo i codici.', 'ok');
+        this._setMsg(this._t('pin.unlocked'), 'ok');
         return this._go('home');
       }
       if (purpose === 'newOperator') {
@@ -544,10 +1319,10 @@ class RFIDAccessControlCard extends HTMLElement {
         return this._go('pin', { _pinPurpose: 'confirmOperator' });
       }
       if (purpose === 'confirmOperator') {
-        if (pin !== this._draft?.newOperator) return this._pinFail('I PIN non corrispondono. Riprova.', 'newOperator');
+        if (pin !== this._draft?.newOperator) return this._pinFail(this._t('pin.mismatch'), 'newOperator');
         await this._call('set_operator_pin', { new_pin: pin, current_pin: this._operatorPin });
         this._operatorPin = pin;
-        this._setMsg('PIN operatore cambiato.', 'ok');
+        this._setMsg(this._t('pin.operator_changed'), 'ok');
         return this._go('operator');
       }
       if (purpose === 'setupAdmin') {
@@ -556,11 +1331,11 @@ class RFIDAccessControlCard extends HTMLElement {
         return this._go('pin', { _pinPurpose: 'confirmAdmin' });
       }
       if (purpose === 'confirmAdmin') {
-        if (pin !== this._draft?.setupAdmin) return this._pinFail('I PIN non corrispondono. Riprova.', 'setupAdmin');
+        if (pin !== this._draft?.setupAdmin) return this._pinFail(this._t('pin.mismatch'), 'setupAdmin');
         await this._call('set_admin_pin', { new_pin: pin });
         this._draft = null;
         this._pin = '';
-        this._setMsg('PIN admin salvato.', 'ok');
+        this._setMsg(this._t('pin.admin_saved'), 'ok');
         return this._go('home');
       }
       if (purpose === 'setupOperator') {
@@ -569,15 +1344,15 @@ class RFIDAccessControlCard extends HTMLElement {
         return this._go('pin', { _pinPurpose: 'confirmSetupOperator' });
       }
       if (purpose === 'confirmSetupOperator') {
-        if (pin !== this._draft?.setupOperator) return this._pinFail('I PIN non corrispondono. Riprova.', 'setupOperator');
+        if (pin !== this._draft?.setupOperator) return this._pinFail(this._t('pin.mismatch'), 'setupOperator');
         await this._call('set_operator_pin', { new_pin: pin });
         this._draft = null;
         this._pin = '';
-        this._setMsg('PIN operatore salvato. La configurazione è completa.', 'ok');
+        this._setMsg(this._t('pin.operator_saved'), 'ok');
         return this._go('home');
       }
     } catch (err) {
-      this._pinFail(err.message || 'Operazione non riuscita');
+      this._pinFail(err.message || this._t('pin.op_failed'));
     } finally {
       this._busy = false;
     }
@@ -595,9 +1370,9 @@ class RFIDAccessControlCard extends HTMLElement {
   _topHtml(title, back) {
     return `
       <div class="top">
-        ${back ? `<button class="ib" data-act="go" data-v="${back}" aria-label="Indietro">${rfidIcon('back')}</button>` : ''}
+        ${back ? `<button class="ib" data-act="go" data-v="${back}" aria-label="${rfidEsc(this._t('back'))}">${rfidIcon('back')}</button>` : ''}
         <h1>${rfidEsc(title)}</h1>
-        ${this._unlocked && back !== 'home' ? `<button class="ib" data-act="lock" aria-label="Blocca e esci">${rfidIcon('lock', 20)}</button>` : ''}
+        ${this._unlocked && back !== 'home' ? `<button class="ib" data-act="lock" aria-label="${rfidEsc(this._t('lock_exit'))}">${rfidIcon('lock', 20)}</button>` : ''}
       </div>`;
   }
 
@@ -610,7 +1385,7 @@ class RFIDAccessControlCard extends HTMLElement {
     this._stopTick();
     let body;
     if (!this._hass) {
-      body = '<div class="loading">Caricamento…</div>';
+      body = `<div class="loading">${rfidEsc(this._t('loading'))}</div>`;
     } else if (this._view === 'pin') {
       body = this._pinHtml();
     } else if (this._view === 'tamper') {
@@ -626,11 +1401,12 @@ class RFIDAccessControlCard extends HTMLElement {
     } else {
       body = this._homeHtml();
     }
+    this._renderedLang = this._lang();
     this.shadowRoot.innerHTML = `
       <style>${RFID_CARD_CSS}</style>
       <div class="wrap">
         ${body}
-        <div class="foot">RFID Access Control v${RFID_CARD_VERSION}</div>
+        <div class="foot">${rfidEsc(this._t('footer', { version: RFID_CARD_VERSION }))}</div>
       </div>`;
     if (this._view === 'operator') this._startTick();
     if (this._view === 'newuser') this._focusDraft();
@@ -650,44 +1426,42 @@ class RFIDAccessControlCard extends HTMLElement {
     const active = users.filter((u) => u.access_status === 'active').length;
     const last = this._lastAccesses();
     return `
-      <div class="top"><h1>${rfidEsc(this.config.title)}</h1></div>
+      <div class="top"><h1>${rfidEsc(this._title())}</h1></div>
       ${this._keypadSwitchHtml()}
       <div class="stack">
         <div class="state ${st.kind}">
           <div class="dot">${rfidIcon(st.icon, 24)}</div>
           <div class="grow"><strong>${rfidEsc(st.title)}</strong><span class="sub">${rfidEsc(st.text)}</span></div>
         </div>
-        ${st.kind === 'alarm' ? `<button class="btn warn" data-act="go" data-v="tamper">Vedi allarme</button>` : ''}
-        <div class="stat" style="max-width:100%"><b>${active}</b><span class="sub">utenti attivi su ${users.length}</span></div>
+        ${st.kind === 'alarm' ? `<button class="btn warn" data-act="go" data-v="tamper">${rfidEsc(this._t('home.view_alarm'))}</button>` : ''}
+        <div class="stat" style="max-width:100%"><b>${active}</b><span class="sub">${rfidEsc(this._t('home.stat', { total: users.length }))}</span></div>
         ${this._msgHtml()}
-        <button class="btn" data-act="manage">${rfidIcon('key', 22)}<span class="btn-line">Gestisci utenti<small>Aggiungi, modifica, disattiva</small></span></button>
-        <button class="btn sec" data-act="operator-enter">${rfidIcon('tool', 22)}<span class="btn-line">Menu operatore<small>Coperchio, installatore, prova codice</small></span></button>
+        <button class="btn" data-act="manage">${rfidIcon('key', 22)}<span class="btn-line">${rfidEsc(this._t('home.manage'))}<small>${rfidEsc(this._t('home.manage_sub'))}</small></span></button>
+        <button class="btn sec" data-act="operator-enter">${rfidIcon('tool', 22)}<span class="btn-line">${rfidEsc(this._t('home.operator'))}<small>${rfidEsc(this._t('home.operator_sub'))}</small></span></button>
         ${last.length ? `
           <div class="card-box">
-            <div class="label" style="margin-bottom:6px">Ultimi accessi</div>
+            <div class="label" style="margin-bottom:6px">${rfidEsc(this._t('home.last_access'))}</div>
             ${last.map((u) => `<div class="row" style="padding:6px 0"><span class="grow">${rfidEsc(u.user_name)}</span><span class="sub">${rfidEsc(this._timeLabel(u.last_access))}</span></div>`).join('')}
           </div>` : ''}
       </div>`;
   }
 
   _timeLabel(iso) {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    return rfidFormatDate(this._lang(), iso, false);
   }
 
   _setupHtml() {
     const a = this._attrs();
     const adminMissing = !a.admin_pin_set;
     return `
-      <div class="top"><h1>${rfidEsc(this.config.title)}</h1></div>
+      <div class="top"><h1>${rfidEsc(this._title())}</h1></div>
       <div class="stack">
         <div class="state warn">
           <div class="dot">${rfidIcon('key', 24)}</div>
-          <div class="grow"><strong>Configurazione iniziale</strong><span class="sub">Scegli ${adminMissing ? 'il PIN admin e il PIN operatore' : 'il PIN operatore'} di questo tastierino. Non usare valori di esempio.</span></div>
+          <div class="grow"><strong>${rfidEsc(this._t('setup.title'))}</strong><span class="sub">${rfidEsc(this._t(adminMissing ? 'setup.text_both' : 'setup.text_operator'))}</span></div>
         </div>
         ${this._msgHtml()}
-        <button class="btn" data-act="setup">Imposta ${adminMissing ? 'i PIN' : 'il PIN operatore'}</button>
+        <button class="btn" data-act="setup">${rfidEsc(this._t(adminMissing ? 'setup.button_both' : 'setup.button_operator'))}</button>
       </div>`;
   }
 
@@ -696,25 +1470,25 @@ class RFIDAccessControlCard extends HTMLElement {
     const a = this._attrs();
     const open = !!a.tamper_active;
     return `
-      ${this._topHtml('Allarme coperchio', 'home')}
+      ${this._topHtml(this._t('tamper.title'), 'home')}
       <div class="stack">
         <div class="state alarm">
           <div class="dot">${rfidIcon('alert', 24)}</div>
-          <div class="grow"><strong>${open ? 'Coperchio aperto' : 'Bloccato dopo apertura coperchio'}</strong><span class="sub">Il tastierino non accetta nessun codice.</span></div>
+          <div class="grow"><strong>${rfidEsc(this._t(open ? 'status.tamper_open_title' : 'status.tamper_locked_title'))}</strong><span class="sub">${rfidEsc(this._t('status.no_codes'))}</span></div>
         </div>
-        <div class="label">Per riattivarlo</div>
+        <div class="label">${rfidEsc(this._t('tamper.reactivate'))}</div>
         <div class="card-box stack" style="gap:14px">
           <div class="row" style="align-items:flex-start">
             <span class="step-no" style="width:28px;height:28px;border-radius:50%;background:rgba(227,116,0,.22);color:var(--primary-text-color, #1b1f24);font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">1</span>
-            <div class="grow"><strong>Chiudi il coperchio</strong><div class="sub">${open ? 'Il sensore lo vede ancora aperto' : 'Il sensore vede il coperchio chiuso'}</div></div>
+            <div class="grow"><strong>${rfidEsc(this._t('tamper.step1'))}</strong><div class="sub">${rfidEsc(this._t(open ? 'tamper.step1_open' : 'tamper.step1_closed'))}</div></div>
           </div>
           <div class="row" style="align-items:flex-start">
             <span style="width:28px;height:28px;border-radius:50%;background:rgba(127,127,127,.18);font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0">2</span>
-            <div class="grow"><strong>Sblocca con il PIN operatore</strong><div class="sub">Sul tastierino: PIN operatore, poi ARMA TUTTO. Oppure da qui.</div></div>
+            <div class="grow"><strong>${rfidEsc(this._t('tamper.step2'))}</strong><div class="sub">${rfidEsc(this._t('tamper.step2_text'))}</div></div>
           </div>
         </div>
         ${this._msgHtml()}
-        <button class="btn" data-act="tamper-unlock">${rfidIcon('lock', 20)}Sblocca da qui</button>
+        <button class="btn" data-act="tamper-unlock">${rfidIcon('lock', 20)}${rfidEsc(this._t('tamper.unlock_here'))}</button>
       </div>`;
   }
 
@@ -722,34 +1496,37 @@ class RFIDAccessControlCard extends HTMLElement {
   _usersHtml() {
     const users = this._users();
     return `
-      ${this._topHtml(`Utenti ${users.length}`, 'home')}
+      ${this._topHtml(this._t('users.title', { count: users.length }), 'home')}
       <div class="stack">
-        <input class="search" type="search" data-field="search" placeholder="Cerca per nome" aria-label="Cerca per nome" value="${rfidEsc(this._search)}">
+        <input class="search" type="search" data-field="search" placeholder="${rfidEsc(this._t('users.search_placeholder'))}" aria-label="${rfidEsc(this._t('users.search_aria'))}" value="${rfidEsc(this._search)}">
         ${this._msgHtml()}
         <div id="ulist">${this._userRows()}</div>
-        <button class="btn" data-act="new-user">${rfidIcon('plus', 20)}Nuovo utente</button>
-        <button class="btn sec" data-act="change-admin">${rfidIcon('key', 20)}Cambia PIN admin</button>
+        <button class="btn" data-act="new-user">${rfidIcon('plus', 20)}${rfidEsc(this._t('users.new'))}</button>
+        <button class="btn sec" data-act="change-admin">${rfidIcon('key', 20)}${rfidEsc(this._t('users.change_admin'))}</button>
       </div>`;
   }
 
   _userRows() {
     const q = this._search.trim().toLowerCase();
     const users = this._users().filter((u) => !q || String(u.user_name).toLowerCase().includes(q));
-    if (!users.length) return `<p class="sub">${q ? 'Nessun utente con questo nome.' : 'Nessun utente. Premi "Nuovo utente".'}</p>`;
+    if (!users.length) return `<p class="sub">${rfidEsc(this._t(q ? 'users.none_match' : 'users.none'))}</p>`;
     return users.map((u) => this._userRow(u)).join('');
   }
 
   _userRow(u) {
     const enabled = u.enabled !== false;
     const tags = [];
-    if (u.has_pin) tags.push('<span class="tag pin">PIN</span>');
-    if (u.has_rfid) tags.push('<span class="tag rfid">Tessera</span>');
+    if (u.has_pin) tags.push(`<span class="tag pin">${rfidEsc(this._t('tag.pin'))}</span>`);
+    if (u.has_rfid) tags.push(`<span class="tag rfid">${rfidEsc(this._t('tag.rfid'))}</span>`);
     if (u.valid_from || u.valid_until || u.max_uses) {
-      const until = u.valid_until ? `fino al ${this._dateLabel(u.valid_until)}` : 'temporaneo';
+      const until = u.valid_until
+        ? this._t('tag.temp_until', { date: rfidFormatDate(this._lang(), u.valid_until, false) })
+        : this._t('tag.temp');
       const uses = u.max_uses ? ` · ${u.uses || 0}/${u.max_uses}` : '';
       tags.push(`<span class="tag temp">${rfidEsc(until + uses)}</span>`);
     }
-    if (!enabled) tags.push('<span class="tag off">Disattivato</span>');
+    if (!enabled) tags.push(`<span class="tag off">${rfidEsc(this._t('tag.off'))}</span>`);
+    const switchLabel = `${this._t(enabled ? 'users.switch_on' : 'users.switch_off')}: ${u.user_name}`;
     return `
       <div class="user ${enabled ? '' : 'off'}">
         <span class="avatar" style="background:${enabled ? rfidColor(u.user_name) : '#9aa4b0'}" aria-hidden="true">${rfidEsc(rfidInitials(u.user_name))}</span>
@@ -757,45 +1534,39 @@ class RFIDAccessControlCard extends HTMLElement {
           <button class="name" data-act="edit-user" data-id="${rfidEsc(u.user_id)}">${rfidEsc(u.user_name)}</button>
           <div class="tags" style="margin-top:4px">${tags.join('')}</div>
         </div>
-        <button class="sw" role="switch" aria-checked="${enabled}" aria-label="${enabled ? 'Attivo' : 'Disattivato'}: ${rfidEsc(u.user_name)}" data-act="toggle-user" data-id="${rfidEsc(u.user_id)}"><span></span></button>
+        <button class="sw" role="switch" aria-checked="${enabled}" aria-label="${rfidEsc(switchLabel)}" data-act="toggle-user" data-id="${rfidEsc(u.user_id)}"><span></span></button>
       </div>`;
-  }
-
-  _dateLabel(value) {
-    const d = new Date(value);
-    if (Number.isNaN(d.getTime())) return value;
-    return d.toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   }
 
   // Nuovo utente / modifica ----------------------------------------------
   _newUserHtml() {
     const d = this._draft;
     const editing = d.mode === 'edit';
-    const names = ['Chi è', 'Come entra', 'Cosa succede'];
+    const names = [this._t('step.who'), this._t('step.how'), this._t('step.what')];
     const steps = names.map((n, i) => `
-      <button data-act="step" data-v="${i + 1}" class="${i + 1 < d.step ? 'done' : ''} ${i + 1 === d.step ? 'cur' : ''}"><i></i>${i + 1}. ${n}</button>`).join('');
+      <button data-act="step" data-v="${i + 1}" class="${i + 1 < d.step ? 'done' : ''} ${i + 1 === d.step ? 'cur' : ''}"><i></i>${i + 1}. ${rfidEsc(n)}</button>`).join('');
     let body = '';
     if (d.step === 1) {
       body = `
-        <label class="label" for="rfid-name">Come si chiama?</label>
-        <input id="rfid-name" class="field" type="text" data-field="name" value="${rfidEsc(d.name)}" ${d.name ? '' : 'data-autofocus'} placeholder="Es: Mario Rossi">
-        <span class="hint">Il nome compare nel registro e nelle notifiche.</span>`;
+        <label class="label" for="rfid-name">${rfidEsc(this._t('newuser.name_label'))}</label>
+        <input id="rfid-name" class="field" type="text" data-field="name" value="${rfidEsc(d.name)}" ${d.name ? '' : 'data-autofocus'} placeholder="${rfidEsc(this._t('newuser.name_placeholder'))}">
+        <span class="hint">${rfidEsc(this._t('newuser.name_hint'))}</span>`;
     } else if (d.step === 2) {
       body = this._entryStepHtml();
     } else {
       body = this._actionsStepHtml();
     }
     return `
-      ${this._topHtml(editing ? `Modifica: ${d.name || ''}` : 'Nuovo utente', 'users')}
+      ${this._topHtml(editing ? this._t('newuser.title_edit', { name: d.name || '' }) : this._t('newuser.title_new'), 'users')}
       <div class="stack">
         <div class="steps">${steps}</div>
         ${this._msgHtml()}
         ${body}
         <div class="row" style="margin-top:4px">
-          <button class="btn sec grow" data-act="step-back" ${d.step === 1 ? 'disabled' : ''}>Indietro</button>
+          <button class="btn sec grow" data-act="step-back" ${d.step === 1 ? 'disabled' : ''}>${rfidEsc(this._t('back'))}</button>
           ${d.step < 3
-            ? `<button class="btn grow" data-act="step-next">Avanti</button>`
-            : `<button class="btn grow" data-act="save-user" ${this._busy ? 'disabled' : ''}>${editing ? 'Salva modifiche' : 'Crea utente'}</button>`}
+            ? `<button class="btn grow" data-act="step-next">${rfidEsc(this._t('newuser.next'))}</button>`
+            : `<button class="btn grow" data-act="save-user" ${this._busy ? 'disabled' : ''}>${rfidEsc(this._t(editing ? 'newuser.save_edit' : 'newuser.save_new'))}</button>`}
         </div>
         ${editing ? this._copyHtml(d) : ''}
         ${editing ? this._deleteHtml(d) : ''}
@@ -810,34 +1581,37 @@ class RFIDAccessControlCard extends HTMLElement {
     const dotHtml = Array.from({ length: dots }, (_, i) => `<span class="${i < n ? 'on' : ''}"></span>`).join('');
     const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map((k) => {
       if (k === '') return '<span></span>';
-      if (k === 'del') return '<button class="key fn" data-act="draft-del" aria-label="Cancella">⌫</button>';
+      if (k === 'del') return `<button class="key fn" data-act="draft-del" aria-label="${rfidEsc(this._t('pin.delete_aria'))}">⌫</button>`;
       return `<button class="key" data-act="draft-key" data-v="${k}" aria-label="${k}">${k}</button>`;
     }).join('');
     const uses = [[1, '1'], [3, '3'], [10, '10'], [0, '∞']].map(([v, t]) =>
       `<button class="chip ${d.uses === v ? 'on' : ''}" data-act="uses" data-v="${v}" aria-pressed="${d.uses === v}">${t}</button>`).join('');
+    const rfidPlaceholder = d.hasRfid && !d.rfid
+      ? this._t('entry.rfid_set', { hint: d.rfidHint || '' })
+      : this._t('entry.rfid_placeholder');
     return `
       ${editing ? this._currentPinHtml(d) : ''}
-      <div class="label">PIN da digitare ${editing ? '<span class="hint">(lascia vuoto per non cambiarlo)</span>' : ''}</div>
-      <div class="dots" aria-label="${n} cifre">${dotHtml}</div>
+      <div class="label">${rfidEsc(this._t('entry.pin_to_type'))} ${editing ? `<span class="hint">${rfidEsc(this._t('entry.keep_pin'))}</span>` : ''}</div>
+      <div class="dots" aria-label="${rfidEsc(this._t('pin.digits_aria', { count: n }))}">${dotHtml}</div>
       <div class="keys">${keys}</div>
-      <span class="hint">Da 4 a 8 cifre. Deve essere diverso dagli altri utenti.</span>
-      <div class="label" style="margin-top:6px">Tessera o portachiavi <span class="hint">(facoltativo)</span></div>
+      <span class="hint">${rfidEsc(this._t('entry.pin_hint'))}</span>
+      <div class="label" style="margin-top:6px">${rfidEsc(this._t('entry.card_label'))} <span class="hint">${rfidEsc(this._t('entry.optional'))}</span></div>
       <div class="row">
-        <button class="btn sec grow" data-act="read-rfid" style="${this._listening ? 'border-color:#6539b0;color:#6539b0' : ''}">${rfidIcon('wave', 20)}${this._listening ? 'In ascolto… avvicina la tessera' : 'Leggi tessera dal tastierino'}</button>
+        <button class="btn sec grow" data-act="read-rfid" style="${this._listening ? 'border-color:#6539b0;color:#6539b0' : ''}">${rfidIcon('wave', 20)}${rfidEsc(this._t(this._listening ? 'entry.listening' : 'entry.read_card'))}</button>
       </div>
-      <input class="field" type="text" data-field="rfid" value="${rfidEsc(d.rfid)}" placeholder="${d.hasRfid && !d.rfid ? `Tessera impostata ····${rfidEsc(d.rfidHint)}: lascia vuoto per non cambiarla` : 'Codice RFID (oppure leggilo)'}" aria-label="Codice RFID">
+      <input class="field" type="text" data-field="rfid" value="${rfidEsc(d.rfid)}" placeholder="${rfidEsc(rfidPlaceholder)}" aria-label="${rfidEsc(this._t('entry.card_label'))}">
       <div class="card-box stack" style="gap:10px">
         <div class="row">
-          <div class="grow"><strong>Accesso temporaneo</strong><div class="sub">Per ospiti, corrieri, ditte</div></div>
-          <button class="sw" role="switch" aria-checked="${d.temp}" aria-label="Accesso temporaneo" data-act="toggle-temp"><span></span></button>
+          <div class="grow"><strong>${rfidEsc(this._t('entry.temp_title'))}</strong><div class="sub">${rfidEsc(this._t('entry.temp_sub'))}</div></div>
+          <button class="sw" role="switch" aria-checked="${d.temp}" aria-label="${rfidEsc(this._t('entry.switch_aria'))}" data-act="toggle-temp"><span></span></button>
         </div>
         ${d.temp ? `
           <div class="row" style="align-items:stretch">
-            <label class="grow hint">Dal<input class="field" type="datetime-local" data-field="from" value="${rfidEsc(d.from)}"></label>
-            <label class="grow hint">Al<input class="field" type="datetime-local" data-field="until" value="${rfidEsc(d.until)}"></label>
+            <label class="grow hint">${rfidEsc(this._t('entry.from'))}<input class="field" type="datetime-local" data-field="from" value="${rfidEsc(d.from)}"></label>
+            <label class="grow hint">${rfidEsc(this._t('entry.until'))}<input class="field" type="datetime-local" data-field="until" value="${rfidEsc(d.until)}"></label>
           </div>
           <div class="row" style="justify-content:space-between;flex-wrap:wrap">
-            <span>Numero di accessi</span>
+            <span>${rfidEsc(this._t('entry.uses'))}</span>
             <div class="row" style="gap:6px">${uses}</div>
           </div>` : ''}
       </div>`;
@@ -847,10 +1621,11 @@ class RFIDAccessControlCard extends HTMLElement {
     const d = this._draft;
     const rows = d.actions.map((a) => {
       const key = rfidKeypad(a.keypad_action);
+      const keyLabel = this._t(key.labelKey);
       // Per le azioni scelte: quale tasto del tastierino le attiva (icona grande).
       const picker = a.selected ? `
-        <div class="kp-row" role="group" aria-label="Quale tasto attiva ${rfidEsc(a.title)}">
-          ${RFID_KEYPAD.map((k) => `<button class="kp ${k.value === key.value ? 'on' : ''}" data-act="kp" data-id="${rfidEsc(a.id)}" data-v="${k.value}" aria-label="${rfidEsc(k.label)}" aria-pressed="${k.value === key.value}">${rfidIcon(k.icon, 24)}<span>${rfidEsc(k.label)}</span></button>`).join('')}
+        <div class="kp-row" role="group" aria-label="${rfidEsc(this._t('actions.picker_aria', { title: a.title }))}">
+          ${RFID_KEYPAD.map((k) => `<button class="kp ${k.value === key.value ? 'on' : ''}" data-act="kp" data-id="${rfidEsc(a.id)}" data-v="${k.value}" aria-label="${rfidEsc(this._t(k.labelKey))}" aria-pressed="${k.value === key.value}">${rfidIcon(k.icon, 24)}<span>${rfidEsc(this._t(k.labelKey))}</span></button>`).join('')}
         </div>` : '';
       return `
       <div class="actwrap">
@@ -860,7 +1635,7 @@ class RFIDAccessControlCard extends HTMLElement {
             <span style="font-weight:600">${rfidEsc(a.title)}</span>
             <span class="sub">${rfidEsc(a.sub)}</span>
           </span>
-          <span class="kpi" title="${rfidEsc(key.label)}" aria-label="Tasto: ${rfidEsc(key.label)}">${rfidIcon(key.icon, 22)}</span>
+          <span class="kpi" title="${rfidEsc(keyLabel)}" aria-label="${rfidEsc(this._t('actions.key_aria', { label: keyLabel }))}">${rfidIcon(key.icon, 22)}</span>
         </button>
         ${picker}
       </div>`;
@@ -868,15 +1643,15 @@ class RFIDAccessControlCard extends HTMLElement {
     const options = Object.keys(this._entityGroups()).map((domain) => this._entityGroups()[domain].map((e) =>
       `<option value="${rfidEsc(e.id)}" ${d.custom.entity === e.id ? 'selected' : ''}>${rfidEsc(e.name)} (${rfidEsc(e.id)})</option>`).join('')).join('');
     return `
-      <div class="label">Quando entra, cosa succede?</div>
-      ${rows || '<p class="sub">Nessuna azione disponibile: non ci sono luci, serrature o script in Home Assistant.</p>'}
+      <div class="label">${rfidEsc(this._t('actions.title'))}</div>
+      ${rows || `<p class="sub">${rfidEsc(this._t('actions.none'))}</p>`}
       ${d.customOpen ? `
         <div class="card-box stack" style="gap:10px">
-          <label class="hint">Entità<select class="field" data-field="custom-entity"><option value="">— Scegli —</option>${options}</select></label>
-          <label class="hint">Servizio<input class="field" type="text" data-field="custom-service" value="${rfidEsc(d.custom.service)}" placeholder="es: light.turn_on"></label>
-          <label class="hint">Nome<input class="field" type="text" data-field="custom-name" value="${rfidEsc(d.custom.name)}" placeholder="Es: Apri il cancello"></label>
-          <div class="row"><button class="btn grow" data-act="add-custom">Aggiungi</button><button class="btn sec grow" data-act="close-custom">Annulla</button></div>
-        </div>` : `<button class="btn sec" data-act="open-custom">${rfidIcon('plus', 18)}Azione personalizzata</button>`}`;
+          <label class="hint">${rfidEsc(this._t('actions.entity'))}<select class="field" data-field="custom-entity"><option value="">${rfidEsc(this._t('actions.choose'))}</option>${options}</select></label>
+          <label class="hint">${rfidEsc(this._t('actions.service'))}<input class="field" type="text" data-field="custom-service" value="${rfidEsc(d.custom.service)}" placeholder="${rfidEsc(this._t('actions.service_placeholder'))}"></label>
+          <label class="hint">${rfidEsc(this._t('actions.name'))}<input class="field" type="text" data-field="custom-name" value="${rfidEsc(d.custom.name)}" placeholder="${rfidEsc(this._t('actions.name_placeholder'))}"></label>
+          <div class="row"><button class="btn grow" data-act="add-custom">${rfidEsc(this._t('actions.add'))}</button><button class="btn sec grow" data-act="close-custom">${rfidEsc(this._t('actions.cancel'))}</button></div>
+        </div>` : `<button class="btn sec" data-act="open-custom">${rfidIcon('plus', 18)}${rfidEsc(this._t('actions.custom_open'))}</button>`}`;
   }
 
   // Più tastierini ------------------------------------------------------
@@ -885,11 +1660,7 @@ class RFIDAccessControlCard extends HTMLElement {
     if (list.length < 2) return '';
     const current = this._entity();
     const chips = list.map((k) => `<button class="chip ${k.entity === current ? 'on' : ''}" data-act="kp-select" data-v="${rfidEsc(k.entity)}" aria-pressed="${k.entity === current}">${rfidEsc(k.label)}</button>`).join('');
-    return `<div class="kp-switch" role="group" aria-label="Tastierino">${chips}</div>`;
-  }
-
-  _copyTargetLabel() {
-    return rfidKeypadLabel(this._copyTarget);
+    return `<div class="kp-switch" role="group" aria-label="${rfidEsc(this._t('keypad.switch_aria'))}">${chips}</div>`;
   }
 
   _copyHtml(d) {
@@ -897,15 +1668,15 @@ class RFIDAccessControlCard extends HTMLElement {
     const others = this._keypads().filter((k) => k.deviceId !== current);
     if (!others.length) return '';
     if (!d.copyOpen) {
-      return `<button class="btn sec" data-act="copy-open">${rfidIcon('plus', 18)}Copia su altro tastierino</button>`;
+      return `<button class="btn sec" data-act="copy-open">${rfidIcon('plus', 18)}${rfidEsc(this._t('copy.title'))}</button>`;
     }
     const options = others.map((k) => `<option value="${rfidEsc(k.deviceId)}" ${this._copyTarget === k.deviceId ? 'selected' : ''}>${rfidEsc(k.label)}</option>`).join('');
     return `
       <div class="card-box stack" style="gap:10px">
-        <strong>Copia su altro tastierino</strong>
-        <span class="sub">Copia l'utente com'è salvato: nome, PIN, tessera e azioni. Controlla le azioni: le entità possono essere diverse sull'altro tastierino.</span>
-        <label class="hint">Tastierino<select class="field" data-field="copy-target"><option value="">— Scegli —</option>${options}</select></label>
-        <div class="row"><button class="btn grow" data-act="copy-start" ${this._copyTarget ? '' : 'disabled'}>Copia</button><button class="btn sec grow" data-act="copy-close">Annulla</button></div>
+        <strong>${rfidEsc(this._t('copy.title'))}</strong>
+        <span class="sub">${rfidEsc(this._t('copy.text'))}</span>
+        <label class="hint">${rfidEsc(this._t('copy.keypad'))}<select class="field" data-field="copy-target"><option value="">${rfidEsc(this._t('actions.choose'))}</option>${options}</select></label>
+        <div class="row"><button class="btn grow" data-act="copy-start" ${this._copyTarget ? '' : 'disabled'}>${rfidEsc(this._t('copy.start'))}</button><button class="btn sec grow" data-act="copy-close">${rfidEsc(this._t('actions.cancel'))}</button></div>
       </div>`;
   }
 
@@ -923,24 +1694,24 @@ class RFIDAccessControlCard extends HTMLElement {
           return `
           <button class="act ${!added && d.topic === k.topic ? 'on' : ''}" data-act="kp-pick" data-v="${i}" aria-pressed="${!added && d.topic === k.topic}" ${added ? 'disabled' : ''}>
             <span class="grow" style="display:flex;flex-direction:column;gap:2px"><span style="font-weight:600">${rfidEsc(d.friendly_name)}</span><span class="sub">${rfidEsc(d.model)} · ${rfidEsc(d.topic)}</span></span>
-            ${added ? '<span class="tag off">già aggiunto</span>' : ''}
+            ${added ? `<span class="tag off">${rfidEsc(this._t('keypad.already_added'))}</span>` : ''}
           </button>`;
         }).join('')
-        : '<p class="sub">Nessun tastierino trovato. Controlla che Zigbee2MQTT sia acceso e il tastierino collegato.</p>';
+        : `<p class="sub">${rfidEsc(this._t('addkp.none'))}</p>`;
     }
     return `
-      ${this._topHtml('Aggiungi tastierino', 'operator')}
+      ${this._topHtml(this._t('addkp.title'), 'operator')}
       <div class="stack">
         ${this._msgHtml()}
         <div class="card-box stack" style="gap:10px">
-          <span class="sub">Legge l'elenco dei dispositivi da Zigbee2MQTT. Se il tastierino non compare, scrivilo a mano qui sotto.</span>
-          <button class="btn" data-act="kp-discover" ${k.busy ? 'disabled' : ''}>${rfidIcon('wave', 20)}${k.busy ? 'Ricerca in corso…' : 'Cerca tastierini'}</button>
+          <span class="sub">${rfidEsc(this._t('addkp.discover_text'))}</span>
+          <button class="btn" data-act="kp-discover" ${k.busy ? 'disabled' : ''}>${rfidIcon('wave', 20)}${rfidEsc(this._t(k.busy ? 'addkp.searching' : 'addkp.discover'))}</button>
         </div>
-        ${list ? `<div class="label">Trovati</div>${list}` : ''}
+        ${list ? `<div class="label">${rfidEsc(this._t('addkp.found'))}</div>${list}` : ''}
         <div class="card-box stack" style="gap:10px">
-          <label class="hint">Nome del tastierino<input class="field" type="text" data-field="kp-device" value="${rfidEsc(k.deviceId)}" placeholder="es: tastierino_garage"></label>
-          <label class="hint">Topic MQTT<input class="field" type="text" data-field="kp-topic" value="${rfidEsc(k.topic)}" placeholder="zigbee2mqtt/tastierino_garage"></label>
-          <button class="btn" data-act="kp-create" ${k.busy ? 'disabled' : ''}>Aggiungi tastierino</button>
+          <label class="hint">${rfidEsc(this._t('addkp.name_label'))}<input class="field" type="text" data-field="kp-device" value="${rfidEsc(k.deviceId)}" placeholder="${rfidEsc(this._t('addkp.name_placeholder'))}"></label>
+          <label class="hint">${rfidEsc(this._t('addkp.topic_label'))}<input class="field" type="text" data-field="kp-topic" value="${rfidEsc(k.topic)}" placeholder="${rfidEsc(this._t('addkp.topic_placeholder'))}"></label>
+          <button class="btn" data-act="kp-create" ${k.busy ? 'disabled' : ''}>${rfidEsc(this._t('addkp.create'))}</button>
         </div>
       </div>`;
   }
@@ -953,7 +1724,7 @@ class RFIDAccessControlCard extends HTMLElement {
       this._kpAdd = { ...this._kpAdd, busy: false, found: Array.isArray(r.devices) ? r.devices : [] };
     } catch (err) {
       this._kpAdd = { ...this._kpAdd, busy: false, found: [] };
-      this._setMsg(err.message || 'Ricerca non riuscita', 'err');
+      this._setMsg(err.message || this._t('addkp.discover_failed'), 'err');
     }
     this._render();
   }
@@ -978,8 +1749,8 @@ class RFIDAccessControlCard extends HTMLElement {
   // Crea la voce dell'integrazione con lo stesso flusso che usa Impostazioni → Integrazioni.
   async _createKeypad() {
     const k = this._kpAdd || {};
-    if (!k.deviceId) return this._kpFail('Scrivi il nome del tastierino.');
-    if (!k.topic || !k.topic.includes('/')) return this._kpFail('Il topic deve avere la forma zigbee2mqtt/nome.');
+    if (!k.deviceId) return this._kpFail(this._t('addkp.need_name'));
+    if (!k.topic || !k.topic.includes('/')) return this._kpFail(this._t('addkp.need_topic'));
     this._kpAdd = { ...k, busy: true };
     this._render();
     let flowId = '';
@@ -991,17 +1762,16 @@ class RFIDAccessControlCard extends HTMLElement {
       });
       if (res.type === 'create_entry') {
         this._kpAdd = null;
-        this._setMsg(`Tastierino "${k.deviceId}" aggiunto. Compare tra i tastierini tra qualche secondo.`, 'ok');
+        this._setMsg(this._t('addkp.created', { name: k.deviceId }), 'ok');
         return this._go('operator');
       }
-      const reasons = { already_configured: 'Questo tastierino è già aggiunto.' };
-      let text = 'Controlla nome e topic del tastierino.';
-      if (res.type === 'abort') text = reasons[res.reason] || 'Aggiunta annullata.';
+      let text = this._t('addkp.check');
+      if (res.type === 'abort') text = res.reason === 'already_configured' ? this._t('addkp.already') : this._t('addkp.cancelled');
       await this._hass.callApi('DELETE', `config/config_entries/flow/${flowId}`).catch(() => {});
       return this._kpFail(text);
     } catch (err) {
       if (flowId) await this._hass.callApi('DELETE', `config/config_entries/flow/${flowId}`).catch(() => {});
-      return this._kpFail(err.message || 'Aggiunta non riuscita');
+      return this._kpFail(err.message || this._t('addkp.failed'));
     }
   }
 
@@ -1009,25 +1779,25 @@ class RFIDAccessControlCard extends HTMLElement {
     if (d.confirmDelete) {
       return `
         <div class="card-box stack" style="gap:10px;border:2px solid #c5221f">
-          <strong>Eliminare ${rfidEsc(d.name)}?</strong>
-          <span class="sub">Non si può annullare.</span>
+          <strong>${rfidEsc(this._t('delete.confirm_title', { name: d.name }))}</strong>
+          <span class="sub">${rfidEsc(this._t('delete.cannot_undo'))}</span>
           <div class="row">
-            <button class="btn danger grow" data-act="delete-user" ${this._busy ? 'disabled' : ''}>Sì, elimina</button>
-            <button class="btn sec grow" data-act="delete-cancel">Annulla</button>
+            <button class="btn danger grow" data-act="delete-user" ${this._busy ? 'disabled' : ''}>${rfidEsc(this._t('delete.yes'))}</button>
+            <button class="btn sec grow" data-act="delete-cancel">${rfidEsc(this._t('actions.cancel'))}</button>
           </div>
         </div>`;
     }
-    return `<button class="btn danger" data-act="delete-ask">${rfidIcon('close', 20)}Elimina utente</button>`;
+    return `<button class="btn danger" data-act="delete-ask">${rfidIcon('close', 20)}${rfidEsc(this._t('delete.ask'))}</button>`;
   }
 
   _currentPinHtml(d) {
-    if (!d.hasPin) return '<span class="hint">Questo utente non ha un PIN.</span>';
+    if (!d.hasPin) return `<span class="hint">${rfidEsc(this._t('entry.no_pin'))}</span>`;
     const shown = d.pinVisible && d.shownPin ? rfidEsc(d.shownPin) : '••••';
     return `
       <div class="pinline">
-        <span class="label">PIN attuale</span>
+        <span class="label">${rfidEsc(this._t('entry.current_pin'))}</span>
         <span class="row" style="gap:6px"><b>${shown}</b>
-          <button class="ib" data-act="reveal-pin" aria-label="${d.pinVisible ? 'Nascondi il PIN' : 'Mostra il PIN'}">${rfidIcon(d.pinVisible ? 'eyeoff' : 'eye', 22)}</button>
+          <button class="ib" data-act="reveal-pin" aria-label="${rfidEsc(this._t(d.pinVisible ? 'entry.hide_pin' : 'entry.show_pin'))}">${rfidIcon(d.pinVisible ? 'eyeoff' : 'eye', 22)}</button>
         </span>
       </div>`;
   }
@@ -1051,12 +1821,12 @@ class RFIDAccessControlCard extends HTMLElement {
       await this._call('remove_user', { user_id: d.userId });
       this._draft = null;
       this._busy = false;
-      this._setMsg(`Utente "${d.name}" eliminato.`, 'ok');
+      this._setMsg(this._t('users.deleted', { name: d.name }), 'ok');
       this._view = 'users';
       this._render();
     } catch (err) {
       this._busy = false;
-      this._fail(err.message || 'Eliminazione non riuscita');
+      this._fail(err.message || this._t('users.delete_failed'));
     }
   }
 
@@ -1067,45 +1837,45 @@ class RFIDAccessControlCard extends HTMLElement {
       ? list.map((s) => `
         <div class="row" style="padding:6px 0">
           <span class="grow"><strong>${rfidEsc(s.action_name)}</strong><span class="sub" style="display:block">${rfidEsc(s.service)} → ${rfidEsc(s.entity_id)}</span></span>
-          <button class="btn small sec" data-act="sos-remove" data-id="${rfidEsc(s.action_name)}" aria-label="Rimuovi ${rfidEsc(s.action_name)}">Rimuovi</button>
+          <button class="btn small sec" data-act="sos-remove" data-id="${rfidEsc(s.action_name)}" aria-label="${rfidEsc(this._t('sos.remove_aria', { name: s.action_name }))}">${rfidEsc(this._t('sos.remove'))}</button>
         </div>`).join('')
-      : '<span class="sub">Nessuna azione SOS: il tasto SOS registra solo l\'evento.</span>';
+      : `<span class="sub">${rfidEsc(this._t('sos.none'))}</span>`;
     const options = Object.values(this._entityGroups()).flat().map((e) =>
       `<option value="${rfidEsc(e.id)}" ${f.entity === e.id ? 'selected' : ''}>${rfidEsc(e.name)} (${rfidEsc(e.id)})</option>`).join('');
     return `
       <div class="card-box stack" style="gap:10px">
-        <div class="row">${rfidIcon('alert', 22)}<div class="grow"><strong>Tasto SOS</strong><div class="sub">Azioni globali: partono con il tasto SOS, per tutti, anche senza codice.</div></div></div>
+        <div class="row">${rfidIcon('alert', 22)}<div class="grow"><strong>${rfidEsc(this._t('sos.title'))}</strong><div class="sub">${rfidEsc(this._t('sos.text'))}</div></div></div>
         ${rows}
         ${f.open ? `
           <div class="card-box stack" style="gap:10px">
-            <label class="hint">Entità<select class="field" data-field="sos-entity"><option value="">— Scegli —</option>${options}</select></label>
-            <label class="hint">Servizio<input class="field" type="text" data-field="sos-service" value="${rfidEsc(f.service)}" placeholder="es: siren.turn_on"></label>
-            <label class="hint">Nome<input class="field" type="text" data-field="sos-name" value="${rfidEsc(f.name)}" placeholder="Es: Sirena cortile"></label>
-            <div class="row"><button class="btn grow" data-act="sos-add">Aggiungi</button><button class="btn sec grow" data-act="sos-close">Annulla</button></div>
-          </div>` : `<button class="btn sec" data-act="sos-open">${rfidIcon('plus', 18)}Aggiungi azione SOS</button>`}
+            <label class="hint">${rfidEsc(this._t('actions.entity'))}<select class="field" data-field="sos-entity"><option value="">${rfidEsc(this._t('actions.choose'))}</option>${options}</select></label>
+            <label class="hint">${rfidEsc(this._t('actions.service'))}<input class="field" type="text" data-field="sos-service" value="${rfidEsc(f.service)}" placeholder="${rfidEsc(this._t('sos.service_placeholder'))}"></label>
+            <label class="hint">${rfidEsc(this._t('actions.name'))}<input class="field" type="text" data-field="sos-name" value="${rfidEsc(f.name)}" placeholder="${rfidEsc(this._t('sos.name_placeholder'))}"></label>
+            <div class="row"><button class="btn grow" data-act="sos-add">${rfidEsc(this._t('sos.add'))}</button><button class="btn sec grow" data-act="sos-close">${rfidEsc(this._t('sos.cancel'))}</button></div>
+          </div>` : `<button class="btn sec" data-act="sos-open">${rfidIcon('plus', 18)}${rfidEsc(this._t('sos.add_open'))}</button>`}
       </div>`;
   }
 
   async _addSos() {
     const f = this._sos;
-    if (!f.entity) return this._sosMsg('Scegli un\'entità.', 'err');
-    if (!f.service || !f.service.includes('.')) return this._sosMsg('Scrivi il servizio nella forma dominio.servizio.', 'err');
-    const name = f.name.trim() || `SOS ${f.entity}`;
+    if (!f.entity) return this._sosMsg(this._t('sos.pick_entity'), 'err');
+    if (!f.service || !f.service.includes('.')) return this._sosMsg(this._t('sos.service_format'), 'err');
+    const name = f.name.trim() || this._t('sos.default_name', { entity: f.entity });
     try {
       await this._call('add_sos_action', { action_name: name, action_entity: f.entity, action_service: f.service });
       this._sos = { open: false, entity: '', service: '', name: '' };
-      return this._sosMsg('Azione SOS aggiunta.', 'ok');
+      return this._sosMsg(this._t('sos.added'), 'ok');
     } catch (err) {
-      return this._sosMsg(err.message || 'Operazione non riuscita', 'err');
+      return this._sosMsg(err.message || this._t('sos.op_failed'), 'err');
     }
   }
 
   async _removeSos(name) {
     try {
       await this._call('remove_sos_action', { action_name: name });
-      return this._sosMsg('Azione SOS rimossa.', 'ok');
+      return this._sosMsg(this._t('sos.removed'), 'ok');
     } catch (err) {
-      return this._sosMsg(err.message || 'Operazione non riuscita', 'err');
+      return this._sosMsg(err.message || this._t('sos.op_failed'), 'err');
     }
   }
 
@@ -1134,9 +1904,11 @@ class RFIDAccessControlCard extends HTMLElement {
   _presetActions() {
     const groups = this._entityGroups();
     const list = [];
+    const verbKey = { lock: 'verb.open', light: 'verb.on', switch: 'verb.activate', script: 'verb.run', cover: 'verb.open' };
     Object.keys(groups).forEach((domain) => groups[domain].slice(0, 6).forEach((e) => {
-      const verb = { lock: 'Apri', light: 'Accendi', switch: 'Attiva', script: 'Avvia', cover: 'Apri' }[domain];
-      list.push({ id: `p:${e.id}`, title: `${verb} ${e.name}`, sub: e.id, entity_id: e.id, service: e.service, keypad_action: domain === 'lock' ? 'disarm' : 'any', action_name: `${verb} ${e.name}`, existing: false, selected: false });
+      const verb = this._t(verbKey[domain]);
+      const title = this._t('preset.title', { verb, name: e.name });
+      list.push({ id: `p:${e.id}`, title, sub: e.id, entity_id: e.id, service: e.service, keypad_action: domain === 'lock' ? 'disarm' : 'any', action_name: title, existing: false, selected: false });
     }));
     return list;
   }
@@ -1145,37 +1917,46 @@ class RFIDAccessControlCard extends HTMLElement {
   _operatorHtml() {
     const a = this._attrs();
     const inst = this._installerRemaining();
-    const durations = [15, 30, 60].map((m) => `<button class="dur ${this._instMinutes === m ? 'on' : ''}" data-act="inst-pick" data-v="${m}" aria-pressed="${this._instMinutes === m}">${m} min</button>`).join('');
+    const durations = [15, 30, 60].map((m) => `<button class="dur ${this._instMinutes === m ? 'on' : ''}" data-act="inst-pick" data-v="${m}" aria-pressed="${this._instMinutes === m}">${rfidEsc(this._t('duration.minutes', { minutes: m }))}</button>`).join('');
     const test = this._testResult;
+    let testHtml = '';
+    if (test) {
+      if (test.found) {
+        const state = this._t(test.block_reason ? 'test.user_inactive' : 'test.user_active');
+        testHtml = `<div class="msg ok"><b>${rfidEsc(test.user_name)}</b> · ${rfidEsc(state)}</div>`;
+      } else {
+        testHtml = `<div class="msg err">${rfidEsc(this._t('test.none'))}</div>`;
+      }
+    }
     return `
-      ${this._topHtml('Menu operatore', 'home')}
+      ${this._topHtml(this._t('operator.title'), 'home')}
       <div class="stack">
         ${this._msgHtml()}
-        <div class="label">Stato</div>
+        <div class="label">${rfidEsc(this._t('operator.status'))}</div>
         <div class="card-box stack" style="gap:8px">
-          <div class="row"><span class="grow">Coperchio</span><strong>${a.tamper_active ? 'Aperto' : 'Chiuso'}</strong></div>
-          <div class="row"><span class="grow">Blocco anti-manomissione</span><strong>${a.keypad_locked_by_tamper ? 'Attivo' : 'Nessuno'}</strong></div>
+          <div class="row"><span class="grow">${rfidEsc(this._t('operator.cover'))}</span><strong>${rfidEsc(this._t(a.tamper_active ? 'operator.cover_open' : 'operator.cover_closed'))}</strong></div>
+          <div class="row"><span class="grow">${rfidEsc(this._t('operator.antitamper'))}</span><strong>${rfidEsc(this._t(a.keypad_locked_by_tamper ? 'operator.active' : 'operator.none'))}</strong></div>
         </div>
         <div class="card-box stack" style="gap:10px;${inst ? 'border:2px solid #8a4b00' : ''}">
-          <div class="row">${rfidIcon('tool', 22)}<div class="grow"><strong>Modalità installatore</strong><div class="sub">Il tastierino funziona anche con il coperchio aperto.</div></div></div>
+          <div class="row">${rfidIcon('tool', 22)}<div class="grow"><strong>${rfidEsc(this._t('installer.title'))}</strong><div class="sub">${rfidEsc(this._t('installer.text'))}</div></div></div>
           ${inst ? `
-            <div class="row"><span class="countdown" id="countdown">${this._fmtRemaining(inst)}</span><span class="sub">rimasti</span></div>
-            <button class="btn sec" data-act="inst-stop">Termina ora</button>` : `
+            <div class="row"><span class="countdown" id="countdown">${this._fmtRemaining(inst)}</span><span class="sub">${rfidEsc(this._t('installer.remaining'))}</span></div>
+            <button class="btn sec" data-act="inst-stop">${rfidEsc(this._t('installer.stop'))}</button>` : `
             <div class="row" style="gap:8px">${durations}</div>
-            <button class="btn warn" data-act="inst-start">Attiva per ${this._instMinutes} minuti</button>`}
+            <button class="btn warn" data-act="inst-start">${rfidEsc(this._t('installer.start', { minutes: this._instMinutes }))}</button>`}
         </div>
         ${this._sosHtml()}
-        <button class="btn sec" data-act="kp-add">${rfidIcon('plus', 18)}<span class="btn-line">Aggiungi tastierino<small>Cerca i tastierini in Zigbee2MQTT</small></span></button>
+        <button class="btn sec" data-act="kp-add">${rfidIcon('plus', 18)}<span class="btn-line">${rfidEsc(this._t('addkp.title'))}<small>${rfidEsc(this._t('addkp.discover'))}</small></span></button>
         <div class="card-box stack" style="gap:10px">
-          <strong>Prova un codice</strong>
-          <span class="sub">Dice di chi è, senza aprire niente.</span>
+          <strong>${rfidEsc(this._t('test.title'))}</strong>
+          <span class="sub">${rfidEsc(this._t('test.text'))}</span>
           <div class="row" style="gap:8px">
-            <input class="field" type="password" inputmode="numeric" autocomplete="off" data-field="test-code" aria-label="Codice da provare">
-            <button class="btn small" data-act="test-code">Prova</button>
+            <input class="field" type="password" inputmode="numeric" autocomplete="off" data-field="test-code" aria-label="${rfidEsc(this._t('test.aria'))}">
+            <button class="btn small" data-act="test-code">${rfidEsc(this._t('test.button'))}</button>
           </div>
-          ${test ? `<div class="msg ${test.found ? 'ok' : 'err'}">${test.found ? `<b>${rfidEsc(test.user_name)}</b> · utente ${test.block_reason ? 'non valido adesso' : 'attivo'}` : 'Nessun utente con questo codice'}</div>` : ''}
+          ${testHtml}
         </div>
-        <button class="btn sec" data-act="change-operator">${rfidIcon('key', 20)}Cambia PIN operatore</button>
+        <button class="btn sec" data-act="change-operator">${rfidIcon('key', 20)}${rfidEsc(this._t('operator.change_pin'))}</button>
       </div>`;
   }
 
@@ -1471,11 +2252,11 @@ class RFIDAccessControlCard extends HTMLElement {
   _validateStep(step) {
     const d = this._draft;
     this._msg = null;
-    if (step === 1 && !d.name.trim()) return this._fail('Inserisci il nome.');
+    if (step === 1 && !d.name.trim()) return this._fail(this._t('users.name_required'));
     if (step === 2) {
-      if (d.mode === 'new' && !d.pin && !d.rfid) return this._fail('Inserisci un PIN o leggi una tessera.');
-      if (d.pin && (d.pin.length < 4 || d.pin.length > 8)) return this._fail('Il PIN deve avere da 4 a 8 cifre.');
-      if (d.temp && d.from && d.until && d.until <= d.from) return this._fail('La data di fine deve essere dopo quella di inizio.');
+      if (d.mode === 'new' && !d.pin && !d.rfid) return this._fail(this._t('users.pin_or_card'));
+      if (d.pin && (d.pin.length < 4 || d.pin.length > 8)) return this._fail(this._t('users.pin_length'));
+      if (d.temp && d.from && d.until && d.until <= d.from) return this._fail(this._t('users.until_after'));
     }
     return true;
   }
@@ -1489,9 +2270,9 @@ class RFIDAccessControlCard extends HTMLElement {
   _addCustom() {
     const d = this._draft;
     const c = d.custom;
-    if (!c.entity) return this._fail('Scegli un\'entità.');
-    if (!c.service || !c.service.includes('.')) return this._fail('Scrivi il servizio nella forma dominio.servizio.');
-    const title = c.name.trim() || `${c.service} su ${c.entity}`;
+    if (!c.entity) return this._fail(this._t('users.choose_entity'));
+    if (!c.service || !c.service.includes('.')) return this._fail(this._t('users.format_error'));
+    const title = c.name.trim() || this._t('actions.custom_default_title', { service: c.service, entity: c.entity });
     d.actions.push({ id: `c:${Date.now().toString(36)}`, title, sub: `${c.service} → ${c.entity}`, entity_id: c.entity, service: c.service, keypad_action: 'any', action_name: title, existing: false, selected: true });
     d.custom = { entity: '', service: '', name: '' };
     d.customOpen = false;
@@ -1515,14 +2296,14 @@ class RFIDAccessControlCard extends HTMLElement {
       this._listening = false;
       if (r.rfid) {
         this._draft.rfid = String(r.rfid).toUpperCase();
-        this._setMsg('Tessera letta.', 'ok');
+        this._setMsg(this._t('users.read_card_ok'), 'ok');
       } else {
-        this._setMsg('Nessuna tessera letta in 20 secondi. Riprova.', 'err');
+        this._setMsg(this._t('users.read_card_none', { seconds: 20 }), 'err');
       }
     } catch (err) {
       if (token !== this._listenToken) return undefined;
       this._listening = false;
-      this._setMsg(err.message || 'Lettura non riuscita', 'err');
+      this._setMsg(err.message || this._t('users.read_failed'), 'err');
     }
     return this._render();
   }
@@ -1550,7 +2331,7 @@ class RFIDAccessControlCard extends HTMLElement {
             keypad_action: a.keypad_action,
           });
         }
-        this._setMsg(`Utente "${d.name.trim()}" creato.`, 'ok');
+        this._setMsg(this._t('users.created', { name: d.name.trim() }), 'ok');
       } else {
         await this._call('update_user', { user_id: d.userId, user_name: d.name.trim(), user_pin: d.pin, user_rfid: d.rfid, ...timing });
         // Si toglie e si rimette l'azione anche quando cambia solo il tasto del tastierino.
@@ -1563,7 +2344,7 @@ class RFIDAccessControlCard extends HTMLElement {
             keypad_action: a.keypad_action,
           });
         }
-        this._setMsg('Modifiche salvate.', 'ok');
+        this._setMsg(this._t('users.saved'), 'ok');
       }
       this._draft = null;
       this._busy = false;
@@ -1571,7 +2352,7 @@ class RFIDAccessControlCard extends HTMLElement {
       this._render();
     } catch (err) {
       this._busy = false;
-      this._fail(err.message || 'Salvataggio non riuscito');
+      this._fail(err.message || this._t('users.save_failed'));
     }
   }
 
@@ -1582,7 +2363,7 @@ class RFIDAccessControlCard extends HTMLElement {
       await this._call('update_user', { user_id: id, enabled: u.enabled === false });
       this._render();
     } catch (err) {
-      this._setMsg(err.message || 'Operazione non riuscita', 'err');
+      this._setMsg(err.message || this._t('users.op_failed'), 'err');
       this._render();
     }
   }
@@ -1591,9 +2372,9 @@ class RFIDAccessControlCard extends HTMLElement {
     if (!this._operatorPin) return this._go('operator');
     try {
       await this._call('set_installer_mode', { pin: this._operatorPin, minutes });
-      this._setMsg(minutes ? `Modalità installatore attiva per ${minutes} minuti.` : 'Modalità installatore spenta.', 'ok');
+      this._setMsg(minutes ? this._t('installer.on_msg', { minutes }) : this._t('installer.off_msg'), 'ok');
     } catch (err) {
-      this._setMsg(err.message || 'Operazione non riuscita', 'err');
+      this._setMsg(err.message || this._t('users.op_failed'), 'err');
     }
     this._render();
   }
@@ -1608,20 +2389,97 @@ class RFIDAccessControlCard extends HTMLElement {
       this._testResult = r;
     } catch (err) {
       this._testResult = null;
-      this._setMsg(err.message || 'Prova non riuscita', 'err');
+      this._setMsg(err.message || this._t('test.failed'), 'err');
     }
     this._render();
+  }
+}
+
+// ---------------------------------------------------------------- editor visuale
+class RFIDAccessControlCardEditor extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' });
+    this._config = {};
+    this._hass = null;
+  }
+
+  setConfig(config) {
+    this._config = { ...(config || {}) };
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (this._picker) this._picker.hass = hass;
+  }
+
+  _lang() {
+    const h = this._hass || {};
+    return rfidPickLanguage(this._config.language, (h.locale && h.locale.language) || h.language);
+  }
+
+  _t(key) {
+    return rfidT(this._lang(), key);
+  }
+
+  _render() {
+    this._picker = null;
+    this.shadowRoot.innerHTML = `
+      <style>
+        .form { display: flex; flex-direction: column; gap: 14px; padding: 8px 0; }
+        label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--secondary-text-color, #5b6470); }
+        input, select { min-height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--divider-color, #c3cad3); background: var(--card-background-color, #fff); color: inherit; font: inherit; }
+      </style>
+      <div class="form">
+        <label>${rfidEsc(this._t('editor.entity'))}<ha-entity-picker data-field="entity" include-domains='["sensor"]'></ha-entity-picker></label>
+        <label>${rfidEsc(this._t('editor.title'))}<input data-field="title" type="text" value="${rfidEsc(this._config.title || '')}"></label>
+        <label>${rfidEsc(this._t('editor.lock_timeout'))}<input data-field="lock_timeout" type="number" min="1" max="60" value="${rfidEsc(this._config.lock_timeout || 5)}"></label>
+        <label>${rfidEsc(this._t('editor.language'))}
+          <select data-field="language">
+            <option value="auto" ${!this._config.language || this._config.language === 'auto' ? 'selected' : ''}>${rfidEsc(this._t('editor.lang_auto'))}</option>
+            <option value="en" ${this._config.language === 'en' ? 'selected' : ''}>English</option>
+            <option value="it" ${this._config.language === 'it' ? 'selected' : ''}>Italiano</option>
+            <option value="de" ${this._config.language === 'de' ? 'selected' : ''}>Deutsch</option>
+          </select>
+        </label>
+      </div>`;
+    this._picker = this.shadowRoot.querySelector('[data-field="entity"]');
+    if (this._picker) {
+      this._picker.hass = this._hass;
+      this._picker.value = this._config.entity || '';
+      this._picker.addEventListener('value-changed', (e) => this._emit({ entity: e.detail.value }));
+    }
+    this.shadowRoot.querySelectorAll('input, select').forEach((el) => {
+      el.addEventListener('change', () => this._fromField(el));
+    });
+  }
+
+  _fromField(el) {
+    const field = el.dataset.field;
+    if (field === 'title') return this._emit({ title: el.value });
+    if (field === 'lock_timeout') return this._emit({ lock_timeout: Number(el.value) || 5 });
+    if (field === 'language') return this._emit({ language: el.value });
+    return undefined;
+  }
+
+  _emit(changes) {
+    this._config = { ...this._config, ...changes };
+    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: this._config }, bubbles: true, composed: true }));
   }
 }
 
 if (!customElements.get('rfid-access-control-card')) {
   customElements.define('rfid-access-control-card', RFIDAccessControlCard);
 }
+if (!customElements.get('rfid-access-control-card-editor')) {
+  customElements.define('rfid-access-control-card-editor', RFIDAccessControlCardEditor);
+}
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === 'rfid-access-control-card')) {
   window.customCards.push({
     type: 'rfid-access-control-card',
     name: 'RFID Access Control',
-    description: 'Controllo accessi con tastierino Zigbee: utenti, tamper, installatore.',
+    description: 'Access control with a Zigbee keypad: users, cover alarm, installer mode.',
   });
 }

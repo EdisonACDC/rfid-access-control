@@ -27,6 +27,9 @@ def _install_stubs():
     class HomeAssistantError(Exception):
         def __init__(self, *args, translation_domain=None, translation_key=None, translation_placeholders=None):
             super().__init__(*args)
+            self.translation_domain = translation_domain
+            self.translation_key = translation_key
+            self.translation_placeholders = translation_placeholders or {}
 
     class ServiceValidationError(HomeAssistantError):
         pass
@@ -468,7 +471,7 @@ class IntegrationTest(unittest.IsolatedAsyncioTestCase):
                 await self.call("get_user_pin", admin_pin="0000", user_id="mario")
         with self.assertRaises(HomeAssistantError) as ctx:
             await self.call("get_user_pin", admin_pin="2468", user_id="mario")
-        self.assertIn("Troppi tentativi", str(ctx.exception))
+        self.assertEqual(ctx.exception.translation_key, "pin_locked_out")
 
     async def test_remove_user_deletes_it_on_disk(self):
         await self.set_pins()
@@ -490,7 +493,7 @@ class IntegrationTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("mario", self.rt()["db"].users)
         with self.assertRaises(HomeAssistantError) as ctx:
             await self.call("add_user", device_id="nope", user_id="luca", user_name="Luca", user_pin="5555")
-        self.assertIn("non configurato", str(ctx.exception))
+        self.assertEqual(ctx.exception.translation_key, "unknown_device")
 
     async def test_copy_user_to_second_keypad_needs_its_admin_pin(self):
         await self.set_pins()
@@ -526,7 +529,7 @@ class IntegrationTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(HomeAssistantError) as ctx:
             await self.call("copy_user", device_id="porta", user_id="mario",
                             target_device_id="ingresso", admin_pin="3579")
-        self.assertIn("già usato", str(ctx.exception))
+        self.assertEqual(ctx.exception.translation_key, "pin_in_use")
         self.assertNotIn("mario", self.rt(self.second)["db"].users)
 
     async def test_copy_user_to_the_same_keypad_is_refused(self):

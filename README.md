@@ -36,7 +36,7 @@
   <a href="https://github.com/EdisonACDC/rfid-access-control/raw/main/docs/video/demo-it.mp4">Video in italiano</a>
 </p>
 
-<sub>The demo uses made-up people and codes. The card is currently in Italian; the integration, services and events are language-independent.</sub>
+<sub>The demo uses made-up people and codes.</sub>
 
 ## ✨ Features
 
@@ -182,6 +182,26 @@ With several keypads, pass `device_id`; the card does it for you.
 **Other keypads?** It is built and tested for the KEPZB-110. Other Zigbee2MQTT keypads that send `action` and `action_code` may work – please open an issue with your model.
 
 **Coming from 1.2.x?** Remove the old `/local/rfid-access-control-card.js` resource and the old automation. Users, PINs and tags are kept.
+
+## 🌍 Languages
+
+The card and the messages are available in **English**, **Italiano** and **Deutsch**. The card follows the language of your Home Assistant profile (the first part of the code: `de-DE` becomes `de`), and falls back to English for any other language.
+
+To force a language, use the card editor (*Language*) or the YAML option:
+
+```yaml
+type: custom:rfid-access-control-card
+entity: sensor.rfid_users_front_door
+language: de   # en, it, de, or auto (default)
+```
+
+**Adding a language** (a pull request is welcome):
+
+1. In `custom_components/rfid_access_control/www/rfid-access-control-card.js`, copy the `en` block of `RFID_I18N` into a new block named after the language code (for example `fr`), and translate every value. Keep the keys and the `{placeholders}` as they are.
+2. Add the code to `RFID_LANGS` in the same file and to the editor's language list.
+3. Copy `translations/en.json` to `translations/<code>.json` and translate it. The `exceptions` section carries the error messages.
+4. Run the tests (`python -m unittest discover -s tests`): they check that all languages have the same keys.
+5. Open the pull request.
 
 ## 🧪 Beta versions
 

@@ -1,0 +1,482 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "RFID-Zugangskontrolle einrichten",
+        "description": "Gib die ID der Tastatur und ihr Zigbee2MQTT-Topic ein. Weitere Tastaturen kannst du im Bediener-Menü der Karte hinzufügen.",
+        "data": {
+          "device_id": "Tastatur-ID (z. B. haustuer)",
+          "mqtt_topic": "MQTT-Topic (z. B. zigbee2mqtt/tastatur_haustuer)"
+        }
+      }
+    },
+    "error": {
+      "no_device_id": "Bitte eine ID für die Tastatur eingeben",
+      "no_mqtt_topic": "Bitte das MQTT-Topic der Tastatur eingeben",
+      "invalid_mqtt_topic": "Das MQTT-Topic muss mindestens einen Schrägstrich enthalten (z. B. zigbee2mqtt/name)",
+      "already_configured": "Tastatur bereits eingerichtet"
+    },
+    "abort": {
+      "already_configured": "Tastatur bereits eingerichtet"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Tastatur-Einstellungen",
+        "description": "MQTT-Topic und Verzögerung des Sabotagekontakts. Die Tastatur wird nach dem Speichern neu geladen.",
+        "data": {
+          "mqtt_topic": "MQTT-Topic",
+          "tamper_delay": "Verzögerung Sabotagekontakt (Sekunden, 0–60)"
+        },
+        "data_description": {
+          "tamper_delay": "Die Tastatur sperrt nur, wenn das Gehäuse länger offen bleibt als diese Verzögerung. Das Öffnen wird immer protokolliert."
+        }
+      }
+    },
+    "error": {
+      "no_mqtt_topic": "Bitte das MQTT-Topic der Tastatur eingeben",
+      "invalid_mqtt_topic": "Das MQTT-Topic muss mindestens einen Schrägstrich enthalten (z. B. zigbee2mqtt/name)"
+    }
+  },
+  "services": {
+    "add_user": {
+      "name": "Benutzer hinzufügen",
+      "description": "Fügt einen Benutzer zur Tastatur hinzu, mit PIN oder Karte und optionalem Zeitraum.",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        },
+        "user_id": {
+          "name": "Benutzer-ID"
+        },
+        "user_name": {
+          "name": "Benutzername"
+        },
+        "user_pin": {
+          "name": "PIN"
+        },
+        "user_rfid": {
+          "name": "RFID-Karte"
+        },
+        "valid_from": {
+          "name": "Gültig ab"
+        },
+        "valid_until": {
+          "name": "Gültig bis"
+        },
+        "max_uses": {
+          "name": "Maximale Zugänge"
+        }
+      }
+    },
+    "remove_user": {
+      "name": "Benutzer entfernen",
+      "description": "Entfernt einen Benutzer von der Tastatur.",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        },
+        "user_id": {
+          "name": "Benutzer-ID"
+        }
+      }
+    },
+    "update_user": {
+      "name": "Benutzer aktualisieren",
+      "description": "Aktualisiert Name, PIN, Karte oder Zugang. Leere PIN oder Karte bleiben unverändert.",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        },
+        "user_id": {
+          "name": "Benutzer-ID"
+        },
+        "user_name": {
+          "name": "Benutzername"
+        },
+        "user_pin": {
+          "name": "PIN"
+        },
+        "user_rfid": {
+          "name": "RFID-Karte"
+        },
+        "enabled": {
+          "name": "Aktiv"
+        },
+        "valid_from": {
+          "name": "Gültig ab"
+        },
+        "valid_until": {
+          "name": "Gültig bis"
+        },
+        "max_uses": {
+          "name": "Maximale Zugänge"
+        }
+      }
+    },
+    "add_action": {
+      "name": "Aktion hinzufügen",
+      "description": "Fügt eine Aktion hinzu, die beim Eintreten des Benutzers mit der gewählten Taste läuft.",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        },
+        "user_id": {
+          "name": "Benutzer-ID"
+        },
+        "action_name": {
+          "name": "Aktionsname"
+        },
+        "action_entity": {
+          "name": "Entität"
+        },
+        "action_service": {
+          "name": "Dienst"
+        },
+        "action_data": {
+          "name": "Dienstdaten"
+        },
+        "keypad_action": {
+          "name": "Tastatur-Taste"
+        },
+        "delay_before_seconds": {
+          "name": "Verzögerung davor (Sekunden)"
+        },
+        "delay_after_seconds": {
+          "name": "Verzögerung danach (Sekunden)"
+        }
+      }
+    },
+    "remove_action": {
+      "name": "Aktion entfernen",
+      "description": "Entfernt eine Aktion von einem Benutzer.",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        },
+        "user_id": {
+          "name": "Benutzer-ID"
+        },
+        "action_name": {
+          "name": "Aktionsname"
+        }
+      }
+    },
+    "validate_access": {
+      "name": "Zugang prüfen",
+      "description": "Prüft eine PIN oder Karte und führt die Aktionen des Benutzers aus.",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        },
+        "user_pin": {
+          "name": "PIN"
+        },
+        "user_rfid": {
+          "name": "RFID-Karte"
+        }
+      }
+    },
+    "list_users": {
+      "name": "Benutzer auflisten",
+      "description": "Listet die Benutzer der Tastatur auf.",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        }
+      }
+    },
+    "set_admin_pin": {
+      "name": "Admin-PIN festlegen",
+      "description": "Legt die Admin-PIN fest oder ändert sie. Ist sie schon gesetzt, wird die aktuelle PIN benötigt.",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        },
+        "new_pin": {
+          "name": "Neue PIN"
+        },
+        "current_pin": {
+          "name": "Aktuelle PIN"
+        }
+      }
+    },
+    "set_operator_pin": {
+      "name": "Bediener-PIN festlegen",
+      "description": "Legt die Bediener-PIN fest oder ändert sie. Ist sie schon gesetzt, wird die aktuelle PIN benötigt.",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        },
+        "new_pin": {
+          "name": "Neue PIN"
+        },
+        "current_pin": {
+          "name": "Aktuelle PIN"
+        }
+      }
+    },
+    "clear_tamper_lock": {
+      "name": "Nach Sabotagekontakt entsperren",
+      "description": "Entsperrt die Tastatur nach dem Öffnen des Gehäuses mit der Bediener-PIN.",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        },
+        "pin": {
+          "name": "PIN"
+        }
+      }
+    },
+    "verify_admin_pin": {
+      "name": "Admin-PIN prüfen",
+      "description": "Prüft die Admin-PIN. Antwortet mit valid, locked_out und not_set.",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        },
+        "pin": {
+          "name": "PIN"
+        }
+      }
+    },
+    "verify_operator_pin": {
+      "name": "Bediener-PIN prüfen",
+      "description": "Prüft die Bediener-PIN.",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        },
+        "pin": {
+          "name": "PIN"
+        }
+      }
+    },
+    "test_access_code": {
+      "name": "Code testen",
+      "description": "Sagt, wem ein Code gehört, ohne Aktionen auszuführen (Bediener-PIN nötig).",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        },
+        "operator_pin": {
+          "name": "Bediener-PIN"
+        },
+        "code": {
+          "name": "Code"
+        }
+      }
+    },
+    "set_installer_mode": {
+      "name": "Installateurmodus",
+      "description": "Schaltet den Installateurmodus für 0–60 Minuten ein oder aus (Bediener-PIN nötig).",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        },
+        "pin": {
+          "name": "PIN"
+        },
+        "minutes": {
+          "name": "Minuten"
+        }
+      }
+    },
+    "get_user_pin": {
+      "name": "Benutzer-PIN lesen",
+      "description": "Liefert die PIN eines Benutzers. Admin-PIN nötig; Fehlversuche zählen zur Sperre.",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        },
+        "admin_pin": {
+          "name": "Admin-PIN"
+        },
+        "user_id": {
+          "name": "Benutzer-ID"
+        }
+      }
+    },
+    "add_sos_action": {
+      "name": "SOS-Aktion hinzufügen",
+      "description": "Fügt eine allgemeine Aktion hinzu, die mit der SOS-Taste läuft.",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        },
+        "action_name": {
+          "name": "Aktionsname"
+        },
+        "action_entity": {
+          "name": "Entität"
+        },
+        "action_service": {
+          "name": "Dienst"
+        },
+        "action_data": {
+          "name": "Dienstdaten"
+        }
+      }
+    },
+    "remove_sos_action": {
+      "name": "SOS-Aktion entfernen",
+      "description": "Entfernt eine allgemeine SOS-Aktion.",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        },
+        "action_name": {
+          "name": "Aktionsname"
+        }
+      }
+    },
+    "copy_user": {
+      "name": "Benutzer kopieren",
+      "description": "Kopiert einen Benutzer auf eine andere Tastatur. Admin-PIN der Ziel-Tastatur nötig.",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        },
+        "user_id": {
+          "name": "Benutzer-ID"
+        },
+        "target_device_id": {
+          "name": "Ziel-Tastatur"
+        },
+        "admin_pin": {
+          "name": "Admin-PIN"
+        }
+      }
+    },
+    "discover_keypads": {
+      "name": "Tastaturen suchen",
+      "description": "Liest die verfügbaren Tastaturen aus Zigbee2MQTT."
+    },
+    "read_card": {
+      "name": "Karte lesen",
+      "description": "Wartet auf die nächste Karte an der Tastatur und liefert sie nur in der Antwort. Öffnet nichts. Nur Administratoren.",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        },
+        "timeout": {
+          "name": "Wartezeit (Sekunden)"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "admin_pin_not_set": {
+      "message": "Die Admin-PIN ist noch nicht festgelegt: bitte zuerst festlegen"
+    },
+    "operator_pin_not_set": {
+      "message": "Die Bediener-PIN ist noch nicht festgelegt: bitte zuerst festlegen"
+    },
+    "admin_pin_wrong": {
+      "message": "Admin-PIN ist falsch"
+    },
+    "operator_pin_wrong": {
+      "message": "Bediener-PIN ist falsch"
+    },
+    "pin_locked_out": {
+      "message": "Zu viele Fehlversuche. Erneut versuchen in {seconds_left} Sekunden"
+    },
+    "unknown_device": {
+      "message": "Tastatur nicht eingerichtet: {device_id}"
+    },
+    "no_keypads": {
+      "message": "Keine Tastatur eingerichtet"
+    },
+    "device_id_required": {
+      "message": "Es gibt mehrere Tastaturen: bitte device_id angeben"
+    },
+    "system_pins_must_differ": {
+      "message": "Admin-PIN und Bediener-PIN müssen unterschiedlich sein"
+    },
+    "installer_minutes_not_number": {
+      "message": "Die Minuten müssen eine Zahl sein"
+    },
+    "installer_minutes_range": {
+      "message": "Die Minuten müssen zwischen 0 und {max} liegen"
+    },
+    "credential_required": {
+      "message": "Bitte mindestens eine PIN oder einen RFID-Code eingeben"
+    },
+    "code_required": {
+      "message": "Bitte eine PIN oder einen RFID-Code eingeben"
+    },
+    "invalid_keypad_action": {
+      "message": "Ungültige Tastatur-Taste: any, disarm, arm_all_zones, arm_day_zones oder arm_night_zones verwenden"
+    },
+    "pin_not_digits": {
+      "message": "Die PIN darf nur Ziffern enthalten"
+    },
+    "pin_length": {
+      "message": "Die PIN muss 4 bis 8 Ziffern haben"
+    },
+    "pin_example": {
+      "message": "Bitte eine PIN wählen, die kein Beispielwert ist"
+    },
+    "rfid_too_short": {
+      "message": "Der RFID-Code muss mindestens 8 Zeichen haben"
+    },
+    "pin_is_system": {
+      "message": "Diese PIN ist bereits eine System-PIN"
+    },
+    "pin_in_use": {
+      "message": "Diese PIN wird bereits von einem anderen Benutzer verwendet"
+    },
+    "rfid_in_use": {
+      "message": "Dieser RFID-Code wird bereits von einem anderen Benutzer verwendet"
+    },
+    "end_before_start": {
+      "message": "Das Enddatum muss nach dem Startdatum liegen"
+    },
+    "uses_not_integer": {
+      "message": "Die Anzahl der Zugänge muss eine ganze Zahl sein"
+    },
+    "uses_out_of_range": {
+      "message": "Die Anzahl der Zugänge muss zwischen 0 und 999 liegen"
+    },
+    "user_name_required": {
+      "message": "Name und Benutzer-ID sind erforderlich"
+    },
+    "user_exists": {
+      "message": "Der Benutzer existiert bereits: {user_id}"
+    },
+    "user_not_found": {
+      "message": "Benutzer nicht gefunden: {user_id}"
+    },
+    "action_not_found": {
+      "message": "Aktion nicht gefunden: {action_name}"
+    },
+    "timeout_not_number": {
+      "message": "Die Wartezeit muss eine Zahl in Sekunden sein"
+    },
+    "sos_name_required": {
+      "message": "Gib der SOS-Aktion einen Namen"
+    },
+    "sos_action_exists": {
+      "message": "Es gibt bereits eine SOS-Aktion mit diesem Namen: {action_name}"
+    },
+    "sos_action_not_found": {
+      "message": "SOS-Aktion nicht gefunden: {action_name}"
+    },
+    "copy_target_required": {
+      "message": "Bitte die Ziel-Tastatur angeben"
+    },
+    "copy_same_keypad": {
+      "message": "Die Ziel-Tastatur ist dieselbe, von der kopiert wird"
+    },
+    "copy_user_exists": {
+      "message": "Auf {target_id} gibt es bereits einen Benutzer mit dieser ID"
+    },
+    "mqtt_unavailable": {
+      "message": "MQTT ist nicht verfügbar: {reason}"
+    },
+    "unsupported_action_domain": {
+      "message": "Bereich für eine Aktion nicht erlaubt: {domain}. Verwende Schlösser, Lichter, Schalter, Skripte oder Abdeckungen."
+    }
+  }
+}
