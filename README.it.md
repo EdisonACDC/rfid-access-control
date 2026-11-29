@@ -165,6 +165,9 @@ actions:
 | `rfid_access_control.add_sos_action` / `remove_sos_action` | Azioni SOS globali |
 | `rfid_access_control.copy_user` | Copia un utente su un altro tastierino (PIN admin di destinazione) |
 | `rfid_access_control.discover_keypads` | Tastierini trovati in Zigbee2MQTT |
+| `rfid_access_control.read_card` | Aspetta la prossima tessera sul tastierino e la restituisce solo nella risposta (`timeout`, predefinito 20 s) |
+
+I servizi di gestione (utenti, azioni, cambio PIN, `get_user_pin`, `copy_user`, `clear_tamper_lock`, `set_installer_mode`, `test_access_code`, `read_card`, `discover_keypads`) sono **solo per gli amministratori di Home Assistant**. Le azioni possono usare solo serrature, luci, interruttori, script e tapparelle.
 
 Con più tastierini si passa `device_id`; la card lo fa da sola.
 

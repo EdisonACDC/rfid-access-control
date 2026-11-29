@@ -61,5 +61,19 @@ class KeypadSelectorTest(unittest.TestCase):
         self.assertEqual(self.run_js("rfidDeviceFromEntity('light.sala')"), "")
 
 
+class CardRfidPrivacyTest(unittest.TestCase):
+    """La card non legge più i codici RFID dagli attributi: usa il servizio read_card."""
+
+    def setUp(self):
+        self.source = CARD.read_text(encoding="utf-8")
+
+    def test_card_never_reads_codes_from_sensor_attributes(self):
+        self.assertNotIn("last_code", self.source)
+        self.assertNotIn("_checkRfidEvent", self.source)
+
+    def test_card_reads_a_card_with_the_read_card_service(self):
+        self.assertIn("'read_card'", self.source)
+
+
 if __name__ == "__main__":
     unittest.main()

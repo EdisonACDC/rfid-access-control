@@ -552,3 +552,24 @@ copy_user:
 discover_keypads:
   name: Discover Keypads
   description: Read the Zigbee2MQTT device list and return the keypads found (returns devices with friendly_name, model and topic).
+
+read_card:
+  name: Read card
+  description: "Waits for the next RFID card read on the keypad and returns it only in the response. It does not grant access or run actions. Admin only."
+  fields:
+    device_id:
+      name: Keypad
+      description: Keypad device_id (required only when more than one keypad is configured)
+      required: false
+      selector:
+        text:
+    timeout:
+      name: Timeout
+      description: Seconds to wait for a card (1-60)
+      required: false
+      default: 20
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: s

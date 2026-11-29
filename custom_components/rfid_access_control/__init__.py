@@ -1,4 +1,4 @@
-"""RFID Access Control integration for Home Assistant - v1.3.1."""
+"""RFID Access Control integration for Home Assistant - v1.4.0."""
 import asyncio
 import copy
 import json
@@ -8,9 +8,10 @@ from pathlib import Path
 
 from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.core import Context, HomeAssistant, ServiceCall, SupportsResponse, callback
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 import voluptuous as vol
 
@@ -41,8 +42,13 @@ from .const import (
     SERVICE_REMOVE_SOS_ACTION,
     SERVICE_COPY_USER,
     SERVICE_DISCOVER_KEYPADS,
+    SERVICE_READ_CARD,
     ZIGBEE_DEVICES_TOPIC,
     DISCOVERY_TIMEOUT_SECONDS,
+    DEFAULT_CARD_TIMEOUT,
+    MAX_CARD_TIMEOUT,
+    ALLOWED_ACTION_DOMAINS,
+    ADMIN_SERVICES,
     ATTR_USER_ID,
     ATTR_USER_NAME,
     ATTR_USER_PIN,
@@ -95,6 +101,7 @@ RESPONSE_SERVICES = {
     SERVICE_TEST_ACCESS_CODE,
     SERVICE_GET_USER_PIN,
     SERVICE_DISCOVER_KEYPADS,
+    SERVICE_READ_CARD,
 }
 
 
@@ -204,7 +211,10 @@ async def _run_actions(hass: HomeAssistant, actions: list, keypad_action: str = 
                 service_data = dict(action.service_data)
                 if action.entity_id:
                     service_data["entity_id"] = action.entity_id
-                await hass.services.async_call(domain_svc[0], domain_svc[1], service_data)
+                # Contesto nuovo: l'azione non eredita l'utente che ha fatto la chiamata.
+                await hass.services.async_call(
+                    domain_svc[0], domain_svc[1], service_data, context=Context(),
+                )
                 executed += 1
             else:
                 _LOGGER.error("Formato servizio non valido: %s", action.service)
@@ -228,17 +238,20 @@ async def _mqtt_validate(hass: HomeAssistant, rt: dict, code: str, action_type: 
         _LOGGER.debug("Codice ripetuto su '%s' ignorato (antirimbalzo)", rt["device_id"])
         return
     rt["last_accepted"] = (code, now)
-    # Solo le tessere RFID finiscono nel sensore (serve al pulsante "Leggi RFID"): mai i PIN.
-    rt["last_code"] = code if _looks_like_rfid(code) else ""
-    rt["last_code_time"] = now
-    _update_sensor(rt)
-    # Stesso evento della 1.2.4, ma con il codice solo per le tessere RFID.
+    # Il codice completo non esce mai da qui: l'evento porta solo le ultime 4 cifre.
     hass.bus.async_fire("rfid_code_received", {
-        "code": rt["last_code"],
         "code_hint": _code_hint(code),
         "action": action_type,
         "device_id": rt["device_id"],
     })
+
+    # "Leggi tessera" dalla card: la tessera va alla risposta del servizio e non apre nulla.
+    if _looks_like_rfid(code) and rt["card_waiters"]:
+        for waiter in list(rt["card_waiters"]):
+            if not waiter.done():
+                waiter.set_result(code)
+        _LOGGER.info("Tessera letta su '%s' per la card (nessun accesso eseguito)", rt["device_id"])
+        return
 
     if lockout.locked(now):
         _fire_denied(hass, rt, "locked_out", seconds_left=lockout.seconds_left(now))
@@ -441,15 +454,23 @@ def _register_services(hass: HomeAssistant):
         SERVICE_ADD_SOS_ACTION: _svc_add_sos_action,
         SERVICE_REMOVE_SOS_ACTION: _svc_remove_sos_action,
         SERVICE_COPY_USER: _svc_copy_user,
+        SERVICE_READ_CARD: _svc_read_card,
     }
+
+    def _register(service_name: str, func):
+        """Servizi di gestione solo per gli amministratori; gli altri restano come prima."""
+        response = SupportsResponse.ONLY if service_name in RESPONSE_SERVICES else SupportsResponse.NONE
+        if service_name in ADMIN_SERVICES:
+            async_register_admin_service(hass, DOMAIN, service_name, func, supports_response=response)
+        else:
+            hass.services.async_register(DOMAIN, service_name, func, supports_response=response)
+
     # Trova i tastierini Zigbee: non appartiene a nessun tastierino, quindi niente device_id.
     if not hass.services.has_service(DOMAIN, SERVICE_DISCOVER_KEYPADS):
         async def _discover(call: ServiceCall):
             return await _discover_keypads(hass)
 
-        hass.services.async_register(
-            DOMAIN, SERVICE_DISCOVER_KEYPADS, _discover, supports_response=SupportsResponse.ONLY,
-        )
+        _register(SERVICE_DISCOVER_KEYPADS, _discover)
     for service_name, handler in handlers.items():
         if hass.services.has_service(DOMAIN, service_name):
             continue
@@ -460,12 +481,7 @@ def _register_services(hass: HomeAssistant):
                 return await handler(hass, rt, call)
             return _dispatch
 
-        hass.services.async_register(
-            DOMAIN,
-            service_name,
-            _make(handler),
-            supports_response=SupportsResponse.ONLY if service_name in RESPONSE_SERVICES else SupportsResponse.NONE,
-        )
+        _register(service_name, _make(handler))
 
 
 async def _svc_add_user(hass, rt, call):
@@ -553,6 +569,7 @@ async def _svc_add_action(hass, rt, call):
     error = check_keypad_action(keypad_action)
     if error:
         raise HomeAssistantError(error)
+    _check_action_target(call)
     user.actions.append(AccessAction(
         entity_id=call.data.get(ATTR_ACTION_ENTITY, ""),
         service=call.data.get(ATTR_ACTION_SERVICE, ""),
@@ -651,12 +668,45 @@ async def _svc_get_user_pin(hass, rt, call):
     return {"user_id": user_id, "pin": user.pin}
 
 
+def _check_action_target(call: ServiceCall):
+    """La card offre solo luci, serrature, script, tapparelle e interruttori: il resto è rifiutato."""
+    for value in (call.data.get(ATTR_ACTION_SERVICE, ""), call.data.get(ATTR_ACTION_ENTITY, "")):
+        domain = str(value or "").split(".")[0]
+        if domain not in ALLOWED_ACTION_DOMAINS:
+            raise ServiceValidationError(
+                f"Dominio non ammesso per un'azione: {domain or '?'}",
+                translation_domain=DOMAIN,
+                translation_key="unsupported_action_domain",
+                translation_placeholders={"domain": domain or "?"},
+            )
+
+
+async def _svc_read_card(hass, rt, call):
+    """Card: aspetta la prossima tessera letta sul tastierino e la restituisce solo come risposta."""
+    try:
+        timeout = int(call.data.get("timeout", DEFAULT_CARD_TIMEOUT))
+    except (TypeError, ValueError) as error:
+        raise HomeAssistantError("Il timeout deve essere un numero di secondi") from error
+    timeout = max(1, min(MAX_CARD_TIMEOUT, timeout))
+    waiter = asyncio.get_running_loop().create_future()
+    rt["card_waiters"].append(waiter)
+    try:
+        code = await asyncio.wait_for(waiter, timeout=timeout)
+    except asyncio.TimeoutError:
+        code = ""
+    finally:
+        if waiter in rt["card_waiters"]:
+            rt["card_waiters"].remove(waiter)
+    return {"rfid": code}
+
+
 async def _svc_add_sos_action(hass, rt, call):
     """Global SOS action: runs on the emergency key for everybody, not for one user."""
     db: AccessDatabase = rt["db"]
     action_name = str(call.data.get("action_name", "") or "").strip()
     if not action_name:
         raise HomeAssistantError("Dai un nome all'azione SOS")
+    _check_action_target(call)
     if any(a.action_name == action_name for a in db.sos_actions):
         raise HomeAssistantError(f"Esiste già un'azione SOS con questo nome: {action_name}")
     db.sos_actions.append(AccessAction(
@@ -784,7 +834,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     try:
         device_id = entry.data.get(CONF_DEVICE_ID)
         mqtt_topic = entry.options.get(CONF_MQTT_TOPIC) or entry.data.get(CONF_MQTT_TOPIC, "")
-        _LOGGER.info("Setting up RFID Access Control v1.3.1 for device: %s", device_id)
+        _LOGGER.info("Setting up RFID Access Control v1.4.0 for device: %s", device_id)
 
         db = AccessDatabase()
         store_path = Path(hass.config.config_dir) / DOMAIN / f"{device_id}.json"
@@ -810,8 +860,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             "keypad_locked_by_tamper": False,
             "installer_until": 0.0,
             "installer_timer": None,
-            "last_code": "",
-            "last_code_time": 0,
+            "card_waiters": [],
             "lockouts": {"admin": PinLockout(), "operator": PinLockout(), "keypad": PinLockout()},
         }
         hass.data.setdefault(DOMAIN, {})[entry.entry_id] = rt
@@ -883,7 +932,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         except Exception as error:
             _LOGGER.error("Error forwarding platforms: %s", error)
 
-        _LOGGER.info("RFID Access Control v1.3.1 setup complete for '%s' (MQTT: %s)", device_id, mqtt_topic)
+        _LOGGER.info("RFID Access Control v1.4.0 setup complete for '%s' (MQTT: %s)", device_id, mqtt_topic)
         return True
 
     except Exception as error:
@@ -910,9 +959,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def _save_database(hass: HomeAssistant, store_path: Path, db: AccessDatabase):
     """Save database to file."""
     try:
-        store_path.parent.mkdir(parents=True, exist_ok=True)
-
         def save():
+            # Tutto il lavoro su disco (anche la cartella) gira nell'executor, fuori dal loop di Home Assistant.
+            store_path.parent.mkdir(parents=True, exist_ok=True)
             store_path.write_text(json.dumps(db.to_dict(), indent=2))
 
         await hass.async_add_executor_job(save)

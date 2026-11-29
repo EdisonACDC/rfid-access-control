@@ -1,13 +1,13 @@
 /*
  * RFID Access Control - card Lovelace
- * Versione 1.3.1
+ * Versione 1.4.0
  *
  * La card usa solo i servizi e gli attributi del sensore dell'integrazione.
  * I PIN non restano nella pagina: si digitano su un tastierino a schermo e
  * vengono verificati dal server. Il PIN di un utente si vede solo dopo aver
  * digitato il PIN admin.
  */
-const RFID_CARD_VERSION = '1.3.1';
+const RFID_CARD_VERSION = '1.4.0';
 
 const RFID_CARD_CSS = `
 :host { display: block; }
@@ -234,8 +234,7 @@ class RFIDAccessControlCard extends HTMLElement {
     this._search = '';
     this._draft = null;
     this._listening = false;
-    this._listenStart = 0;
-    this._listenTimer = null;
+    this._listenToken = 0;
     this._lockTimer = null;
     this._tickTimer = null;
     this._snapshot = '';
@@ -282,7 +281,6 @@ class RFIDAccessControlCard extends HTMLElement {
     const changed = snapshot !== this._snapshot;
     this._snapshot = snapshot;
 
-    if (this._listening) this._checkRfidEvent();
     // Ridisegna solo le schermate di stato: le altre non perdono ciò che l'utente sta scrivendo.
     if (changed && (this._view === 'home' || this._view === 'tamper')) this._render();
     else if (!this.shadowRoot.innerHTML) this._render();
@@ -380,8 +378,7 @@ class RFIDAccessControlCard extends HTMLElement {
   _clearTimers() {
     if (this._lockTimer) clearTimeout(this._lockTimer);
     if (this._tickTimer) clearInterval(this._tickTimer);
-    if (this._listenTimer) clearTimeout(this._listenTimer);
-    this._lockTimer = this._tickTimer = this._listenTimer = null;
+    this._lockTimer = this._tickTimer = null;
   }
 
   _lock() {
@@ -396,7 +393,7 @@ class RFIDAccessControlCard extends HTMLElement {
     this._kpAdd = null;
     this._sos = { open: false, entity: '', service: '', name: '' };
     this._draft = null;
-    this._listening = false;
+    this._stopListen();
     this._msg = null;
     this._view = 'home';
     this._render();
@@ -828,7 +825,7 @@ class RFIDAccessControlCard extends HTMLElement {
       <div class="row">
         <button class="btn sec grow" data-act="read-rfid" style="${this._listening ? 'border-color:#6539b0;color:#6539b0' : ''}">${rfidIcon('wave', 20)}${this._listening ? 'In ascolto… avvicina la tessera' : 'Leggi tessera dal tastierino'}</button>
       </div>
-      <input class="field" type="text" data-field="rfid" value="${rfidEsc(d.rfid)}" placeholder="Codice RFID (oppure leggilo)" aria-label="Codice RFID">
+      <input class="field" type="text" data-field="rfid" value="${rfidEsc(d.rfid)}" placeholder="${d.hasRfid && !d.rfid ? `Tessera impostata ····${rfidEsc(d.rfidHint)}: lascia vuoto per non cambiarla` : 'Codice RFID (oppure leggilo)'}" aria-label="Codice RFID">
       <div class="card-box stack" style="gap:10px">
         <div class="row">
           <div class="grow"><strong>Accesso temporaneo</strong><div class="sub">Per ospiti, corrieri, ditte</div></div>
@@ -1446,7 +1443,8 @@ class RFIDAccessControlCard extends HTMLElement {
     }));
     const presets = this._presetActions().filter((p) => !existing.some((e) => e.entity_id === p.entity_id));
     this._draft = {
-      mode: 'edit', userId: u.user_id, name: u.user_name, pin: '', rfid: u.rfid || '',
+      mode: 'edit', userId: u.user_id, name: u.user_name, pin: '', rfid: '',
+      hasRfid: !!u.has_rfid, rfidHint: u.rfid_hint || '',
       hasPin: !!u.has_pin, shownPin: '', pinVisible: false, confirmDelete: false,
       temp: !!(u.valid_from || u.valid_until || u.max_uses), from: u.valid_from || '', until: u.valid_until || '',
       uses: u.max_uses || 0, step: 1, customOpen: false, custom: { entity: '', service: '', name: '' },
@@ -1500,30 +1498,38 @@ class RFIDAccessControlCard extends HTMLElement {
     this._render();
   }
 
-  _toggleListen() {
+  // Leggi tessera: il servizio read_card aspetta la tessera e la restituisce solo in risposta.
+  // Il codice non passa mai dagli attributi del sensore.
+  async _toggleListen() {
     if (this._listening) {
       this._stopListen();
       return this._render();
     }
+    if (!this._draft) return undefined;
+    const token = ++this._listenToken;
     this._listening = true;
-    this._listenStart = Date.now() / 1000;
-    this._listenTimer = setTimeout(() => { this._stopListen(); this._render(); }, 30000);
     this._render();
+    try {
+      const r = await this._resp('read_card', { timeout: 20 });
+      if (token !== this._listenToken || !this._draft) return undefined;
+      this._listening = false;
+      if (r.rfid) {
+        this._draft.rfid = String(r.rfid).toUpperCase();
+        this._setMsg('Tessera letta.', 'ok');
+      } else {
+        this._setMsg('Nessuna tessera letta in 20 secondi. Riprova.', 'err');
+      }
+    } catch (err) {
+      if (token !== this._listenToken) return undefined;
+      this._listening = false;
+      this._setMsg(err.message || 'Lettura non riuscita', 'err');
+    }
+    return this._render();
   }
 
   _stopListen() {
+    this._listenToken++;
     this._listening = false;
-    if (this._listenTimer) clearTimeout(this._listenTimer);
-    this._listenTimer = null;
-  }
-
-  _checkRfidEvent() {
-    const a = this._attrs();
-    if (a.last_code && a.last_code_time && a.last_code_time > this._listenStart && this._draft) {
-      this._draft.rfid = String(a.last_code).toUpperCase();
-      this._stopListen();
-      this._render();
-    }
   }
 
   async _saveUser() {

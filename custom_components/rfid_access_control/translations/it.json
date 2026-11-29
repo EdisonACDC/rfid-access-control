@@ -40,24 +40,90 @@
     }
   },
   "services": {
-    "add_user": {"name": "Aggiungi utente", "description": "Aggiunge un utente al tastierino, con PIN o tessera e accesso temporaneo facoltativo."},
-    "remove_user": {"name": "Rimuovi utente", "description": "Rimuove un utente dal tastierino."},
-    "update_user": {"name": "Aggiorna utente", "description": "Aggiorna nome, PIN, tessera o accesso di un utente. PIN o tessera vuoti restano invariati."},
-    "add_action": {"name": "Aggiungi azione", "description": "Aggiunge un'azione che parte quando l'utente entra, con il tasto del tastierino scelto."},
-    "remove_action": {"name": "Rimuovi azione", "description": "Rimuove un'azione da un utente."},
-    "validate_access": {"name": "Valida accesso", "description": "Verifica PIN o tessera ed esegue le azioni dell'utente."},
-    "list_users": {"name": "Elenca utenti", "description": "Elenca gli utenti del tastierino."},
-    "set_admin_pin": {"name": "Imposta PIN admin", "description": "Imposta o cambia il PIN admin. Se è già impostato serve il PIN attuale."},
-    "set_operator_pin": {"name": "Imposta PIN operatore", "description": "Imposta o cambia il PIN operatore. Se è già impostato serve il PIN attuale."},
-    "clear_tamper_lock": {"name": "Sblocca dopo coperchio", "description": "Sblocca il tastierino dopo l'apertura del coperchio, con il PIN operatore."},
-    "verify_admin_pin": {"name": "Verifica PIN admin", "description": "Controlla il PIN admin. Risponde valid, locked_out e not_set."},
-    "verify_operator_pin": {"name": "Verifica PIN operatore", "description": "Controlla il PIN operatore."},
-    "test_access_code": {"name": "Prova un codice", "description": "Dice di chi è un codice, senza eseguire azioni (serve il PIN operatore)."},
-    "set_installer_mode": {"name": "Modalità installatore", "description": "Attiva o spegne la modalità installatore per 0-60 minuti (serve il PIN operatore)."},
-    "get_user_pin": {"name": "Leggi PIN utente", "description": "Restituisce il PIN di un utente. Serve il PIN admin; i tentativi errati contano nel blocco."},
-    "add_sos_action": {"name": "Aggiungi azione SOS", "description": "Aggiunge un'azione globale che parte col tasto SOS."},
-    "remove_sos_action": {"name": "Rimuovi azione SOS", "description": "Rimuove un'azione globale del tasto SOS."},
-    "copy_user": {"name": "Copia utente", "description": "Copia un utente su un altro tastierino. Serve il PIN admin del tastierino di destinazione."},
-    "discover_keypads": {"name": "Cerca tastierini", "description": "Legge da Zigbee2MQTT i tastierini disponibili."}
+    "add_user": {
+      "name": "Aggiungi utente",
+      "description": "Aggiunge un utente al tastierino, con PIN o tessera e accesso temporaneo facoltativo."
+    },
+    "remove_user": {
+      "name": "Rimuovi utente",
+      "description": "Rimuove un utente dal tastierino."
+    },
+    "update_user": {
+      "name": "Aggiorna utente",
+      "description": "Aggiorna nome, PIN, tessera o accesso di un utente. PIN o tessera vuoti restano invariati."
+    },
+    "add_action": {
+      "name": "Aggiungi azione",
+      "description": "Aggiunge un'azione che parte quando l'utente entra, con il tasto del tastierino scelto."
+    },
+    "remove_action": {
+      "name": "Rimuovi azione",
+      "description": "Rimuove un'azione da un utente."
+    },
+    "validate_access": {
+      "name": "Valida accesso",
+      "description": "Verifica PIN o tessera ed esegue le azioni dell'utente."
+    },
+    "list_users": {
+      "name": "Elenca utenti",
+      "description": "Elenca gli utenti del tastierino."
+    },
+    "set_admin_pin": {
+      "name": "Imposta PIN admin",
+      "description": "Imposta o cambia il PIN admin. Se è già impostato serve il PIN attuale."
+    },
+    "set_operator_pin": {
+      "name": "Imposta PIN operatore",
+      "description": "Imposta o cambia il PIN operatore. Se è già impostato serve il PIN attuale."
+    },
+    "clear_tamper_lock": {
+      "name": "Sblocca dopo coperchio",
+      "description": "Sblocca il tastierino dopo l'apertura del coperchio, con il PIN operatore."
+    },
+    "verify_admin_pin": {
+      "name": "Verifica PIN admin",
+      "description": "Controlla il PIN admin. Risponde valid, locked_out e not_set."
+    },
+    "verify_operator_pin": {
+      "name": "Verifica PIN operatore",
+      "description": "Controlla il PIN operatore."
+    },
+    "test_access_code": {
+      "name": "Prova un codice",
+      "description": "Dice di chi è un codice, senza eseguire azioni (serve il PIN operatore)."
+    },
+    "set_installer_mode": {
+      "name": "Modalità installatore",
+      "description": "Attiva o spegne la modalità installatore per 0-60 minuti (serve il PIN operatore)."
+    },
+    "get_user_pin": {
+      "name": "Leggi PIN utente",
+      "description": "Restituisce il PIN di un utente. Serve il PIN admin; i tentativi errati contano nel blocco."
+    },
+    "add_sos_action": {
+      "name": "Aggiungi azione SOS",
+      "description": "Aggiunge un'azione globale che parte col tasto SOS."
+    },
+    "remove_sos_action": {
+      "name": "Rimuovi azione SOS",
+      "description": "Rimuove un'azione globale del tasto SOS."
+    },
+    "copy_user": {
+      "name": "Copia utente",
+      "description": "Copia un utente su un altro tastierino. Serve il PIN admin del tastierino di destinazione."
+    },
+    "discover_keypads": {
+      "name": "Cerca tastierini",
+      "description": "Legge da Zigbee2MQTT i tastierini disponibili."
+    },
+    "read_card": {
+      "name": "Leggi tessera",
+      "description": "Aspetta la prossima tessera letta sul tastierino e la restituisce solo come risposta. Non apre nulla. Solo amministratori."
+    }
+  },
+  "exceptions": {
+    "unsupported_action_domain": {
+      "message": "Dominio non ammesso per un'azione: {domain}. Usa luci, serrature, script, tapparelle o interruttori."
+    }
   }
 }

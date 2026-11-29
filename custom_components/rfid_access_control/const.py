@@ -21,7 +21,7 @@ CONF_TAMPER_DELAY = "tamper_delay"
 DEFAULT_TAMPER_DELAY = 3
 
 # Versione dell'integrazione: serve anche per il numero di versione della risorsa Lovelace
-VERSION = "1.3.1"
+VERSION = "1.4.0"
 
 # User attributes
 ATTR_USER_ID = "user_id"
@@ -100,3 +100,31 @@ KEYPAD_EVENTS = {
 
 # Ritardo coperchio: il tastierino si blocca solo se il coperchio resta aperto oltre il ritardo
 EVENT_TAMPER_LOCKED = "rfid_tamper_locked"
+
+# Lettura tessera: il servizio aspetta il prossimo codice RFID e lo restituisce solo in risposta
+SERVICE_READ_CARD = "read_card"
+DEFAULT_CARD_TIMEOUT = 20
+MAX_CARD_TIMEOUT = 60
+
+# Domini che la card offre per le azioni (e per il tasto SOS)
+ALLOWED_ACTION_DOMAINS = ("cover", "light", "lock", "script", "switch")
+
+# Servizi di gestione: solo amministratori di Home Assistant
+ADMIN_SERVICES = (
+    "add_user",
+    "update_user",
+    "remove_user",
+    "add_action",
+    "remove_action",
+    "add_sos_action",
+    "remove_sos_action",
+    "copy_user",
+    "set_admin_pin",
+    "set_operator_pin",
+    "get_user_pin",
+    "clear_tamper_lock",
+    "set_installer_mode",
+    "test_access_code",
+    "discover_keypads",
+    "read_card",
+)

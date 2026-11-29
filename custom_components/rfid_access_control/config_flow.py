@@ -22,7 +22,7 @@ class RFIDAccessControlConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @callback
     def async_get_options_flow(config_entry):
         """Return the options flow handler."""
-        return RFIDAccessControlOptionsFlow(config_entry)
+        return RFIDAccessControlOptionsFlow()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -70,10 +70,6 @@ class RFIDAccessControlConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 class RFIDAccessControlOptionsFlow(config_entries.OptionsFlow):
     """Handle options for RFID Access Control (MQTT topic and tamper delay)."""
-
-    def __init__(self, config_entry):
-        """Initialize options flow."""
-        self.config_entry = config_entry
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None

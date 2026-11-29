@@ -43,7 +43,7 @@
 - 👤 **One code per person** – PIN (4–8 digits) and/or RFID tag/fob, read straight from the keypad.
 - ⏱️ **Temporary access** – valid from/until a date and/or a maximum number of uses. Perfect for cleaners, couriers, guests.
 - ⚡ **Actions per user** – unlock a door, open the garage, switch on lights, disarm the alarm, run a script… and choose **which keypad button** triggers each action.
-- 🔐 **PIN privacy** – PINs never appear in states or attributes. A user's PIN is shown only after typing the admin PIN.
+- 🔐 **PIN and RFID privacy** – PINs and full RFID codes never appear in states, attributes or events. A user's PIN is shown only after typing the admin PIN; a tag is read with the `read_card` service and returned only in its response, without opening anything.
 - 🚨 **Tamper protection** – when the cover is opened, the keypad locks itself (configurable delay against false alarms). Unlock with the operator PIN.
 - 🛠️ **Installer mode** – 15/30/60 minutes of work with the cover open.
 - 🆘 **SOS button** – fires `rfid_emergency` and global SOS actions, even when the keypad is locked.
@@ -165,6 +165,9 @@ actions:
 | `rfid_access_control.add_sos_action` / `remove_sos_action` | Global SOS actions |
 | `rfid_access_control.copy_user` | Copy a user to another keypad (admin PIN of the target) |
 | `rfid_access_control.discover_keypads` | Keypads found in Zigbee2MQTT |
+| `rfid_access_control.read_card` | Wait for the next RFID tag on the keypad and return it in the response only (`timeout`, default 20 s) |
+
+Management services (users, actions, PIN changes, `get_user_pin`, `copy_user`, `clear_tamper_lock`, `set_installer_mode`, `test_access_code`, `read_card`, `discover_keypads`) are **for Home Assistant administrators only**. Actions can only use locks, lights, switches, scripts and covers.
 
 With several keypads, pass `device_id`; the card does it for you.
 

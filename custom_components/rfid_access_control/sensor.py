@@ -68,7 +68,8 @@ class RFIDAccessControlUsersSensor(SensorEntity):
                 "enabled": user.enabled,
                 "has_pin": bool(user.pin),
                 "has_rfid": bool(user.rfid),
-                "rfid": user.rfid,
+                # Mai il codice completo: solo le ultime 4 cifre.
+                "rfid_hint": user.rfid[-4:] if user.rfid else "",
                 "created_at": user.created_at,
                 "last_access": user.last_access,
                 "access_count": user.access_count,
@@ -103,8 +104,6 @@ class RFIDAccessControlUsersSensor(SensorEntity):
             "device_id": self._device_id,
             # Topic MQTT del tastierino: serve alla card per segnare i tastierini già aggiunti.
             "mqtt_topic": self._entry.options.get(CONF_MQTT_TOPIC, self._entry.data.get(CONF_MQTT_TOPIC, "")),
-            "last_code": data.get("last_code", ""),
-            "last_code_time": data.get("last_code_time", 0),
             "tamper_active": data.get("tamper_active", False),
             "keypad_locked_by_tamper": data.get("keypad_locked_by_tamper", False),
             "installer_active": installer_active(installer_until, now),
