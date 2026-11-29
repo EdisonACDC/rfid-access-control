@@ -16,6 +16,7 @@
   <a href="https://github.com/EdisonACDC/rfid-access-control/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/EdisonACDC/rfid-access-control/validate.yml?branch=main&label=HACS%20%26%20Hassfest&style=flat-square" alt="Validate"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/EdisonACDC/rfid-access-control?style=flat-square" alt="License"></a>
   <a href="https://github.com/EdisonACDC/rfid-access-control/stargazers"><img src="https://img.shields.io/github/stars/EdisonACDC/rfid-access-control?style=flat-square" alt="Stars"></a>
+  <a href="https://ko-fi.com/edisonacdc"><img src="https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?style=flat-square&logo=ko-fi&logoColor=white" alt="Support me on Ko-fi"></a>
 </p>
 
 <p align="center">
@@ -215,7 +216,13 @@ Test versions are **GitHub pre-releases** of this repository (e.g. `v1.3.2-beta.
 
 If RFID Access Control keeps your door in order, **please give the repo a ⭐** – it helps other Home Assistant users find it.
 
-Bug or idea? [Open an issue](https://github.com/EdisonACDC/rfid-access-control/issues). Want to say thanks? [Buy me a coffee on Ko-fi](https://ko-fi.com/edisonacdc).
+Bug or idea? [Open an issue](https://github.com/EdisonACDC/rfid-access-control/issues). 
+
+## ☕ Support the project
+
+RFID Access Control is free and built in my spare time. If it keeps your door safe and you want to say thanks, you can buy me a coffee – and a ⭐ on GitHub helps too!
+
+<a href="https://ko-fi.com/edisonacdc"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a>
 
 ## 📄 License
 
