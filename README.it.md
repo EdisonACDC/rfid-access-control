@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/EdisonACDC/rfid-access-control/releases"><img src="https://img.shields.io/github/v/release/EdisonACDC/rfid-access-control?style=flat-square" alt="Release"></a>
-  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5?style=flat-square" alt="HACS"></a>
+  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Default-41BDF5?style=flat-square" alt="HACS"></a>
   <a href="https://github.com/EdisonACDC/rfid-access-control/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/EdisonACDC/rfid-access-control/validate.yml?branch=main&label=HACS%20%26%20Hassfest&style=flat-square" alt="Validate"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/EdisonACDC/rfid-access-control?style=flat-square" alt="Licenza"></a>
   <a href="https://github.com/EdisonACDC/rfid-access-control/stargazers"><img src="https://img.shields.io/github/stars/EdisonACDC/rfid-access-control?style=flat-square" alt="Stelle"></a>
@@ -42,7 +42,7 @@
 
 - 👤 **Un codice per persona** – PIN (da 4 a 8 cifre) e/o tessera o portachiavi RFID, letti direttamente dal tastierino.
 - ⏱️ **Accesso temporaneo** – valido dal/al giorno e/o per un numero di accessi. Ideale per pulizie, corrieri, ospiti.
-- ⚡ **Azioni per utente** – apri la serratura, il garage, accendi le luci, disattiva l'allarme, avvia uno script… e scegli **quale tasto** del tastierino attiva ogni azione.
+- ⚡ **Il tastierino comanda le tue automazioni** – per ogni utente: avvia un'automazione o una scena, apri la serratura, il garage, accendi le luci, disattiva l'allarme, avvia uno script… e scegli **quale tasto** (🔓 🔒 🏠 🌙) attiva ogni azione.
 - 🔐 **PIN protetti** – i PIN non compaiono mai negli stati o negli attributi. Il PIN di un utente si vede solo dopo aver digitato il PIN admin.
 - 🚨 **Protezione coperchio** – se si apre il coperchio il tastierino si blocca (con un ritardo regolabile contro i falsi allarmi). Si sblocca con il PIN operatore.
 - 🛠️ **Modalità installatore** – 15, 30 o 60 minuti per lavorare col coperchio aperto.
@@ -70,10 +70,14 @@
 
 ### Con HACS (consigliato)
 
-1. Premi il pulsante, oppure in **HACS** apri il menu ⋮ → **Repository personalizzati**, aggiungi `https://github.com/EdisonACDC/rfid-access-control` con tipo **Integrazione**.
+RFID Access Control è nello **store ufficiale di HACS**.
+
+1. Apri **HACS** e cerca **RFID Access Control**, oppure premi il pulsante:
 
    <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=EdisonACDC&repository=rfid-access-control&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Apri in HACS"></a>
-2. Cerca **RFID Access Control**, premi **Scarica** e **riavvia Home Assistant**.
+2. Premi **Scarica** e **riavvia Home Assistant**.
+
+<sub>Non compare ancora? In HACS apri ⋮ → **Aggiorna le informazioni** e cerca di nuovo.</sub>
 
 <p><img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/install-hacs.png" alt="RFID Access Control in HACS" width="560"></p>
 
@@ -167,7 +171,7 @@ actions:
 | `rfid_access_control.discover_keypads` | Tastierini trovati in Zigbee2MQTT |
 | `rfid_access_control.read_card` | Aspetta la prossima tessera sul tastierino e la restituisce solo nella risposta (`timeout`, predefinito 20 s) |
 
-I servizi di gestione (utenti, azioni, cambio PIN, `get_user_pin`, `copy_user`, `clear_tamper_lock`, `set_installer_mode`, `test_access_code`, `read_card`, `discover_keypads`) sono **solo per gli amministratori di Home Assistant**. Le azioni possono usare solo serrature, luci, interruttori, script e tapparelle.
+I servizi di gestione (utenti, azioni, cambio PIN, `get_user_pin`, `copy_user`, `clear_tamper_lock`, `set_installer_mode`, `test_access_code`, `read_card`, `discover_keypads`) sono **solo per gli amministratori di Home Assistant**. Le azioni possono usare automazioni, scene, script, serrature, luci, interruttori, tapparelle, allarmi e sirene. Il resto (per esempio le notifiche) si può mettere in uno script.
 
 Con più tastierini si passa `device_id`; la card lo fa da sola.
 

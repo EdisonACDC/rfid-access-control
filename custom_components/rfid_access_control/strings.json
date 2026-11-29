@@ -476,7 +476,7 @@
       "message": "MQTT is not available: {reason}"
     },
     "unsupported_action_domain": {
-      "message": "Domain not allowed for an action: {domain}. Use locks, lights, switches, scripts or covers."
+      "message": "Domain not allowed for an action: {domain}. Use automations, scenes, scripts, locks, lights, switches, covers, alarm panels or sirens."
     }
   }
 }

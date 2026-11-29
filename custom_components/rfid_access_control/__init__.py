@@ -1,4 +1,4 @@
-"""RFID Access Control integration for Home Assistant - v1.4.0."""
+"""RFID Access Control integration for Home Assistant - v1.4.1."""
 import asyncio
 import copy
 import json
@@ -441,6 +441,37 @@ async def _register_card(hass: HomeAssistant):
     _LOGGER.info("Card registrata come risorsa Lovelace: %s", wanted)
 
 
+# Campi accettati da ogni servizio (come in services.yaml). Un campo sconosciuto viene rifiutato;
+# i valori sono controllati dai singoli servizi.
+_ANY_VALUE = vol.Any(None, str, int, float, bool, dict, list)
+SERVICE_FIELDS = {
+    SERVICE_ADD_USER: ("device_id", "user_id", "user_name", "user_pin", "user_rfid", "valid_from", "valid_until", "max_uses"),
+    SERVICE_REMOVE_USER: ("device_id", "user_id"),
+    SERVICE_UPDATE_USER: ("device_id", "user_id", "user_name", "user_pin", "user_rfid", "enabled", "valid_from", "valid_until", "max_uses"),
+    SERVICE_ADD_ACTION: ("device_id", "user_id", "action_name", "action_entity", "action_service", "action_data", "keypad_action", "delay_before_seconds", "delay_after_seconds"),
+    SERVICE_REMOVE_ACTION: ("device_id", "user_id", "action_name"),
+    SERVICE_VALIDATE_ACCESS: ("device_id", "user_pin", "user_rfid"),
+    SERVICE_LIST_USERS: ("device_id",),
+    SERVICE_SET_ADMIN_PIN: ("device_id", "new_pin", "current_pin"),
+    SERVICE_SET_OPERATOR_PIN: ("device_id", "new_pin", "current_pin"),
+    SERVICE_CLEAR_TAMPER_LOCK: ("device_id", "pin"),
+    SERVICE_VERIFY_ADMIN_PIN: ("device_id", "pin"),
+    SERVICE_VERIFY_OPERATOR_PIN: ("device_id", "pin"),
+    SERVICE_TEST_ACCESS_CODE: ("device_id", "operator_pin", "code"),
+    SERVICE_SET_INSTALLER_MODE: ("device_id", "pin", "minutes"),
+    SERVICE_GET_USER_PIN: ("device_id", "admin_pin", "user_id"),
+    SERVICE_ADD_SOS_ACTION: ("device_id", "action_name", "action_entity", "action_service", "action_data"),
+    SERVICE_REMOVE_SOS_ACTION: ("device_id", "action_name"),
+    SERVICE_COPY_USER: ("device_id", "user_id", "target_device_id", "admin_pin"),
+    SERVICE_READ_CARD: ("device_id", "timeout"),
+}
+
+
+def _service_schema(service_name: str) -> vol.Schema:
+    """Schema of a service: its known fields, any other field is refused."""
+    return vol.Schema({vol.Optional(field): _ANY_VALUE for field in SERVICE_FIELDS.get(service_name, ())})
+
+
 def _register_services(hass: HomeAssistant):
     """Register each service once; every call is routed to its keypad."""
     handlers = {
@@ -468,10 +499,11 @@ def _register_services(hass: HomeAssistant):
     def _register(service_name: str, func):
         """Servizi di gestione solo per gli amministratori; gli altri restano come prima."""
         response = SupportsResponse.ONLY if service_name in RESPONSE_SERVICES else SupportsResponse.NONE
+        schema = _service_schema(service_name)
         if service_name in ADMIN_SERVICES:
-            async_register_admin_service(hass, DOMAIN, service_name, func, supports_response=response)
+            async_register_admin_service(hass, DOMAIN, service_name, func, schema=schema, supports_response=response)
         else:
-            hass.services.async_register(DOMAIN, service_name, func, supports_response=response)
+            hass.services.async_register(DOMAIN, service_name, func, schema=schema, supports_response=response)
 
     # Trova i tastierini Zigbee: non appartiene a nessun tastierino, quindi niente device_id.
     if not hass.services.has_service(DOMAIN, SERVICE_DISCOVER_KEYPADS):
@@ -677,7 +709,7 @@ async def _svc_get_user_pin(hass, rt, call):
 
 
 def _check_action_target(call: ServiceCall):
-    """La card offre solo luci, serrature, script, tapparelle e interruttori: il resto è rifiutato."""
+    """Solo i domini offerti dalla card (ALLOWED_ACTION_DOMAINS): il resto è rifiutato."""
     for value in (call.data.get(ATTR_ACTION_SERVICE, ""), call.data.get(ATTR_ACTION_ENTITY, "")):
         domain = str(value or "").split(".")[0]
         if domain not in ALLOWED_ACTION_DOMAINS:
@@ -842,7 +874,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     try:
         device_id = entry.data.get(CONF_DEVICE_ID)
         mqtt_topic = entry.options.get(CONF_MQTT_TOPIC) or entry.data.get(CONF_MQTT_TOPIC, "")
-        _LOGGER.info("Setting up RFID Access Control v1.4.0 for device: %s", device_id)
+        _LOGGER.info("Setting up RFID Access Control v1.4.1 for device: %s", device_id)
 
         db = AccessDatabase()
         store_path = Path(hass.config.config_dir) / DOMAIN / f"{device_id}.json"
@@ -940,7 +972,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         except Exception as error:
             _LOGGER.error("Error forwarding platforms: %s", error)
 
-        _LOGGER.info("RFID Access Control v1.4.0 setup complete for '%s' (MQTT: %s)", device_id, mqtt_topic)
+        _LOGGER.info("RFID Access Control v1.4.1 setup complete for '%s' (MQTT: %s)", device_id, mqtt_topic)
         return True
 
     except Exception as error:

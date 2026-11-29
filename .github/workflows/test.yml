@@ -24,3 +24,20 @@ jobs:
         run: node --check custom_components/rfid_access_control/www/rfid-access-control-card.js
       - name: Unit tests
         run: python -m unittest discover -s tests -v
+      - name: Card language tests
+        run: node tests/card_i18n_test.js custom_components/rfid_access_control/www/rfid-access-control-card.js
+
+  home-assistant:
+    name: Tests on a real Home Assistant
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install Home Assistant test tools
+        run: pip install pytest-homeassistant-custom-component
+      - name: Tests
+        run: python -m pytest -q -c tests_ha/pytest.ini tests_ha

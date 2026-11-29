@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/EdisonACDC/rfid-access-control/releases"><img src="https://img.shields.io/github/v/release/EdisonACDC/rfid-access-control?style=flat-square" alt="Release"></a>
-  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5?style=flat-square" alt="HACS"></a>
+  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Default-41BDF5?style=flat-square" alt="HACS"></a>
   <a href="https://github.com/EdisonACDC/rfid-access-control/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/EdisonACDC/rfid-access-control/validate.yml?branch=main&label=HACS%20%26%20Hassfest&style=flat-square" alt="Validate"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/EdisonACDC/rfid-access-control?style=flat-square" alt="License"></a>
   <a href="https://github.com/EdisonACDC/rfid-access-control/stargazers"><img src="https://img.shields.io/github/stars/EdisonACDC/rfid-access-control?style=flat-square" alt="Stars"></a>
@@ -42,7 +42,7 @@
 
 - 👤 **One code per person** – PIN (4–8 digits) and/or RFID tag/fob, read straight from the keypad.
 - ⏱️ **Temporary access** – valid from/until a date and/or a maximum number of uses. Perfect for cleaners, couriers, guests.
-- ⚡ **Actions per user** – unlock a door, open the garage, switch on lights, disarm the alarm, run a script… and choose **which keypad button** triggers each action.
+- ⚡ **The keypad runs your automations** – per user: start an automation or scene, unlock a door, open the garage, switch on lights, disarm the alarm, run a script… and choose **which keypad button** (🔓 🔒 🏠 🌙) triggers each action.
 - 🔐 **PIN and RFID privacy** – PINs and full RFID codes never appear in states, attributes or events. A user's PIN is shown only after typing the admin PIN; a tag is read with the `read_card` service and returned only in its response, without opening anything.
 - 🚨 **Tamper protection** – when the cover is opened, the keypad locks itself (configurable delay against false alarms). Unlock with the operator PIN.
 - 🛠️ **Installer mode** – 15/30/60 minutes of work with the cover open.
@@ -70,10 +70,14 @@
 
 ### With HACS (recommended)
 
-1. Click the button – or in **HACS** open the ⋮ menu → **Custom repositories**, add `https://github.com/EdisonACDC/rfid-access-control` with type **Integration**.
+RFID Access Control is in the **default HACS store**.
+
+1. Open **HACS**, search for **RFID Access Control** – or click the button:
 
    <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=EdisonACDC&repository=rfid-access-control&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open in HACS"></a>
-2. Search for **RFID Access Control**, click **Download** and **restart Home Assistant**.
+2. Click **Download** and **restart Home Assistant**.
+
+<sub>Not showing up yet? In HACS open ⋮ → **Update information**, then search again.</sub>
 
 <p><img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/install-hacs.png" alt="RFID Access Control in HACS" width="560"></p>
 
@@ -167,7 +171,7 @@ actions:
 | `rfid_access_control.discover_keypads` | Keypads found in Zigbee2MQTT |
 | `rfid_access_control.read_card` | Wait for the next RFID tag on the keypad and return it in the response only (`timeout`, default 20 s) |
 
-Management services (users, actions, PIN changes, `get_user_pin`, `copy_user`, `clear_tamper_lock`, `set_installer_mode`, `test_access_code`, `read_card`, `discover_keypads`) are **for Home Assistant administrators only**. Actions can only use locks, lights, switches, scripts and covers.
+Management services (users, actions, PIN changes, `get_user_pin`, `copy_user`, `clear_tamper_lock`, `set_installer_mode`, `test_access_code`, `read_card`, `discover_keypads`) are **for Home Assistant administrators only**. Actions can use automations, scenes, scripts, locks, lights, switches, covers, alarm panels and sirens. Anything else (e.g. notifications) can be wrapped in a script.
 
 With several keypads, pass `device_id`; the card does it for you.
 

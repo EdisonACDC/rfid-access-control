@@ -21,7 +21,7 @@ CONF_TAMPER_DELAY = "tamper_delay"
 DEFAULT_TAMPER_DELAY = 3
 
 # Versione dell'integrazione: serve anche per il numero di versione della risorsa Lovelace
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 
 # User attributes
 ATTR_USER_ID = "user_id"
@@ -107,7 +107,17 @@ DEFAULT_CARD_TIMEOUT = 20
 MAX_CARD_TIMEOUT = 60
 
 # Domini che la card offre per le azioni (e per il tasto SOS)
-ALLOWED_ACTION_DOMAINS = ("cover", "light", "lock", "script", "switch")
+ALLOWED_ACTION_DOMAINS = (
+    "alarm_control_panel",
+    "automation",
+    "cover",
+    "light",
+    "lock",
+    "scene",
+    "script",
+    "siren",
+    "switch",
+)
 
 # Servizi di gestione: solo amministratori di Home Assistant
 ADMIN_SERVICES = (

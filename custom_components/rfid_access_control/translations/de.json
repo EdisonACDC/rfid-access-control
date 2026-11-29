@@ -476,7 +476,7 @@
       "message": "MQTT ist nicht verfügbar: {reason}"
     },
     "unsupported_action_domain": {
-      "message": "Bereich für eine Aktion nicht erlaubt: {domain}. Verwende Schlösser, Lichter, Schalter, Skripte oder Abdeckungen."
+      "message": "Bereich für eine Aktion nicht erlaubt: {domain}. Verwende Automationen, Szenen, Skripte, Schlösser, Lichter, Schalter, Abdeckungen, Alarmanlagen oder Sirenen."
     }
   }
 }

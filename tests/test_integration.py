@@ -109,7 +109,7 @@ def _install_stubs():
     module("homeassistant.helpers.service", async_register_admin_service=async_register_admin_service)
     module("homeassistant.helpers.typing", ConfigType=dict)
     module("homeassistant.components.sensor", SensorEntity=_SensorBase)
-    module("voluptuous", Schema=_Anything, ALLOW_EXTRA=None, Required=_Anything, Optional=_Anything,
+    module("voluptuous", Schema=_Anything, ALLOW_EXTRA=None, Required=_Anything, Optional=_Anything, Any=_Anything,
            All=_Anything, Coerce=_Anything, Range=_Anything)
 
 
@@ -133,7 +133,7 @@ class _Services:
     def has_service(self, domain, name):
         return (domain, name) in self.handlers
 
-    def async_register(self, domain, name, handler, supports_response=None):
+    def async_register(self, domain, name, handler, schema=None, supports_response=None):
         self.handlers[(domain, name)] = handler
 
     async def async_call(self, domain, service, data=None, context=None, **kwargs):
@@ -302,7 +302,7 @@ class IntegrationTest(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(await integ.async_setup(self.hass, {}))
         self.assertEqual(failing.await_count, 1)
         self.assertTrue(any(
-            "/rfid_access_control/rfid-access-control-card.js?v=1.4.0" in line for line in logs.output
+            "/rfid_access_control/rfid-access-control-card.js?v=1.4.1" in line for line in logs.output
         ))
         # L'integrazione è comunque operativa: i servizi rispondono.
         await self.set_pins()

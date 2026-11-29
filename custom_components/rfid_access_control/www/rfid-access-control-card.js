@@ -1,6 +1,6 @@
 /*
  * RFID Access Control - card Lovelace
- * Versione 1.4.0
+ * Versione 1.4.1
  *
  * La card usa solo i servizi e gli attributi del sensore dell'integrazione.
  * I PIN non restano nella pagina: si digitano su un tastierino a schermo e
@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '1.4.0';
+const RFID_CARD_VERSION = '1.4.1';
 
 const RFID_CARD_CSS = `
 :host { display: block; }
@@ -258,6 +258,7 @@ const RFID_I18N = {
     'verb.on': 'Turn on',
     'verb.activate': 'Activate',
     'verb.run': 'Start',
+    'verb.disarm': 'Disarm',
     'preset.title': '{verb} {name}',
     'delete.ask': 'Delete user',
     'delete.confirm_title': 'Delete {name}?',
@@ -498,6 +499,7 @@ const RFID_I18N = {
     'verb.on': 'Accendi',
     'verb.activate': 'Attiva',
     'verb.run': 'Avvia',
+    'verb.disarm': 'Disinserisci',
     'preset.title': '{verb} {name}',
     'delete.ask': 'Elimina utente',
     'delete.confirm_title': 'Eliminare {name}?',
@@ -738,6 +740,7 @@ const RFID_I18N = {
     'verb.on': 'Einschalten',
     'verb.activate': 'Aktivieren',
     'verb.run': 'Starten',
+    'verb.disarm': 'Unscharf schalten',
     'preset.title': '{verb} {name}',
     'delete.ask': 'Benutzer löschen',
     'delete.confirm_title': '{name} löschen?',
@@ -1885,7 +1888,7 @@ class RFIDAccessControlCard extends HTMLElement {
   }
 
   _entityGroups() {
-    const wanted = ['lock', 'light', 'switch', 'script', 'cover'];
+    const wanted = ['automation', 'scene', 'script', 'lock', 'light', 'switch', 'cover', 'alarm_control_panel', 'siren'];
     const groups = {};
     const states = this._hass ? this._hass.states : {};
     Object.keys(states).sort().forEach((id) => {
@@ -1898,17 +1901,23 @@ class RFIDAccessControlCard extends HTMLElement {
   }
 
   _defaultService(domain) {
-    return { lock: 'lock.unlock', light: 'light.turn_on', switch: 'switch.turn_on', script: 'script.turn_on', cover: 'cover.open_cover' }[domain] || '';
+    return {
+      automation: 'automation.trigger', scene: 'scene.turn_on', script: 'script.turn_on', lock: 'lock.unlock', light: 'light.turn_on',
+      switch: 'switch.turn_on', cover: 'cover.open_cover', alarm_control_panel: 'alarm_control_panel.alarm_disarm', siren: 'siren.turn_on',
+    }[domain] || '';
   }
 
   _presetActions() {
     const groups = this._entityGroups();
     const list = [];
-    const verbKey = { lock: 'verb.open', light: 'verb.on', switch: 'verb.activate', script: 'verb.run', cover: 'verb.open' };
+    const verbKey = {
+      automation: 'verb.run', scene: 'verb.activate', script: 'verb.run', lock: 'verb.open', light: 'verb.on',
+      switch: 'verb.activate', cover: 'verb.open', alarm_control_panel: 'verb.disarm', siren: 'verb.activate',
+    };
     Object.keys(groups).forEach((domain) => groups[domain].slice(0, 6).forEach((e) => {
       const verb = this._t(verbKey[domain]);
       const title = this._t('preset.title', { verb, name: e.name });
-      list.push({ id: `p:${e.id}`, title, sub: e.id, entity_id: e.id, service: e.service, keypad_action: domain === 'lock' ? 'disarm' : 'any', action_name: title, existing: false, selected: false });
+      list.push({ id: `p:${e.id}`, title, sub: e.id, entity_id: e.id, service: e.service, keypad_action: domain === 'lock' || domain === 'alarm_control_panel' ? 'disarm' : 'any', action_name: title, existing: false, selected: false });
     }));
     return list;
   }
@@ -2410,8 +2419,15 @@ class RFIDAccessControlCardEditor extends HTMLElement {
   }
 
   set hass(hass) {
+    const before = this._keypadIds().join(',');
     this._hass = hass;
-    if (this._picker) this._picker.hass = hass;
+    // Redraw only when the list of keypads changes, so typing is never interrupted.
+    if (this._keypadIds().join(',') !== before) this._render();
+  }
+
+  _keypadIds() {
+    const states = (this._hass && this._hass.states) || {};
+    return Object.keys(states).filter((id) => rfidIsKeypadState(states[id])).sort();
   }
 
   _lang() {
@@ -2424,7 +2440,13 @@ class RFIDAccessControlCardEditor extends HTMLElement {
   }
 
   _render() {
-    this._picker = null;
+    const states = (this._hass && this._hass.states) || {};
+    const ids = this._keypadIds();
+    if (this._config.entity && !ids.includes(this._config.entity)) ids.unshift(this._config.entity);
+    const keypadOptions = ids.map((id) => {
+      const name = (states[id] && states[id].attributes && states[id].attributes.friendly_name) || id;
+      return `<option value="${rfidEsc(id)}" ${this._config.entity === id ? 'selected' : ''}>${rfidEsc(name)} (${rfidEsc(id)})</option>`;
+    }).join('');
     this.shadowRoot.innerHTML = `
       <style>
         .form { display: flex; flex-direction: column; gap: 14px; padding: 8px 0; }
@@ -2432,7 +2454,7 @@ class RFIDAccessControlCardEditor extends HTMLElement {
         input, select { min-height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--divider-color, #c3cad3); background: var(--card-background-color, #fff); color: inherit; font: inherit; }
       </style>
       <div class="form">
-        <label>${rfidEsc(this._t('editor.entity'))}<ha-entity-picker data-field="entity" include-domains='["sensor"]'></ha-entity-picker></label>
+        <label>${rfidEsc(this._t('editor.entity'))}<select data-field="entity">${this._config.entity ? '' : '<option value="" selected>—</option>'}${keypadOptions}</select></label>
         <label>${rfidEsc(this._t('editor.title'))}<input data-field="title" type="text" value="${rfidEsc(this._config.title || '')}"></label>
         <label>${rfidEsc(this._t('editor.lock_timeout'))}<input data-field="lock_timeout" type="number" min="1" max="60" value="${rfidEsc(this._config.lock_timeout || 5)}"></label>
         <label>${rfidEsc(this._t('editor.language'))}
@@ -2444,12 +2466,6 @@ class RFIDAccessControlCardEditor extends HTMLElement {
           </select>
         </label>
       </div>`;
-    this._picker = this.shadowRoot.querySelector('[data-field="entity"]');
-    if (this._picker) {
-      this._picker.hass = this._hass;
-      this._picker.value = this._config.entity || '';
-      this._picker.addEventListener('value-changed', (e) => this._emit({ entity: e.detail.value }));
-    }
     this.shadowRoot.querySelectorAll('input, select').forEach((el) => {
       el.addEventListener('change', () => this._fromField(el));
     });
@@ -2457,6 +2473,7 @@ class RFIDAccessControlCardEditor extends HTMLElement {
 
   _fromField(el) {
     const field = el.dataset.field;
+    if (field === 'entity') return el.value ? this._emit({ entity: el.value }) : undefined;
     if (field === 'title') return this._emit({ title: el.value });
     if (field === 'lock_timeout') return this._emit({ lock_timeout: Number(el.value) || 5 });
     if (field === 'language') return this._emit({ language: el.value });

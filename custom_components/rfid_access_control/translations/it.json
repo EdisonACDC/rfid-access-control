@@ -476,7 +476,7 @@
       "message": "MQTT non disponibile: {reason}"
     },
     "unsupported_action_domain": {
-      "message": "Dominio non ammesso per un'azione: {domain}. Usa luci, serrature, script, tapparelle o interruttori."
+      "message": "Dominio non ammesso per un'azione: {domain}. Usa automazioni, scene, script, serrature, luci, interruttori, tapparelle, allarmi o sirene."
     }
   }
 }
