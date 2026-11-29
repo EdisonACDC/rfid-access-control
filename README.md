@@ -1,135 +1,195 @@
-# RFID Access Control v1.3.1
-
 <p align="center">
-  <img src="icon.png" alt="RFID Access Control" width="128" />
+  <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/icon.png" alt="RFID Access Control" width="110" />
 </p>
 
-Integrazione per Home Assistant che gestisce il controllo accessi con il tastierino Zigbee **KEPZB-110** (PIN e tessere RFID), con una card Lovelace per tutto il lavoro quotidiano.
+<h1 align="center">RFID Access Control</h1>
 
-## Novità 1.3.1
+<p align="center">
+  <b>Turn a Zigbee keypad into a real access-control system for Home Assistant.</b><br>
+  PIN codes and RFID tags per person, temporary access for guests, tamper protection and an SOS button –<br>
+  managed from one touch-friendly card. No YAML.
+</p>
 
-- **Store HACS predefinito**: il repository rispetta i requisiti dello store (licenza MIT, logo nella cartella `brand/`, controlli automatici su HACS e Hassfest).
-- Nessun cambiamento di funzionamento rispetto alla 1.3.0.
+<p align="center">
+  <a href="https://github.com/EdisonACDC/rfid-access-control/releases"><img src="https://img.shields.io/github/v/release/EdisonACDC/rfid-access-control?style=flat-square" alt="Release"></a>
+  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5?style=flat-square" alt="HACS"></a>
+  <a href="https://github.com/EdisonACDC/rfid-access-control/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/EdisonACDC/rfid-access-control/validate.yml?branch=main&label=HACS%20%26%20Hassfest&style=flat-square" alt="Validate"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/EdisonACDC/rfid-access-control?style=flat-square" alt="License"></a>
+  <a href="https://github.com/EdisonACDC/rfid-access-control/stargazers"><img src="https://img.shields.io/github/stars/EdisonACDC/rfid-access-control?style=flat-square" alt="Stars"></a>
+</p>
 
-## Novità 1.3.0
+<p align="center">
+  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=EdisonACDC&repository=rfid-access-control&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open in HACS"></a>
+  <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=rfid_access_control"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Add integration"></a>
+</p>
 
-- **Card automatica**: l'integrazione serve la card e la registra da sola in Lovelace. Dopo un aggiornamento HACS non serve copiare nulla. Se c'era la vecchia copia in `/config/www/rfid-access-control-card.js`, viene sostituita.
-- **Ritardo coperchio**: nuova opzione (predefinito 3 secondi). Il tastierino si blocca solo se il coperchio resta aperto più a lungo del ritardo. L'apertura viene sempre registrata nel log e nell'evento `rfid_tamper_detected`.
-- **Più tastierini**: un solo sistema può gestire più tastierini. Il selettore in Home sceglie quale usare. Dal Menu operatore si aggiunge un tastierino trovato in Zigbee2MQTT; quelli già aggiunti compaiono ma non si scelgono di nuovo.
-- **Copia utente**: copia un utente su un altro tastierino (nome, PIN, tessera, azioni, periodo di accesso). Chiede il PIN admin del tastierino di destinazione. Controlla le azioni: le entità possono essere diverse.
-- **Tasto per azione**: ogni azione sceglie il tasto che la attiva (lucchetto aperto, lucchetto chiuso, casa, luna, qualsiasi tasto).
-- **Tasto SOS**: `emergency` genera `rfid_emergency`, anche con tastierino bloccato. Le azioni SOS globali si gestiscono nel Menu operatore.
-- **Vedere il PIN**: in modifica utente il PIN resta nascosto (`••••`) e si vede solo con il PIN admin.
-- **Elimina utente** con conferma, **cambio PIN admin** dalla schermata Utenti.
+<p align="center">🇬🇧 English · <a href="README.it.md">🇮🇹 Italiano</a></p>
 
-## Installazione con HACS
+---
 
-1. Apri **HACS** → **Integrazioni** → menu a tre puntini → **Repository personalizzati**.
-2. Aggiungi `https://github.com/EdisonACDC/rfid-access-control`, categoria **Integrazione**.
-3. Cerca "RFID Access Control", installa e riavvia Home Assistant.
+<p align="center">
+  <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/demo.gif" alt="Demo: adding a user, temporary access, tamper alarm, operator menu" width="360" />
+</p>
 
-## Installazione manuale
+<p align="center">
+  ▶️ <a href="https://github.com/EdisonACDC/rfid-access-control/raw/main/docs/video/demo-en.mp4">Full video (MP4, 70 s)</a> ·
+  <a href="https://github.com/EdisonACDC/rfid-access-control/raw/main/docs/video/demo-it.mp4">Video in italiano</a>
+</p>
 
-Copia la cartella `custom_components/rfid_access_control/` in `config/custom_components/` e riavvia Home Assistant.
+<sub>The demo uses made-up people and codes. The card is currently in Italian; the integration, services and events are language-independent.</sub>
 
-## Configurazione
+## ✨ Features
 
-1. **Impostazioni** → **Integrazioni** → **Aggiungi integrazione** → "RFID Access Control".
-2. Inserisci l'**ID tastierino** (es. `portoncino`) e il **topic MQTT** Zigbee2MQTT (es. `zigbee2mqtt/tastierino_portoncino`).
-3. Apri la card: al primo avvio chiede il **PIN admin** e il **PIN operatore**. Non esistono PIN di default.
+- 👤 **One code per person** – PIN (4–8 digits) and/or RFID tag/fob, read straight from the keypad.
+- ⏱️ **Temporary access** – valid from/until a date and/or a maximum number of uses. Perfect for cleaners, couriers, guests.
+- ⚡ **Actions per user** – unlock a door, open the garage, switch on lights, disarm the alarm, run a script… and choose **which keypad button** triggers each action.
+- 🔐 **PIN privacy** – PINs never appear in states or attributes. A user's PIN is shown only after typing the admin PIN.
+- 🚨 **Tamper protection** – when the cover is opened, the keypad locks itself (configurable delay against false alarms). Unlock with the operator PIN.
+- 🛠️ **Installer mode** – 15/30/60 minutes of work with the cover open.
+- 🆘 **SOS button** – fires `rfid_emergency` and global SOS actions, even when the keypad is locked.
+- 🔢 **Brute-force lock** – after 5 wrong codes the keypad pauses for 60 seconds.
+- 🏠 **Several keypads** – find them in Zigbee2MQTT and add them from the card; copy a user from one keypad to another.
+- 🧪 **Test a code** – find out whose code it is without triggering anything.
+- 📡 **Events and services** for your own automations and notifications.
 
-Le **Impostazioni** dell'integrazione permettono di cambiare il topic MQTT e il ritardo del coperchio (0-60 secondi). Dopo il salvataggio il tastierino si ricarica.
+## 📸 Screenshots
 
-## Card Lovelace
+| Home | Users | New user: how they get in | New user: what happens |
+|:---:|:---:|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/home.png" width="190"> | <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/users.png" width="190"> | <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/new-user-access.png" width="190"> | <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/new-user-actions.png" width="190"> |
+| **Tamper alarm** | **Operator menu** | **Add a keypad** | |
+| <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/tamper.png" width="190"> | <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/operator.png" width="190"> | <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/add-keypad.png" width="190"> | |
 
-La card è registrata automaticamente. Per aggiungerla alla dashboard:
+## ✅ Requirements
+
+- Home Assistant **2026.3** or newer
+- **Zigbee2MQTT** with the MQTT integration set up in Home Assistant
+- A **Develco / frient KEPZB-110** keypad (PIN + RFID)
+
+## 📦 Installation
+
+### With HACS (recommended)
+
+1. Click the button – or in **HACS** open the ⋮ menu → **Custom repositories**, add `https://github.com/EdisonACDC/rfid-access-control` with type **Integration**.
+
+   <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=EdisonACDC&repository=rfid-access-control&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open in HACS"></a>
+2. Search for **RFID Access Control**, click **Download** and **restart Home Assistant**.
+
+<p><img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/install-hacs.png" alt="RFID Access Control in HACS" width="560"></p>
+
+### Manual
+
+Copy `custom_components/rfid_access_control/` into `config/custom_components/` and restart Home Assistant.
+
+## ⚙️ Setup
+
+1. **Settings → Devices & services → Add integration → RFID Access Control** (or use the button).
+
+   <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=rfid_access_control"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Add integration"></a>
+2. Enter the **keypad ID** (e.g. `portoncino`) and its **Zigbee2MQTT topic** (e.g. `zigbee2mqtt/tastierino_portoncino`).
+
+   <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/install-config.png" alt="Integration setup" width="460">
+3. Add the card to a dashboard. It registers itself – nothing to copy:
+
+   ```yaml
+   type: custom:rfid-access-control-card
+   entity: sensor.rfid_users_portoncino
+   title: Access Control
+   lock_timeout: 5
+   ```
+4. Open the card: the first time it asks you to choose an **admin PIN** (manages users) and an **operator PIN** (tamper unlock, installer mode, tests). There are no default PINs.
+5. **Gestisci utenti → Nuovo utente**: name, PIN and/or tag, then what should happen. Done – the code works right away.
+
+**More keypads:** card → *Menu operatore* → *Aggiungi tastierino*. The card lists the keypads found in Zigbee2MQTT.
+
+**Options** (Settings → Devices & services → RFID Access Control → Configure): MQTT topic and tamper delay (0–60 s, default 3 s).
+
+| Card option | Required | Default | Description |
+|-------------|----------|---------|-------------|
+| `entity` | yes | – | The keypad sensor (`sensor.rfid_users_<id>`) |
+| `title` | no | Controllo Accessi | Card title |
+| `lock_timeout` | no | 5 | Minutes before the card locks itself again |
+
+If the resource is not registered (dashboards in YAML mode), add it under **Settings → Dashboards → Resources**: `/rfid_access_control/rfid-access-control-card.js`, type **JavaScript module**.
+
+## 🔄 How it works
+
+1. Someone types a code (or shows a tag) and presses a keypad button. The integration receives it through MQTT – **no automation needed**.
+2. A repeat of the same code within 2 seconds is ignored.
+3. The code is matched to a user and checked: enabled, inside the validity period, uses left.
+4. The user's actions for **that** button run.
+5. 5 wrong codes → keypad locked for 60 seconds.
+6. Cover open longer than the delay → keypad locked until the operator PIN unlocks it (from the card, or on the keypad: operator PIN + *Arm all*).
+
+## 📡 Events
+
+| Event | When | Main data |
+|-------|------|-----------|
+| `rfid_access_granted` | Access granted | `user_id`, `user_name`, `keypad_action`, `device_id` |
+| `rfid_access_denied` | Access denied | `reason`: `unknown_code`, `tamper_lock`, `locked_out`; `device_id` |
+| `rfid_emergency` | SOS button | `device_id`, `user_id`, `user_name` (empty if no valid code) |
+| `rfid_tamper_detected` | Cover opened (always) | `device_id` |
+| `rfid_tamper_locked` | Cover open longer than the delay | `device_id` |
+| `rfid_tamper_unlocked` | Unlocked after tamper | `device_id`, `source` |
+| `rfid_installer_mode` | Installer mode on/off | `device_id`, `active`, `minutes` |
+| `rfid_user_added` / `rfid_user_removed` | User added / removed | `user_id`, `device_id` |
+
+Example – a phone notification when someone comes in:
 
 ```yaml
-type: custom:rfid-access-control-card
-entity: sensor.rfid_users_portoncino
-title: Controllo Accessi
-lock_timeout: 5
+triggers:
+  - trigger: event
+    event_type: rfid_access_granted
+actions:
+  - action: notify.mobile_app_my_phone
+    data:
+      message: "{{ trigger.event.data.user_name }} came in"
 ```
 
-| Parametro | Obbligatorio | Default | Descrizione |
-|-----------|-------------|---------|-------------|
-| `entity` | Sì | - | Sensore del tastierino (`sensor.rfid_users_<id>`) |
-| `title` | No | Controllo Accessi | Titolo della card |
-| `lock_timeout` | No | 5 | Minuti prima del blocco automatico della card |
-| `device_id` | No | - | Non serve: la card legge il tastierino dal sensore |
+## 🧰 Services
 
-Se la risorsa non viene registrata (Lovelace in modalità YAML), aggiungila a mano in **Impostazioni** → **Dashboard** → **Risorse**: `/rfid_access_control/rfid-access-control-card.js?v=1.3.1`, tipo **Modulo JavaScript**.
+| Service | Description |
+|---------|-------------|
+| `rfid_access_control.add_user` | Add a user (PIN and/or tag, optional temporary access) |
+| `rfid_access_control.update_user` | Update a user (empty PIN/tag = unchanged) |
+| `rfid_access_control.remove_user` | Remove a user |
+| `rfid_access_control.add_action` / `remove_action` | Add / remove an action, with its keypad button |
+| `rfid_access_control.validate_access` | Check a PIN/tag and run the actions |
+| `rfid_access_control.list_users` | List users |
+| `rfid_access_control.set_admin_pin` / `set_operator_pin` | Set or change the admin / operator PIN |
+| `rfid_access_control.verify_admin_pin` / `verify_operator_pin` | Check a PIN (`valid`, `locked_out`, `not_set`) |
+| `rfid_access_control.clear_tamper_lock` | Unlock after tamper (operator PIN) |
+| `rfid_access_control.set_installer_mode` | Installer mode for 0–60 minutes (operator PIN) |
+| `rfid_access_control.test_access_code` | Whose code is it – nothing is triggered (operator PIN) |
+| `rfid_access_control.get_user_pin` | A user's PIN (admin PIN) |
+| `rfid_access_control.add_sos_action` / `remove_sos_action` | Global SOS actions |
+| `rfid_access_control.copy_user` | Copy a user to another keypad (admin PIN of the target) |
+| `rfid_access_control.discover_keypads` | Keypads found in Zigbee2MQTT |
 
-## Come funziona
+With several keypads, pass `device_id`; the card does it for you.
 
-1. Chi digita un codice sul tastierino: l'integrazione riceve il codice via MQTT.
-2. Un doppio invio dello stesso codice entro 2 secondi viene ignorato. Non esegue azioni e non conta come errore.
-3. Il codice viene cercato tra gli utenti e si verifica che l'accesso sia valido in quel momento (periodo, numero di accessi, utente attivo).
-4. Vengono eseguite le azioni dell'utente per il tasto premuto.
-5. Dopo 5 codici errati il tastierino si blocca per 60 secondi.
-6. Coperchio aperto oltre il ritardo: il tastierino si blocca. Si sblocca con il PIN operatore, dalla card o sul tastierino (PIN operatore + Arma Tutto).
-7. Modalità installatore: per 15, 30 o 60 minuti il tastierino funziona anche con il coperchio aperto.
+## ❓ FAQ
 
-## Più tastierini
+**Do I need an automation to read the keypad?** No. Since 1.3 the integration listens to the MQTT topic itself. An old "validate access" automation is no longer needed and can be removed.
 
-- Il selettore in Home compare solo con due o più tastierini.
-- **Aggiungi tastierino** (Menu operatore): legge da `zigbee2mqtt/bridge/devices` i tastierini trovati e crea la voce con il topic giusto. Se non compare, si scrivono nome e topic a mano.
-- Con più tastierini i servizi chiedono `device_id`; la card lo mette da sola.
+**Where are users stored? Do I lose them when I update or reinstall?** In `/config/rfid_access_control/<keypad>.json`. Updates and removing the integration keep that file, and it is included in Home Assistant backups.
 
-## Eventi
+**Can I see the PINs in the states or the logs?** No. The sensor only exposes `has_pin`, `admin_pin_set` and `operator_pin_set`.
 
-| Evento | Quando | Dati principali |
-|--------|--------|-----------------|
-| `rfid_access_granted` | Accesso riuscito | `user_id`, `user_name`, `keypad_action`, `device_id` |
-| `rfid_access_denied` | Accesso negato | `reason`: `unknown_code` (codice sconosciuto o utente non valido adesso), `tamper_lock` (coperchio), `locked_out` (troppi errori); `device_id` |
-| `rfid_emergency` | Tasto SOS | `device_id`, `user_id`, `user_name` (vuoti se il codice non è valido o assente) |
-| `rfid_tamper_detected` | Coperchio aperto (sempre) | `device_id` |
-| `rfid_tamper_locked` | Coperchio aperto oltre il ritardo | `device_id` |
-| `rfid_tamper_unlocked` | Sbloccato dopo il coperchio | `device_id`, `source` |
-| `rfid_installer_mode` | Modalità installatore accesa o spenta | `device_id`, `active`, `minutes` |
-| `rfid_user_added` / `rfid_user_removed` | Utente aggiunto o rimosso | `user_id`, `device_id` |
+**Other keypads?** It is built and tested for the KEPZB-110. Other Zigbee2MQTT keypads that send `action` and `action_code` may work – please open an issue with your model.
 
-## Servizi
+**Coming from 1.2.x?** Remove the old `/local/rfid-access-control-card.js` resource and the old automation. Users, PINs and tags are kept.
 
-| Servizio | Descrizione |
-|----------|-------------|
-| `rfid_access_control.add_user` | Aggiunge un utente (PIN o tessera, accesso temporaneo facoltativo) |
-| `rfid_access_control.remove_user` | Rimuove un utente |
-| `rfid_access_control.update_user` | Aggiorna un utente (PIN o tessera vuoti = invariati) |
-| `rfid_access_control.add_action` | Aggiunge un'azione a un utente, con il tasto del tastierino |
-| `rfid_access_control.remove_action` | Rimuove un'azione |
-| `rfid_access_control.validate_access` | Verifica PIN o tessera ed esegue le azioni |
-| `rfid_access_control.list_users` | Elenca gli utenti |
-| `rfid_access_control.set_admin_pin` | Imposta o cambia il PIN admin (`current_pin` se già impostato) |
-| `rfid_access_control.set_operator_pin` | Imposta o cambia il PIN operatore (`current_pin` se già impostato) |
-| `rfid_access_control.verify_admin_pin` | Verifica il PIN admin (risponde `valid`, `locked_out`, `not_set`) |
-| `rfid_access_control.verify_operator_pin` | Verifica il PIN operatore |
-| `rfid_access_control.clear_tamper_lock` | Sblocca dopo il coperchio (richiede `pin` operatore) |
-| `rfid_access_control.set_installer_mode` | Modalità installatore: `pin` operatore e `minutes` (0-60, 0 spegne) |
-| `rfid_access_control.test_access_code` | Dice di chi è un codice, senza eseguire azioni (richiede `operator_pin`) |
-| `rfid_access_control.get_user_pin` | Restituisce il PIN di un utente (richiede `admin_pin`) |
-| `rfid_access_control.add_sos_action` | Aggiunge un'azione globale del tasto SOS |
-| `rfid_access_control.remove_sos_action` | Rimuove un'azione globale del tasto SOS |
-| `rfid_access_control.copy_user` | Copia un utente su un altro tastierino (serve il PIN admin di destinazione) |
-| `rfid_access_control.discover_keypads` | Elenca i tastierini trovati in Zigbee2MQTT |
+## 🧪 Beta versions
 
-## Privacy dei PIN
+Test versions are **GitHub pre-releases** of this repository (e.g. `v1.3.2-beta.1`). In HACS open RFID Access Control → ⋮ → enable **beta (pre-release) versions** for this repository. You can always go back to the latest stable version the same way.
 
-I PIN (admin, operatore, utenti) non compaiono mai negli attributi del sensore. Il sensore espone solo `has_pin`, `admin_pin_set` e `operator_pin_set`. Il PIN di un utente si legge solo con `get_user_pin` e il PIN admin.
+## ❤️ Support
 
-## Dalla 1.2.x
+If RFID Access Control keeps your door in order, **please give the repo a ⭐** – it helps other Home Assistant users find it.
 
-| Cosa | Ora | Cosa fare |
-|------|-----|-----------|
-| Card | Registrata dall'integrazione | Rimuovi la risorsa `/local/rfid-access-control-card.js` se la avevi |
-| Coperchio | Blocco dopo il ritardo (3 s) | Regola il ritardo nelle impostazioni, se serve |
-| Topic MQTT nelle impostazioni | Ricarica il tastierino | Nulla |
-| Attributi del sensore | Nessun PIN; `mqtt_topic` aggiunto | Nulla |
+Bug or idea? [Open an issue](https://github.com/EdisonACDC/rfid-access-control/issues). Want to say thanks? [Buy me a coffee on Ko-fi](https://ko-fi.com/edisonacdc).
 
-## Beta
+## 📄 License
 
-Le versioni di prova sono **pre-release GitHub** dello stesso repository, con tag come `v1.3.1-beta.1`. Per provarle, in HACS attiva "Mostra versioni beta" sul repository. La versione stabile resta sul ramo predefinito e nelle release senza `beta`.
-
-## Licenza
-
-MIT
+[MIT](LICENSE) © EdisonACDC
