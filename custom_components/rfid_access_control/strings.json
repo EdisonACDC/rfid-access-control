@@ -406,6 +406,12 @@
         },
         "zones": {
           "name": "Zones"
+        },
+        "photos": {
+          "name": "Photos per camera when the alarm goes off"
+        },
+        "photo_interval": {
+          "name": "Seconds between photos"
         }
       }
     },

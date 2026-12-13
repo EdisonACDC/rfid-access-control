@@ -406,6 +406,12 @@
         },
         "zones": {
           "name": "Zonen"
+        },
+        "photos": {
+          "name": "Fotos pro Kamera bei Alarm"
+        },
+        "photo_interval": {
+          "name": "Sekunden zwischen den Fotos"
         }
       }
     },

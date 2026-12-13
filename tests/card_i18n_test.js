@@ -345,6 +345,19 @@ check('Sensori e zone: si creano e si gestiscono le zone, ogni sensore ha la sua
   assert.ok(!html.includes('data-act="alarm-zdel" data-id="piano_terra"'));
 });
 
+check('registro: gli ultimi eventi con ora, allarme in rosso, "Vedi tutti"', () => {
+  const card = alarmCard('it');
+  const a = card._hass.states['alarm_control_panel.allarme_porta'].attributes;
+  a.events = Array.from({ length: 7 }, (_, i) => ({ time: 1797190000 - i * 60, title: i === 0 ? 'ALLARME' : `Evento ${i}`, text: i === 0 ? 'Finestra <cucina>: aperta' : '', kind: i === 0 ? 'alarm' : 'info' }));
+  const html = card._homeHtml();
+  assert.ok(html.includes('Ultimi eventi'));
+  assert.ok(html.includes('Finestra &lt;cucina&gt;: aperta'));
+  assert.ok(html.includes('Evento 4') && !html.includes('Evento 5'), 'solo 5 in Home');
+  assert.ok(html.includes('Vedi tutti (7)'));
+  card._view = 'alarmlog';
+  assert.ok(card._alarmLogHtml().includes('Evento 6'));
+});
+
 Promise.all(pending).then(() => {
   if (failures.length) {
     console.error(`${failures.length} test falliti:`);

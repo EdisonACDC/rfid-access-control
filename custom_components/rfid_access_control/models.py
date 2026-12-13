@@ -291,6 +291,7 @@ class AccessDatabase:
         # Modulo allarme: configurazione e ultimo stato (dict, vedi alarm.py). Vuoti = modulo mai usato.
         self.alarm: Dict[str, Any] = {}
         self.alarm_state: Dict[str, Any] = {}
+        self.alarm_events: List[Dict[str, Any]] = []
 
     def pins_configured(self) -> bool:
         """True when both admin and operator PINs are set."""
@@ -373,6 +374,8 @@ class AccessDatabase:
             data["_alarm"] = self.alarm
         if self.alarm_state:
             data["_alarm_state"] = self.alarm_state
+        if self.alarm_events:
+            data["_alarm_events"] = self.alarm_events
         return data
 
     def from_dict(self, data: Dict[str, Any]):
@@ -386,6 +389,7 @@ class AccessDatabase:
         self.sos_actions = [AccessAction.from_dict(a) for a in data.get("_sos_actions", [])]
         self.alarm = data.get("_alarm", {}) or {}
         self.alarm_state = data.get("_alarm_state", {}) or {}
+        self.alarm_events = list(data.get("_alarm_events", []) or [])
         if "users" in data and isinstance(data["users"], dict):
             users = data["users"]
         else:

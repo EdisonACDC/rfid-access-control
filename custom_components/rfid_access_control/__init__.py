@@ -492,7 +492,8 @@ SERVICE_FIELDS = {
     SERVICE_COPY_USER: ("device_id", "user_id", "target_device_id", "admin_pin"),
     SERVICE_READ_CARD: ("device_id", "timeout"),
     SERVICE_ALARM_SETTINGS: ("device_id", "exit_delay", "entry_delay", "siren_seconds", "sirens", "lights", "notify",
-                             "night_zones", "ai_task_entity", "ai_timeout", "patrol_hours", "zones"),
+                             "night_zones", "ai_task_entity", "ai_timeout", "patrol_hours", "zones", "photos",
+                             "photo_interval"),
     SERVICE_ALARM_SET_SENSOR: ("device_id", "entity_id", "name", "zone", "kind", "modes", "entry_delay", "trigger_on_close"),
     SERVICE_ALARM_REMOVE_SENSOR: ("device_id", "entity_id"),
     SERVICE_ALARM_SET_CAMERA: ("device_id", "person_entity", "camera_entity", "name", "zone", "modes"),
@@ -1177,7 +1178,7 @@ async def _svc_alarm_set_camera(hass, rt, call):
     zone = _check_zone(runtime, str(call.data.get("zone", "esterno") or "esterno"))
     name = str(call.data.get("name", "") or "")
     if not name:
-        state = hass.states.get(camera_entity or person)
+        state = (hass.states.get(camera_entity) if camera_entity else None) or hass.states.get(person)
         name = str(state.attributes.get("friendly_name", "")) if state else ""
     camera = alarm_logic.AlarmCamera(
         person_entity=person, camera_entity=camera_entity, name=name, zone=zone,

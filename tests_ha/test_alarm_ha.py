@@ -485,3 +485,62 @@ async def test_cannot_delete_zone_while_armed(hass: HomeAssistant, mqtt_mock) ->
     await _panel(hass, "alarm_arm_away", code="4711")
     with pytest.raises(HomeAssistantError):
         await _call(hass, "alarm_zone_remove", {"zone": "soffitta"}, admin)
+
+
+async def test_photo_series_when_alarm_goes_off(hass: HomeAssistant, mqtt_mock, tmp_path) -> None:
+    """Quando scatta: più foto per ogni telecamera, salvate in /media e mandate una per una."""
+    await _setup(hass)
+    hass.config.media_dirs = {"local": str(tmp_path)}
+    async_mock_service(hass, "siren", "turn_on")
+    shots = async_mock_service(hass, "camera", "snapshot")
+    notes = async_mock_service(hass, "notify", "telefono")
+    admin = await _configured(hass)
+    await _call(hass, "alarm_settings", {"photos": 2, "photo_interval": 1}, admin)
+    await _call(hass, "alarm_set_camera", {"person_entity": PERSON, "camera_entity": "camera.ingresso", "name": "Ingresso",
+                                           "zone": "esterno"}, admin)
+    await _panel(hass, "alarm_arm_away", code="4711")
+    hass.states.async_set(KITCHEN, "on", {"device_class": "window"})
+    await hass.async_block_till_done()
+    assert hass.states.get(PANEL).state == "triggered"
+    assert len(shots) == 2
+    assert shots[0].data["entity_id"] == "camera.ingresso"
+    assert shots[0].data["filename"].startswith(str(tmp_path / "rfid_alarm"))
+    photos = [c for c in notes if c.data["title"].startswith("Foto ")]
+    assert [c.data["title"] for c in photos] == ["Foto 1/2 · Ingresso", "Foto 2/2 · Ingresso"]
+    assert photos[0].data["data"]["image"].startswith("/media/local/rfid_alarm/")
+    assert photos[0].data["data"]["push"]["thread-id"] == "rfid_alarm_photos"
+
+
+async def test_no_photos_when_turned_off(hass: HomeAssistant, mqtt_mock, tmp_path) -> None:
+    await _setup(hass)
+    hass.config.media_dirs = {"local": str(tmp_path)}
+    async_mock_service(hass, "siren", "turn_on")
+    shots = async_mock_service(hass, "camera", "snapshot")
+    async_mock_service(hass, "notify", "telefono")
+    admin = await _configured(hass)
+    await _call(hass, "alarm_settings", {"photos": 0}, admin)
+    await _panel(hass, "alarm_arm_away", code="4711")
+    hass.states.async_set(KITCHEN, "on", {"device_class": "window"})
+    await hass.async_block_till_done()
+    assert not shots
+
+
+async def test_event_log(hass: HomeAssistant, mqtt_mock) -> None:
+    """Il registro dice quando ha suonato e chi ha inserito/disinserito, e sopravvive al riavvio."""
+    entry = await _setup(hass)
+    async_mock_service(hass, "siren", "turn_on")
+    async_mock_service(hass, "notify", "telefono")
+    admin = await _configured(hass)
+    await _call(hass, "alarm_settings", {"photos": 0}, admin)
+    await _panel(hass, "alarm_arm_away", code="4711")
+    hass.states.async_set(KITCHEN, "on", {"device_class": "window"})
+    await hass.async_block_till_done()
+    await _panel(hass, "alarm_disarm", code="4711")
+    events = hass.states.get(PANEL).attributes["events"]
+    titles = [e["title"] for e in events]
+    assert titles[:3] == ["Allarme disinserito", "ALLARME", "Allarme inserito"]
+    assert events[1]["kind"] == "alarm" and "Finestra cucina" in events[1]["text"]
+    assert events[0]["time"] >= events[1]["time"] > 0
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert [e["title"] for e in hass.states.get(PANEL).attributes["events"]][:3] == titles[:3]
