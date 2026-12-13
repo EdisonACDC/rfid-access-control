@@ -38,6 +38,10 @@ RESTART_GRACE_SECONDS = 45
 RESOUND_WINDOW_SECONDS = 600
 NOTIFY_ACTION_DISARM = "RFID_ALARM_DISARM"
 NOTIFY_ACTION_SIREN_OFF = "RFID_ALARM_SIREN_OFF"
+# Toni da intrusione, in ordine di preferenza (per le sirene che hanno più suoni)
+INTRUSION_TONES = ("burglar", "intruder", "intrusion", "police_panic", "police", "emergency")
+SIREN_SUPPORT_DURATION = 16
+FIRE_CLASSES = ("smoke", "gas", "carbon_monoxide", "heat")
 # Integrazioni i cui binary_sensor non sono sensori d'allarme (browser, pannelli)
 SKIP_PLATFORMS = ("browser_mod",)
 
@@ -409,13 +413,43 @@ class AlarmRuntime:
 
     # ------------------------------------------------------------------ sirene e luci
 
+    def _siren_data(self, entity_id: str) -> Dict[str, Any]:
+        """Dati per siren.turn_on: suono "ladro" e durata, se la sirena li supporta.
+
+        Così una sirena che fa anche da allarme fumo (es. Develco) suona con il tono
+        da intrusione e non con quello dell'incendio.
+        """
+        data: Dict[str, Any] = {"entity_id": entity_id}
+        state = self.hass.states.get(entity_id)
+        if not state:
+            return data
+        tones = state.attributes.get("available_tones") or []
+        names = list(tones.keys()) if isinstance(tones, dict) else list(tones)
+        lowered = {str(t).lower(): t for t in names}
+        for wanted in INTRUSION_TONES:
+            if wanted in lowered:
+                data["tone"] = lowered[wanted]
+                break
+        features = int(state.attributes.get("supported_features", 0) or 0)
+        if features & SIREN_SUPPORT_DURATION:
+            data["duration"] = self.config.settings.siren_seconds
+        return data
+
+    def _fire_alarm_active(self) -> List[str]:
+        """Rilevatori di fumo, gas, monossido o calore che stanno segnalando adesso."""
+        return [
+            state.entity_id for state in self.hass.states.async_all("binary_sensor")
+            if state.state == "on" and state.attributes.get("device_class") in FIRE_CLASSES
+        ]
+
     async def _sirens_on(self):
         settings = self.config.settings
         for entity_id in settings.sirens:
             domain = entity_id.split(".")[0]
-            service = {"siren": "turn_on", "switch": "turn_on", "light": "turn_on"}.get(domain)
-            if service:
-                await self._call(domain, service, {"entity_id": entity_id})
+            if domain == "siren":
+                await self._call(domain, "turn_on", self._siren_data(entity_id))
+            elif domain in ("switch", "light"):
+                await self._call(domain, "turn_on", {"entity_id": entity_id})
         for entity_id in settings.lights:
             await self._call(entity_id.split(".")[0], "turn_on", {"entity_id": entity_id})
         if self._siren_timer:
@@ -427,6 +461,12 @@ class AlarmRuntime:
         if self._siren_timer:
             self._siren_timer()
             self._siren_timer = None
+        fire = self._fire_alarm_active()
+        if fire:
+            # Mai spegnere una sirena mentre un rilevatore di fumo/gas sta suonando:
+            # la stessa sirena può servire all'allarme incendio.
+            _LOGGER.warning("Allarme: sirene lasciate accese, allarme fumo/gas attivo (%s)", ", ".join(fire))
+            return
         for entity_id in self.config.settings.sirens:
             domain = entity_id.split(".")[0]
             if domain in ("siren", "switch", "light"):
