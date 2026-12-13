@@ -89,6 +89,10 @@ class RFIDAlarmPanel(AlarmControlPanelEntity):
         engine = rt.engine
         states = rt._states()
         seen = rt._seen()
+        states_all = {
+            e: (self.hass.states.get(e).state if self.hass.states.get(e) else None)
+            for c in cfg.cameras for e in (c.person_entity, c.camera_entity) if e
+        }
         return {
             "device_id": rt.rt["device_id"],
             "mode": engine.mode,
@@ -108,7 +112,8 @@ class RFIDAlarmPanel(AlarmControlPanelEntity):
             ],
             "cameras": [
                 {"person_entity": c.person_entity, "camera_entity": c.camera_entity, "name": rt._name(c.person_entity),
-                 "zone": c.zone, "modes": c.modes}
+                 "zone": c.zone, "modes": c.modes,
+                 "state": states_all.get(c.person_entity), "camera_state": states_all.get(c.camera_entity)}
                 for c in cfg.cameras
             ],
             # Fine del tempo di uscita / di ingresso (secondi Unix): la card mostra il conto alla rovescia.

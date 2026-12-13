@@ -1,6 +1,6 @@
 /*
  * RFID Access Control - card Lovelace
- * Versione 2.0.0b10
+ * Versione 2.0.0b11
  *
  * La card usa solo i servizi e gli attributi del sensore dell'integrazione.
  * I PIN non restano nella pagina: si digitano su un tastierino a schermo e
@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b10';
+const RFID_CARD_VERSION = '2.0.0b11';
 
 const RFID_CARD_CSS = `
 :host { display: block; }
@@ -174,6 +174,11 @@ const RFID_I18N = {
     'home.operator_sub': 'Cover, installer, test a code',
     'home.last_access': 'Last access',
     'alarm.title': 'Alarm',
+    'alarm.cameras': "Cameras ({count})",
+    'alarm.cam_none': "No camera in the alarm yet.",
+    'alarm.cam_found': "New cameras found: choose the zone, then tap",
+    'alarm.cam_online': "Online · person detection active",
+    'alarm.cam_offline': "Not reachable",
     'alarm.silence': "Stop the siren",
     'alarm.silence_sub': "The alarm stays on and keeps guarding",
     'alarm.silence_done': "Siren stopped: the alarm is still on.",
@@ -225,7 +230,7 @@ const RFID_I18N = {
     'alarm.open_warning': 'Open: {names}. If they change state, the alarm goes off.',
     'alarm.new_found': 'New sensors found',
     'alarm.add_to': 'Add to {zone}',
-    'alarm.search': 'Search for new sensors',
+    'alarm.search': 'Search again for sensors and cameras',
     'alarm.none_found': 'No new door, window or motion sensors.',
     'alarm.patrol': 'Patrol now',
     'alarm.patrol_title': 'Sensor patrol',
@@ -517,6 +522,11 @@ const RFID_I18N = {
     'home.operator_sub': 'Coperchio, installatore, prova codice',
     'home.last_access': 'Ultimi accessi',
     'alarm.title': 'Allarme',
+    'alarm.cameras': "Telecamere ({count})",
+    'alarm.cam_none': "Ancora nessuna telecamera nell'allarme.",
+    'alarm.cam_found': "Nuove telecamere trovate: scegli la zona, poi tocca",
+    'alarm.cam_online': "Collegata · rilevamento persona attivo",
+    'alarm.cam_offline': "Non raggiungibile",
     'alarm.silence': "Ferma la sirena",
     'alarm.silence_sub': "L'allarme resta attivo e continua a sorvegliare",
     'alarm.silence_done': "Sirena fermata: l'allarme resta attivo.",
@@ -568,7 +578,7 @@ const RFID_I18N = {
     'alarm.open_warning': "Aperti: {names}. Se cambiano stato scatta l'allarme.",
     'alarm.new_found': 'Nuovi sensori trovati',
     'alarm.add_to': 'Aggiungi a {zone}',
-    'alarm.search': 'Cerca nuovi sensori',
+    'alarm.search': 'Cerca di nuovo sensori e telecamere',
     'alarm.none_found': 'Nessun nuovo sensore porta, finestra o movimento.',
     'alarm.patrol': 'Fai la ronda',
     'alarm.patrol_title': 'Ronda dei sensori',
@@ -860,6 +870,11 @@ const RFID_I18N = {
     'home.operator_sub': 'Gehäuse, Installateur, Code testen',
     'home.last_access': 'Letzte Zugriffe',
     'alarm.title': 'Alarmanlage',
+    'alarm.cameras': "Kameras ({count})",
+    'alarm.cam_none': "Noch keine Kamera in der Alarmanlage.",
+    'alarm.cam_found': "Neue Kameras gefunden: Zone wählen, dann tippen",
+    'alarm.cam_online': "Verbunden · Personenerkennung aktiv",
+    'alarm.cam_offline': "Nicht erreichbar",
     'alarm.silence': "Sirene stoppen",
     'alarm.silence_sub': "Die Anlage bleibt scharf und wacht weiter",
     'alarm.silence_done': "Sirene gestoppt: die Anlage bleibt scharf.",
@@ -911,7 +926,7 @@ const RFID_I18N = {
     'alarm.open_warning': 'Offen: {names}. Ändern sie ihren Zustand, wird Alarm ausgelöst.',
     'alarm.new_found': 'Neue Sensoren gefunden',
     'alarm.add_to': 'Zu {zone} hinzufügen',
-    'alarm.search': 'Neue Sensoren suchen',
+    'alarm.search': 'Erneut nach Sensoren und Kameras suchen',
     'alarm.none_found': 'Keine neuen Tür-, Fenster- oder Bewegungssensoren.',
     'alarm.patrol': 'Rundgang jetzt',
     'alarm.patrol_title': 'Sensor-Rundgang',
@@ -1749,6 +1764,11 @@ class RFIDAccessControlCard extends HTMLElement {
       </div>`;
     if (this._view === 'operator') this._startTick();
     this._alarmTick();
+    // In "Sensori e zone" la ricerca di sensori e telecamere nuovi parte da sola
+    if (this._view === 'alarmsensors' && !this._alarmSearched && this._hass && this._hass.callWS) {
+      this._alarmSearched = true;
+      this._alarmRun(() => this._alarmDiscover());
+    }
     if (this._view === 'newuser') this._focusDraft();
   }
 
@@ -3079,6 +3099,7 @@ Object.assign(RFIDAccessControlCard.prototype, {
       <div class="stack">
         ${this._msgHtml()}
         ${this._zoneManagerHtml(sensors, a)}
+        ${this._camerasHtml(a)}
         ${foundHtml}
         <button class="btn ${found && found.length ? 'sec' : ''}" data-act="alarm-search" ${this._busy ? 'disabled' : ''}>${rfidIcon('sensor', 20)}${rfidEsc(this._t('alarm.search'))}</button>
         <div class="card-box">
@@ -3088,6 +3109,51 @@ Object.assign(RFIDAccessControlCard.prototype, {
         </div>
         ${groups}
       </div>`;
+  },
+
+  // Telecamere dell'allarme e telecamere trovate (con rilevamento persona).
+  _camerasHtml(a) {
+    const zones = this._alarmZones();
+    const cams = Array.isArray(a.cameras) ? a.cameras : [];
+    const found = Array.isArray(this._camFound) ? this._camFound : [];
+    const pick = this._camZonePick || (zones.find((z) => z.id === 'esterno') || zones[0] || { id: '' }).id;
+    const rows = cams.map((c) => {
+      const id = rfidEsc(c.person_entity);
+      const offline = c.camera_state === 'unavailable' || c.state === 'unavailable' || c.state == null;
+      const night = (c.modes || []).includes('night');
+      return `<div class="zrow" style="align-items:flex-start">
+        <div class="grow">
+          <div class="row" style="gap:8px"><div class="grow" style="font-weight:600">${rfidEsc(c.name || c.person_entity)}</div>
+            <select class="field" style="width:auto;min-height:34px;font-size:13px;padding:0 8px" data-field="al-cz" data-id="${id}" aria-label="${rfidEsc(this._t('alarm.move_to'))}">
+              ${zones.map((z) => `<option value="${rfidEsc(z.id)}" ${z.id === c.zone ? 'selected' : ''}>${rfidEsc(z.name)}</option>`).join('')}
+            </select></div>
+          <div class="hint" style="color:${offline ? '#c5221f' : '#1a7a35'}">${rfidEsc(this._t(offline ? 'alarm.cam_offline' : 'alarm.cam_online'))}</div>
+          <div class="chips" style="margin-top:6px">
+            <button class="mini ${night ? 'on' : ''}" data-act="alarm-cnight" data-id="${id}">${rfidEsc(this._t('alarm.rule_night'))}</button>
+            <button class="mini" data-act="alarm-cdel" data-id="${id}">${rfidEsc(this._t('alarm.remove'))}</button>
+          </div>
+        </div></div>`;
+    }).join('');
+    const foundHtml = found.length ? `
+      <div class="label" style="margin-top:8px">${rfidEsc(this._t('alarm.cam_found'))}</div>
+      <div class="chips">${zones.map((z) => `<button class="chip ${z.id === pick ? 'on' : ''}" data-act="alarm-czonepick" data-v="${rfidEsc(z.id)}">${rfidEsc(z.name)}</button>`).join('')}</div>
+      ${found.map((f) => `<button class="btn small" data-act="alarm-cadd" data-id="${rfidEsc(f.person_entity)}" style="width:100%">${rfidIcon('plus', 18)}${rfidEsc(f.name)} → ${rfidEsc(this._zoneName(pick))}</button>`).join('')}` : '';
+    return `<div class="card-box">
+      <div class="label">${rfidEsc(this._t('alarm.cameras', { count: cams.length }))}</div>
+      ${rows || `<p class="sub">${rfidEsc(this._t('alarm.cam_none'))}</p>`}
+      ${foundHtml}
+    </div>`;
+  },
+
+  async _alarmDiscover() {
+    const [sensors, cameras] = await Promise.all([this._resp('alarm_discover_sensors'), this._resp('alarm_discover_cameras')]);
+    this._alarmFound = sensors.sensors || [];
+    this._camFound = cameras.cameras || [];
+  },
+
+  _cameraData(id) {
+    const st = this._alarmState();
+    return ((st && st.attributes.cameras) || []).find((c) => c.person_entity === id);
   },
 
   // Le zone le crea l'utente: nome, se la Notte le inserisce, elimina se vuote.
@@ -3191,6 +3257,12 @@ Object.assign(RFIDAccessControlCard.prototype, {
   _alarmInput(field, value, el, type) {
     if (field === 'al-znew') { this._zoneNew = value; return; }
     if (field === 'al-zname') { this._zoneDraft = value; return; }
+    if (field === 'al-cz') {
+      if (type !== 'change') return;
+      const c = this._cameraData(el && el.dataset ? el.dataset.id : '');
+      if (c) this._alarmRun(() => this._call('alarm_set_camera', { person_entity: c.person_entity, camera_entity: c.camera_entity, name: c.name, zone: value, modes: c.modes }));
+      return;
+    }
     if (field === 'al-sz') {
       if (type !== 'change') return;
       const id = el && el.dataset ? el.dataset.id : '';
@@ -3237,6 +3309,30 @@ Object.assign(RFIDAccessControlCard.prototype, {
           await this._hass.callService('alarm_control_panel', v === 'night' ? 'alarm_arm_night' : 'alarm_arm_away',
             { entity_id: this._alarmEntityId() });
         });
+      case 'alarm-czonepick':
+        this._camZonePick = v;
+        return this._render();
+      case 'alarm-cadd': {
+        const f = (this._camFound || []).find((x) => x.person_entity === id);
+        if (!f) return undefined;
+        const zones = this._alarmZones();
+        const zone = this._camZonePick || (zones.find((z) => z.id === 'esterno') || zones[0] || { id: '' }).id;
+        return this._alarmRun(async () => {
+          await this._call('alarm_set_camera', { person_entity: f.person_entity, camera_entity: f.camera_entity, name: f.name, zone });
+          this._camFound = (this._camFound || []).filter((x) => x.person_entity !== id);
+          this._setMsg(this._t('alarm.saved'), 'ok');
+        });
+      }
+      case 'alarm-cnight': {
+        const c = this._cameraData(id);
+        if (!c) return undefined;
+        const modes = new Set(c.modes || []);
+        if (modes.has('night')) modes.delete('night'); else modes.add('night');
+        if (!modes.size) modes.add('away');
+        return this._alarmRun(() => this._call('alarm_set_camera', { person_entity: c.person_entity, camera_entity: c.camera_entity, name: c.name, zone: c.zone, modes: [...modes] }));
+      }
+      case 'alarm-cdel':
+        return this._alarmRun(() => this._call('alarm_remove_camera', { person_entity: id }));
       case 'alarm-zadd': {
         const name = (this._zoneNew || '').trim();
         if (!name) return undefined;
@@ -3288,16 +3384,15 @@ Object.assign(RFIDAccessControlCard.prototype, {
         return this._alarmSubmit();
       case 'alarm-sensors':
         this._alarmFound = null;
+        this._camFound = null;
+        this._alarmSearched = false;
         if (this._unlocked) return this._go('alarmsensors');
         return this._startPin('admin', 'alarmsensors');
       case 'alarm-zonepick':
         this._alarmZonePick = v;
         return this._render();
       case 'alarm-search':
-        return this._alarmRun(async () => {
-          const r = await this._resp('alarm_discover_sensors');
-          this._alarmFound = r.sensors || [];
-        });
+        return this._alarmRun(() => this._alarmDiscover());
       case 'alarm-patrol':
         return this._alarmRun(async () => {
           const r = await this._resp('alarm_patrol');

@@ -737,6 +737,13 @@ class AlarmRuntime:
         async_call_later(self.hass, 5, lambda _now: self.hass.async_create_task(self._check_new(entity_id)))
 
     async def _check_new(self, entity_id: str):
+        cams = [c for c in self.discover_cameras() if c["person_entity"] == entity_id]
+        if cams:
+            cam = cams[0]
+            self.hass.bus.async_fire(EVENT_ALARM_NEW_SENSOR, {"device_id": self.rt["device_id"], "camera": True, **cam})
+            await self._notify("Nuova telecamera trovata",
+                               f"{cam['name']}: aggiungila all'allarme da Sensori e zone nella card.", tag="rfid_alarm_new")
+            return
         found = [s for s in self.discover() if s["entity_id"] == entity_id]
         if not found:
             return
@@ -745,6 +752,63 @@ class AlarmRuntime:
         await self._notify("Nuovo sensore trovato",
                            f"{item['name']} ({'contatto' if item['kind'] == 'contact' else 'movimento'}): "
                            "aggiungilo a una zona dalla card Controllo Accessi.", tag="rfid_alarm_new")
+
+    def discover_cameras(self) -> List[Dict[str, Any]]:
+        """Telecamere con rilevamento persona (es. Reolink) non ancora nell'allarme.
+
+        Per ogni sensore "persona" si cerca la telecamera dello stesso dispositivo per le foto
+        (flusso fluido, lente 0, non le "istantanee"). I doppioni visti tramite NVR si saltano
+        quando c'è la stessa telecamera collegata direttamente.
+        """
+        registry = er.async_get(self.hass)
+        from homeassistant.helpers import device_registry as dr
+
+        devices = dr.async_get(self.hass)
+        used = {c.person_entity for c in self.config.cameras}
+        used_devices = set()
+        used_names = set()
+        for cam in self.config.cameras:
+            entry = registry.async_get(cam.person_entity)
+            if entry and entry.device_id:
+                used_devices.add(entry.device_id)
+                device = devices.async_get(entry.device_id)
+                if device:
+                    used_names.add(device.name_by_user or device.name)
+        candidates = []
+        for entry in list(registry.entities.values()):
+            if entry.domain != "binary_sensor" or entry.disabled_by or not entry.device_id:
+                continue
+            key = (entry.translation_key or "").lower()
+            name = (entry.original_name or "").lower()
+            if key != "person" and name not in ("persona", "person") and not entry.entity_id.endswith(("_persona", "_person")):
+                continue
+            if entry.entity_id in used or entry.device_id in used_devices:
+                continue
+            device = devices.async_get(entry.device_id)
+            cams = [e for e in registry.entities.values()
+                    if e.device_id == entry.device_id and e.domain == "camera" and not e.disabled_by]
+            if not cams:
+                continue
+
+            def rank(cam):
+                text = f"{cam.entity_id} {cam.translation_key or ''}".lower()
+                if "istantane" in text or "snapshot" in text:
+                    return 9
+                score = 0 if any(w in text for w in ("scorrevole", "fluent", "sub")) else 2
+                return score + (1 if text.split()[0].endswith("_1") else 0)
+
+            cams.sort(key=lambda c: (rank(c), c.entity_id))
+            label = (device.name_by_user or device.name) if device else ""
+            candidates.append({
+                "person_entity": entry.entity_id,
+                "camera_entity": cams[0].entity_id,
+                "name": label or self._name(entry.entity_id),
+                "device": label,
+                "via": bool(device and device.via_device_id),
+            })
+        direct = {c["device"] for c in candidates if not c["via"]} | used_names
+        found = [c for c in candidates if not (c["via"] and c["device"] in direct)]
+        return sorted(({k: v for k, v in c.items() if k != "via"} for c in found), key=lambda c: c["name"])
 
     def discover(self) -> List[Dict[str, Any]]:
         """binary_sensor porta/finestra/movimento non ancora nell'allarme.
