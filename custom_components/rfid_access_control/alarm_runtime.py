@@ -14,7 +14,8 @@ import time
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
-from homeassistant.core import Context, Event, HomeAssistant, callback
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import Context, CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import (
     async_call_later,
@@ -31,6 +32,10 @@ EVENT_ALARM_STATE = "rfid_alarm_state"
 EVENT_ALARM_TRIGGERED = "rfid_alarm_triggered"
 EVENT_ALARM_NEW_SENSOR = "rfid_alarm_new_sensor"
 PATROL_EVERY = timedelta(minutes=30)
+# Dopo il riavvio si aspetta che Zigbee2MQTT ripubblichi gli stati prima di confrontarli
+RESTART_GRACE_SECONDS = 45
+# Un allarme scattato da meno di così fa ripartire la sirena dopo un riavvio
+RESOUND_WINDOW_SECONDS = 600
 NOTIFY_ACTION_DISARM = "RFID_ALARM_DISARM"
 NOTIFY_ACTION_SIREN_OFF = "RFID_ALARM_SIREN_OFF"
 # Integrazioni i cui binary_sensor non sono sensori d'allarme (browser, pannelli)
@@ -63,7 +68,8 @@ class AlarmRuntime:
         self._save_cb = save_cb
         self.config = logic.AlarmConfig.from_dict(self.db.alarm)
         self.engine = logic.AlarmEngine(self.config)
-        self.engine.restore(self.db.alarm_state)
+        self.engine.restore(self.db.alarm_state, time.time())
+        self._restart_pending = self.engine.state != logic.DISARMED
         self.lockout = PinLockout()
         self.entity = None
         self.patrol_problems: List[Dict[str, Any]] = []
@@ -78,6 +84,15 @@ class AlarmRuntime:
     # ------------------------------------------------------------------ avvio e fermata
 
     async def async_start(self):
+        if self._restart_pending:
+            self._restart_pending = False
+            if self.hass.state == CoreState.running:
+                self._unsubs.append(async_call_later(self.hass, RESTART_GRACE_SECONDS, self._restart_later))
+            else:
+                @callback
+                def _started(_event):
+                    self._unsubs.append(async_call_later(self.hass, RESTART_GRACE_SECONDS, self._restart_later))
+                self._unsubs.append(self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _started))
         self._listen()
         self._unsubs.append(async_track_time_interval(self.hass, self._patrol_tick, PATROL_EVERY))
         self._unsubs.append(self.hass.bus.async_listen("mobile_app_notification_action", self._on_notify_action))
@@ -97,6 +112,46 @@ class AlarmRuntime:
             if timer:
                 timer()
         self._timer = self._siren_timer = None
+
+    @callback
+    def _restart_later(self, _now=None):
+        self.hass.async_create_task(self.after_restart())
+
+    async def after_restart(self):
+        """Home Assistant è ripartito con l'allarme inserito: si controlla cosa è cambiato."""
+        now = time.time()
+        engine = self.engine
+        mode = self._mode_label(engine.mode)
+        if engine.restored_alarm:
+            engine.restored_alarm = False
+            recent = now - (engine.triggered_at or 0) < RESOUND_WINDOW_SECONDS
+            await self._save_state()
+            self._write()
+            if recent and not engine.silenced:
+                await self._sirens_on()
+            await self._notify(
+                "ALLARME",
+                f"Home Assistant si è riavviato durante un allarme ({self._name(engine.triggered_by)}). "
+                + ("Sirena di nuovo accesa." if recent and not engine.silenced else "Controlla le telecamere."),
+                critical=True, tag="rfid_alarm_triggered",
+                camera=self._camera_for_zone((self.config.sensor(engine.triggered_by) or logic.AlarmSensor("")).zone),
+            )
+        decisions = engine.restart_check(self._states(), now) if engine.state != logic.DISARMED else []
+        self.patrol_problems = self._run_patrol()
+        self._reported = {(p["entity_id"], p["problem"]) for p in self.patrol_problems}
+        await self._save_state()
+        self._schedule()
+        self._write()
+        if decisions:
+            for decision in decisions:
+                await self._after_decision(decision)
+            return
+        if engine.state in (logic.ARMED_AWAY, logic.ARMED_NIGHT):
+            text = f"Home Assistant si è riavviato: allarme ancora inserito ({mode})."
+            bad = [p for p in self.patrol_problems if self._sensor_in(p["entity_id"], engine.active_zones)]
+            if bad:
+                text += " Non rispondono ancora: " + ", ".join(self._name(p["entity_id"]) for p in bad) + "."
+            await self._notify("Allarme ancora inserito", text, tag="rfid_alarm_state")
 
     async def async_reload_config(self):
         """La configurazione è cambiata (servizi): si salvano i dati e si riascoltano i sensori."""
@@ -118,7 +173,10 @@ class AlarmRuntime:
             active = self.engine.arm(mode, now, zones=zones, by=by)
         except ValueError as error:
             raise AlarmError(str(error)) from error
-        self.last_open = logic.open_sensors(self.config, self._states(), active, mode)
+        states = self._states()
+        for entity_id, value in states.items():
+            self.engine.remember(entity_id, value)
+        self.last_open = logic.open_sensors(self.config, states, active, mode)
         self.patrol_problems = self._run_patrol()
         await self._save_state()
         self._schedule()
@@ -211,6 +269,10 @@ class AlarmRuntime:
                 self.hass.async_create_task(self._camera_person(entity_id))
             return
         decision = self.engine.sensor_event(entity_id, old_value, new.state, time.time())
+        sensor = self.config.sensor(entity_id)
+        if sensor and sensor.kind == logic.KIND_CONTACT and self.engine.remember(entity_id, new.state):
+            if self.engine.state != logic.DISARMED and decision.action == "ignore":
+                self.hass.async_create_task(self._save_state())
         if decision.action == "ignore":
             return
         self.hass.async_create_task(self._after_decision(decision))
@@ -372,6 +434,8 @@ class AlarmRuntime:
 
     async def silence(self, by: str):
         """Ferma la sirena lasciando l'allarme com'è."""
+        self.engine.silenced = True
+        await self._save_state()
         await self._sirens_off()
         await self._notify("Sirena fermata", f"Sirena fermata da {by}. L'allarme resta inserito.", tag="rfid_alarm_state")
 

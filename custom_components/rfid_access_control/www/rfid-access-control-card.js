@@ -1,6 +1,6 @@
 /*
  * RFID Access Control - card Lovelace
- * Versione 2.0.0b4
+ * Versione 2.0.0b5
  *
  * La card usa solo i servizi e gli attributi del sensore dell'integrazione.
  * I PIN non restano nella pagina: si digitano su un tastierino a schermo e
@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b4';
+const RFID_CARD_VERSION = '2.0.0b5';
 
 const RFID_CARD_CSS = `
 :host { display: block; }
@@ -2741,8 +2741,14 @@ Object.assign(RFIDAccessControlCard.prototype, {
     const kind = { disarmed: 'ok', armed_away: 'warn', armed_night: 'warn', arming: 'warn', pending: 'alarm', triggered: 'alarm' }[state] || 'warn';
     const icon = { disarmed: 'check', armed_away: 'home', armed_night: 'moon', arming: 'home', pending: 'alert', triggered: 'alert' }[state] || 'shield';
     const title = this._t(`alarm.${state}`) === `alarm.${state}` ? state : this._t(`alarm.${state}`);
-    const problems = Array.isArray(a.patrol_problems) ? a.patrol_problems : [];
     const sensors = Array.isArray(a.sensors) ? a.sensors : [];
+    // Problemi della ronda più i sensori che in questo momento non rispondono.
+    const problems = [...(Array.isArray(a.patrol_problems) ? a.patrol_problems : [])];
+    sensors.forEach((s) => {
+      if ((s.state == null || s.state === 'unavailable' || s.state === 'unknown') && !problems.some((p) => p.entity_id === s.entity_id)) {
+        problems.push({ entity_id: s.entity_id, problem: 'missing', hours: null });
+      }
+    });
     let text = '';
     if (state === 'disarmed') {
       text = problems.length ? this._t('alarm.problems', { count: problems.length }) : this._t('alarm.all_ready', { count: sensors.length });
@@ -2897,6 +2903,11 @@ Object.assign(RFIDAccessControlCard.prototype, {
     const sensors = Array.isArray(a.sensors) ? a.sensors : [];
     const problems = {};
     (a.patrol_problems || []).forEach((p) => { problems[p.entity_id] = p; });
+    sensors.forEach((s) => {
+      if ((s.state == null || s.state === 'unavailable' || s.state === 'unknown') && !problems[s.entity_id]) {
+        problems[s.entity_id] = { entity_id: s.entity_id, problem: 'missing', hours: null };
+      }
+    });
     const found = this._alarmFound;
     const zones = this._alarmZones();
     const pick = this._alarmZonePick || (zones[1] || zones[0] || { id: '' }).id;

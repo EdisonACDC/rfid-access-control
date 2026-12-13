@@ -320,6 +320,14 @@ class AlarmEngine:
         self.pending_until = 0.0
         self.triggered_by = ""
         self.changed_by = ""
+        # Ultimo stato conosciuto di porte e finestre (on/off): serve a capire cosa è cambiato
+        # mentre Home Assistant era spento.
+        self.contacts: Dict[str, str] = {}
+        self.triggered_at = 0.0
+        # Sirena fermata a mano (non va fatta ripartire dopo un riavvio)
+        self.silenced = False
+        # Dopo un riavvio: l'allarme era scattato (o il tempo d'ingresso è finito a Home Assistant spento)
+        self.restored_alarm = False
 
     # --- comandi
 
@@ -367,6 +375,8 @@ class AlarmEngine:
         self.state = TRIGGERED
         self.triggered_by = reason
         self.pending_until = 0.0
+        self.triggered_at = now
+        self.silenced = False
 
     def _reset(self):
         self.state = DISARMED
@@ -375,6 +385,9 @@ class AlarmEngine:
         self.arming_until = 0.0
         self.pending_until = 0.0
         self.triggered_by = ""
+        self.triggered_at = 0.0
+        self.silenced = False
+        self.restored_alarm = False
 
     def _cause_in(self, zones: List[str]) -> bool:
         """Chi ha fatto scattare l'allarme sta in queste zone?"""
@@ -391,7 +404,9 @@ class AlarmEngine:
             return "armed"
         if self.state == PENDING and now >= self.pending_until:
             self.state = TRIGGERED
+            self.triggered_at = self.pending_until
             self.pending_until = 0.0
+            self.silenced = False
             return "triggered"
         return ""
 
@@ -450,15 +465,33 @@ class AlarmEngine:
 
     # --- stato salvato (sopravvive a un riavvio di Home Assistant)
 
+    def remember(self, entity_id: str, state: str) -> bool:
+        """Annota lo stato di una porta/finestra. True se è cambiato (va salvato)."""
+        if state not in ON_STATES + OFF_STATES:
+            return False
+        value = "on" if state in ON_STATES else "off"
+        if self.contacts.get(entity_id) == value:
+            return False
+        self.contacts[entity_id] = value
+        return True
+
     def snapshot(self) -> Dict[str, Any]:
         return {
             "state": self.state, "mode": self.mode, "active_zones": list(self.active_zones),
             "triggered_by": self.triggered_by, "changed_by": self.changed_by,
+            "pending_until": self.pending_until, "triggered_at": self.triggered_at,
+            "silenced": self.silenced, "contacts": dict(self.contacts),
         }
 
-    def restore(self, data: Dict[str, Any] | None) -> None:
-        """Dopo un riavvio: inserito resta inserito, l'uscita in corso diventa inserito,
-        un allarme in corso resta scattato."""
+    def restore(self, data: Dict[str, Any] | None, now: float | None = None) -> None:
+        """Dopo un riavvio di Home Assistant.
+
+        - inserito resta inserito, l'uscita in corso diventa inserito;
+        - un ingresso in corso continua con il tempo che resta; se è finito a Home Assistant
+          spento, l'allarme è scattato;
+        - un allarme scattato resta scattato.
+        restored_alarm dice se c'è un allarme da segnalare (e forse da far risuonare).
+        """
         data = data or {}
         state = data.get("state", DISARMED)
         mode = data.get("mode", "")
@@ -469,7 +502,48 @@ class AlarmEngine:
         self.active_zones = [z for z in data.get("active_zones", []) if z in self.config.zone_ids()]
         self.triggered_by = data.get("triggered_by", "")
         self.changed_by = data.get("changed_by", "")
-        self.state = TRIGGERED if state in (PENDING, TRIGGERED) else ARMED_STATE[mode]
+        self.contacts = {k: v for k, v in (data.get("contacts") or {}).items() if v in ("on", "off")}
+        self.silenced = bool(data.get("silenced", False))
+        self.triggered_at = float(data.get("triggered_at", 0) or 0)
+        pending_until = float(data.get("pending_until", 0) or 0)
+        now = now if now is not None else 0.0
+        self.restored_alarm = False
+        if state == PENDING and now and pending_until > now:
+            self.state = PENDING
+            self.pending_until = pending_until
+        elif state in (PENDING, TRIGGERED):
+            self.state = TRIGGERED
+            self.pending_until = 0.0
+            if state == PENDING:
+                self.triggered_at = pending_until or now
+                self.silenced = False
+            self.restored_alarm = True
+        else:
+            self.state = ARMED_STATE[mode]
+
+    def restart_check(self, states: Dict[str, str], now: float) -> List[Decision]:
+        """Dopo un riavvio: porte e finestre che hanno cambiato stato a Home Assistant spento.
+
+        Si confronta lo stato salvato con quello di adesso; un cambiamento conta come se
+        fosse appena successo (ritardo d'ingresso o allarme). I volumetrici non contano:
+        un movimento di adesso non dice nulla su quello che è successo prima.
+        """
+        decisions = []
+        for sensor in self.config.sensors:
+            if sensor.kind != KIND_CONTACT:
+                continue
+            before = self.contacts.get(sensor.entity_id)
+            current = states.get(sensor.entity_id)
+            if before is None or current not in ON_STATES + OFF_STATES:
+                continue
+            current = "on" if current in ON_STATES else "off"
+            if current == before:
+                continue
+            decision = self.sensor_event(sensor.entity_id, before, current, now)
+            self.contacts[sensor.entity_id] = current
+            if decision.action != "ignore":
+                decisions.append(decision)
+        return decisions
 
 
 def open_sensors(config: AlarmConfig, states: Dict[str, str], zones: List[str], mode: str) -> List[str]:
