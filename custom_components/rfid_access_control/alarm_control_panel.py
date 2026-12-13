@@ -54,9 +54,9 @@ def as_validation_error(error: AlarmError) -> ServiceValidationError:
 
 
 class RFIDAlarmPanel(AlarmControlPanelEntity):
-    """Allarme: si comanda con il PIN di un utente di RFID Access Control.
+    """Allarme: si inserisce con un tocco, si disinserisce con il PIN di un utente.
 
-    Senza PIN lo comandano solo le automazioni e gli amministratori di Home Assistant.
+    Senza PIN lo disinseriscono solo le automazioni e gli amministratori di Home Assistant.
     """
 
     _attr_should_poll = False
@@ -110,6 +110,9 @@ class RFIDAlarmPanel(AlarmControlPanelEntity):
                  "zone": c.zone, "modes": c.modes}
                 for c in cfg.cameras
             ],
+            # Fine del tempo di uscita / di ingresso (secondi Unix): la card mostra il conto alla rovescia.
+            "exit_until": round(engine.arming_until, 1) if engine.state == logic.ARMING else None,
+            "entry_until": round(engine.pending_until, 1) if engine.state == logic.PENDING else None,
             "exit_delay": cfg.settings.exit_delay,
             "entry_delay": cfg.settings.entry_delay,
             "ai_task_entity": cfg.settings.ai_task_entity,
@@ -118,7 +121,7 @@ class RFIDAlarmPanel(AlarmControlPanelEntity):
         }
 
     async def _without_code_allowed(self) -> bool:
-        """Senza PIN: automazioni (nessun utente) e amministratori di Home Assistant."""
+        """Disinserire senza PIN: automazioni (nessun utente) e amministratori di Home Assistant."""
         context = getattr(self, "_context", None)
         user_id = getattr(context, "user_id", None)
         if not user_id:
@@ -140,7 +143,9 @@ class RFIDAlarmPanel(AlarmControlPanelEntity):
             if code:
                 await self.runtime.code_command(code, action, mode, source="")
                 return
-            if not await self._without_code_allowed():
+            # Inserire non richiede il PIN (parte il tempo di uscita); disinserire sì,
+            # tranne per automazioni e amministratori di Home Assistant.
+            if action == logic.ACTION_DISARM and not await self._without_code_allowed():
                 raise AlarmError("alarm_code_required")
             who = await self._who()
             if action == logic.ACTION_DISARM:

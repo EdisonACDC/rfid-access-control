@@ -261,6 +261,48 @@ check('dopo il PIN admin i pulsanti di "Sensori e zone" sono attivi', () => {
   });
 });
 
+check('la tastiera del PC funziona anche dopo che la card si è ridisegnata', () => {
+  const card = alarmCard('it');
+  card._render = function () {};
+  card.getClientRects = () => [1];
+  Object.defineProperty(card, 'isConnected', { value: true });
+  card._view = 'alarmpin';
+  card._pin = '';
+  for (const key of ['4', '7', '1', '1']) {
+    card._winKey({ key, preventDefault() {}, composedPath: () => [{ tagName: 'BODY' }] });
+  }
+  assert.strictEqual(card._pin, '4711');
+  card._winKey({ key: '9', preventDefault() {}, composedPath: () => [{ tagName: 'INPUT' }] });
+  assert.strictEqual(card._pin, '4711', 'una cifra scritta in un campo di testo non va nel PIN');
+});
+
+check('Fuori casa e Notte non chiedono il PIN, Disinserisci sì', () => {
+  const card = alarmCard('it');
+  const calls = [];
+  card._hass.callService = async (d, s) => { calls.push(`${d}.${s}`); };
+  card._render = function () {};
+  card._alarmAct('alarm-mode', { dataset: { v: 'night' } });
+  assert.notStrictEqual(card._view, 'alarmpin');
+  return Promise.resolve().then(() => new Promise((r) => r())).then(() => {
+    assert.deepStrictEqual(calls, ['alarm_control_panel.alarm_arm_night']);
+    card._alarmAct('alarm-mode', { dataset: { v: 'off' } });
+    assert.strictEqual(card._view, 'alarmpin');
+  });
+});
+
+check('barra rossa per Fuori casa, arancione per Notte, conto alla rovescia in uscita', () => {
+  const away = alarmCard('it', 'armed_away');
+  assert.ok(away._homeHtml().includes('abar away'));
+  const night = alarmCard('it', 'armed_night');
+  assert.ok(night._homeHtml().includes('abar night'));
+  const arming = alarmCard('it', 'arming');
+  arming._hass.states['alarm_control_panel.allarme_porta'].attributes.exit_until = Date.now() / 1000 + 42;
+  arming._hass.states['alarm_control_panel.allarme_porta'].attributes.exit_delay = 60;
+  const html = arming._homeHtml();
+  assert.ok(html.includes('Inserimento: Fuori casa'));
+  assert.ok(/abar-num[^>]*>4[12]</.test(html), 'manca il conto alla rovescia');
+});
+
 Promise.all(pending).then(() => {
   if (failures.length) {
     console.error(`${failures.length} test falliti:`);

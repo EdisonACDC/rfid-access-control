@@ -138,6 +138,10 @@ async def test_wrong_code_and_permissions(hass: HomeAssistant, mqtt_mock) -> Non
         await _panel(hass, "alarm_arm_away", code="0001")
     # Un utente normale di Home Assistant senza PIN non può disinserire
     user = await hass.auth.async_create_user("Ospite HA", group_ids=["system-users"])
+    # Inserire non chiede il PIN, nemmeno a un utente normale
+    await _panel(hass, "alarm_arm_away", ctx=Context(user_id=user.id))
+    assert hass.states.get(PANEL).state == "armed_away"
+    await _panel(hass, "alarm_disarm", code="4711")
     await _panel(hass, "alarm_arm_away", code="4711")
     with pytest.raises(ServiceValidationError):
         await _panel(hass, "alarm_disarm", ctx=Context(user_id=user.id))
@@ -161,6 +165,19 @@ async def test_guest_only_garage(hass: HomeAssistant, mqtt_mock) -> None:
     hass.states.async_set(KITCHEN, "on", {"device_class": "window"})
     await hass.async_block_till_done()
     assert hass.states.get(PANEL).state == "triggered"
+
+
+async def test_exit_countdown_attribute(hass: HomeAssistant, mqtt_mock) -> None:
+    await _setup(hass)
+    await _configured(hass, exit_delay=60)
+    before = time.time()
+    await _panel(hass, "alarm_arm_night", ctx=Context())
+    state = hass.states.get(PANEL)
+    assert state.state == "arming"
+    assert before + 59 <= state.attributes["exit_until"] <= time.time() + 61
+    assert state.attributes["entry_until"] is None
+    await _panel(hass, "alarm_disarm")
+    assert hass.states.get(PANEL).attributes["exit_until"] is None
 
 
 async def test_entry_delay(hass: HomeAssistant, mqtt_mock) -> None:
