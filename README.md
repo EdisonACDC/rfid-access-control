@@ -178,7 +178,13 @@ With several keypads, pass `device_id`; the card does it for you.
 
 ## 🚨 Alarm module (2.0 beta)
 
-From 2.0 RFID Access Control can also be an **alarm system**, with the same users and PINs. It is **optional**: turn it on per keypad in *Settings → Devices & services → RFID Access Control → Configure → Alarm module*. When off, the integration works exactly like 1.4.
+> ### ⚠️ Disclaimer
+> The alarm module is **not a certified alarm system** (for example to EN 50131) and **does not replace** a professional alarm installation.
+> It only works while Home Assistant, the home network, Zigbee2MQTT, the sensors and their batteries, power, internet and the notification services (Apple, Google, Nabu Casa, the chosen AI service) all work. If any of them stops, the alarm may **not react**, **not notify** or **go off by mistake**.
+> The software is provided **"as is", without warranty** of any kind (MIT license). **The author and contributors accept no liability** for missed interventions, missed notifications, false alarms, intrusions, theft, damage to property or people, or any other consequence of its use.
+> Turning it on is **at your own risk** and must be accepted in the integration options. For reliable, insurable protection use a qualified installer; this module can sit beside it, not replace it.
+
+From 2.0 RFID Access Control can also be an **alarm system**, with the same users and PINs. It is **optional**: turn it on per keypad in *Settings → Devices & services → RFID Access Control → Configure → Alarm module*, accepting the disclaimer. When off, the integration works exactly like 1.4.
 
 **Works without a keypad too.** Add a "keypad" with an MQTT topic that does not exist yet (e.g. `zigbee2mqtt/keypad_home`): users, alarm and web app work right away, the real keypad can come later.
 

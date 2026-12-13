@@ -28,17 +28,20 @@
         "data": {
           "mqtt_topic": "Topic MQTT",
           "tamper_delay": "Ritardo coperchio (secondi, 0-60)",
-          "alarm_enabled": "Modulo allarme"
+          "alarm_enabled": "Modulo allarme",
+          "alarm_accept": "Ho letto e accetto: non è un allarme certificato"
         },
         "data_description": {
           "tamper_delay": "Il tastierino si blocca solo se il coperchio resta aperto più a lungo di questo ritardo. L'apertura viene comunque registrata nel log.",
-          "alarm_enabled": "Aggiunge un pannello d'allarme con zone, sensori, web app per gli ospiti, telecamere e conferma IA. Gli utenti usano il loro PIN."
+          "alarm_enabled": "Aggiunge un pannello d'allarme con zone, sensori, web app per gli ospiti, telecamere e conferma IA. Gli utenti usano il loro PIN.",
+          "alarm_accept": "Il modulo allarme non è un sistema d'allarme certificato e dipende da Home Assistant, rete, Zigbee, internet e servizi di notifica. È fornito così com'è, senza garanzie: l'autore non risponde di mancati interventi, mancate notifiche, falsi allarmi o danni. Dettagli nel README."
         }
       }
     },
     "error": {
       "no_mqtt_topic": "Inserisci il topic MQTT del tastierino",
-      "invalid_mqtt_topic": "Il topic MQTT deve contenere almeno uno slash (es: zigbee2mqtt/nome)"
+      "invalid_mqtt_topic": "Il topic MQTT deve contenere almeno uno slash (es: zigbee2mqtt/nome)",
+      "alarm_accept_required": "Per accendere il modulo allarme devi accettare l'esclusione di responsabilità."
     }
   },
   "services": {

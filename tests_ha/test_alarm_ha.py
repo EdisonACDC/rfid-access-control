@@ -679,3 +679,27 @@ async def test_web_app_runs_actions(hass: HomeAssistant, mqtt_mock, hass_client_
                                          "alarm_time_to": "00:01"}, admin)
     status = await (await client.get(api)).json()
     assert status["actions_blocked"]
+
+
+async def test_alarm_needs_disclaimer_accepted(hass: HomeAssistant, mqtt_mock) -> None:
+    """Il modulo allarme si accende solo accettando l'esclusione di responsabilità."""
+    entry = await _setup(hass, alarm=False)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"mqtt_topic": TOPIC, "tamper_delay": 3, "alarm_enabled": True, "alarm_accept": False})
+    assert result["type"] == "form" and result["errors"] == {"alarm_accept": "alarm_accept_required"}
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"mqtt_topic": TOPIC, "tamper_delay": 3, "alarm_enabled": True, "alarm_accept": True})
+    assert result["type"] == "create_entry"
+    assert entry.options["alarm_enabled"] is True and entry.options["alarm_accept"] is True
+    await hass.async_block_till_done()
+    assert hass.states.get(PANEL) is not None
+
+
+async def test_existing_alarm_not_blocked_by_disclaimer(hass: HomeAssistant, mqtt_mock) -> None:
+    """Chi aveva già il modulo acceso (beta) non deve riaccettare per cambiare altre opzioni."""
+    entry = await _setup(hass, alarm=True)
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"mqtt_topic": TOPIC, "tamper_delay": 5, "alarm_enabled": True})
+    assert result["type"] == "create_entry"

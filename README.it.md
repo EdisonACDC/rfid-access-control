@@ -178,7 +178,13 @@ Con più tastierini si passa `device_id`; la card lo fa da sola.
 
 ## 🚨 Modulo allarme (2.0 beta)
 
-Dalla 2.0 RFID Access Control può fare anche da **sistema d'allarme**, con gli stessi utenti e gli stessi PIN. È **facoltativo**: si accende per ogni tastierino in *Impostazioni → Dispositivi e servizi → RFID Access Control → Configura → Modulo allarme*. Spento, l'integrazione resta identica alla 1.4.
+> ### ⚠️ Esclusione di responsabilità
+> Il modulo allarme **non è un sistema d'allarme certificato** (per esempio secondo EN 50131 / norme CEI 79) e **non sostituisce** un impianto d'allarme professionale.
+> Funziona solo se funzionano Home Assistant, la rete di casa, Zigbee2MQTT, i sensori e le loro batterie, la corrente, internet e i servizi di notifica (Apple, Google, Nabu Casa, il servizio IA scelto). Se uno di questi si ferma, l'allarme può **non intervenire**, **non avvisare** o **scattare per errore**.
+> Il software è fornito **"così com'è", senza garanzie** di alcun tipo (licenza MIT). **L'autore e chi contribuisce al progetto non si assumono alcuna responsabilità** per mancati interventi, mancate notifiche, falsi allarmi, intrusioni, furti, danni a cose o persone, o altre conseguenze del suo uso.
+> Chi lo attiva lo fa **a proprio rischio** e deve accettarlo nelle opzioni dell'integrazione. Per una protezione affidabile e assicurabile rivolgiti a un installatore qualificato; questo modulo può affiancarlo, non sostituirlo.
+
+Dalla 2.0 RFID Access Control può fare anche da **sistema d'allarme**, con gli stessi utenti e gli stessi PIN. È **facoltativo**: si accende per ogni tastierino in *Impostazioni → Dispositivi e servizi → RFID Access Control → Configura → Modulo allarme*, accettando l'esclusione di responsabilità. Spento, l'integrazione resta identica alla 1.4.
 
 **Serve anche senza tastierino.** Puoi aggiungere un "tastierino" con un topic MQTT che ancora non esiste (es. `zigbee2mqtt/tastierino_casa`): utenti, allarme e web app funzionano subito e il tastierino vero si aggiunge quando arriva.
 
