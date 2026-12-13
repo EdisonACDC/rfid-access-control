@@ -599,8 +599,12 @@ async def test_discover_cameras(hass: HomeAssistant, mqtt_mock) -> None:
     entities = er.async_get(hass)
     nvr = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("test", "nvr")}, name="NVR")
     direct = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("test", "cortile")}, name="Cortile")
-    via = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("test", "cortile_nvr")}, name="Cortile",
-                                      via_device=("test", "nvr"))
+    try:  # Home Assistant recente: via_device_id
+        via = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("test", "cortile_nvr")},
+                                          name="Cortile", via_device_id=nvr.id)
+    except TypeError:  # versioni precedenti
+        via = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("test", "cortile_nvr")},
+                                          name="Cortile", via_device=("test", "nvr"))
     for dev, suffix in ((direct, ""), (via, "_2")):
         entities.async_get_or_create("binary_sensor", "test", f"person{suffix}", device_id=dev.id,
                                      suggested_object_id=f"cortile_persona{suffix}", translation_key="person")
