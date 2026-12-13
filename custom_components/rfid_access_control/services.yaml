@@ -657,6 +657,20 @@ alarm_settings:
       required: false
       selector:
         object:
+    photos:
+      name: "Photos per camera when the alarm goes off"
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 10
+    photo_interval:
+      name: "Seconds between photos"
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 10
 
 alarm_set_sensor:
   name: "Alarm: add or change sensor"

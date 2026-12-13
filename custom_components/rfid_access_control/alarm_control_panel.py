@@ -120,6 +120,8 @@ class RFIDAlarmPanel(AlarmControlPanelEntity):
             "entry_delay": cfg.settings.entry_delay,
             "ai_task_entity": cfg.settings.ai_task_entity,
             "last_ai": rt.last_ai,
+            # Registro: gli ultimi 30 eventi (ora, titolo, testo, tipo)
+            "events": rt.events[:30],
             "locked_out": rt.lockout.locked(),
         }
 

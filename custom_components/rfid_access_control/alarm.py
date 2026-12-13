@@ -125,6 +125,9 @@ class AlarmSettings:
     ai_timeout: int = 8
     # Ronda: un sensore che tace più di così viene segnalato
     patrol_hours: float = 3.0
+    # Foto in serie quando scatta l'allarme: quante per telecamera e ogni quanti secondi
+    photos: int = 3
+    photo_interval: int = 2
     zones: List[Dict[str, str]] = field(default_factory=lambda: [dict(z) for z in DEFAULT_ZONES])
 
     @classmethod
@@ -141,6 +144,8 @@ class AlarmSettings:
             ai_task_entity=str(data.get("ai_task_entity", "") or ""),
             ai_timeout=_int(data.get("ai_timeout"), base.ai_timeout, 2, 30),
             patrol_hours=_float(data.get("patrol_hours"), base.patrol_hours, 0.5, 48),
+            photos=_int(data.get("photos"), base.photos, 0, 10),
+            photo_interval=_int(data.get("photo_interval"), base.photo_interval, 1, 10),
         )
         zones = data.get("zones")
         if isinstance(zones, list) and zones:

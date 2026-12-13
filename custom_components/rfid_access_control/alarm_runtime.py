@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import time
+from pathlib import Path
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
@@ -34,6 +36,10 @@ EVENT_ALARM_NEW_SENSOR = "rfid_alarm_new_sensor"
 PATROL_EVERY = timedelta(minutes=30)
 # Dopo il riavvio si aspetta che Zigbee2MQTT ripubblichi gli stati prima di confrontarli
 RESTART_GRACE_SECONDS = 45
+EVENTS_KEEP = 100
+# Foto in serie: cartella dentro /media (si vedono nell'app e nel browser multimediale) e durata
+PHOTO_FOLDER = "rfid_alarm"
+PHOTO_KEEP_DAYS = 14
 # Un allarme scattato da meno di così fa ripartire la sirena dopo un riavvio
 RESOUND_WINDOW_SECONDS = 600
 NOTIFY_ACTION_DISARM = "RFID_ALARM_DISARM"
@@ -84,6 +90,8 @@ class AlarmRuntime:
         self._timer = None
         self._siren_timer = None
         self._camera_busy: Dict[str, float] = {}
+        # Registro degli eventi (ultimi EVENTS_KEEP), salvato con gli utenti: la card lo mostra
+        self.events: List[Dict[str, Any]] = list(getattr(self.db, "alarm_events", []) or [])[:EVENTS_KEEP]
 
     # ------------------------------------------------------------------ avvio e fermata
 
@@ -409,6 +417,80 @@ class AlarmRuntime:
             sensor = self.config.sensor(source)
             camera_entity = self._camera_for_zone(sensor.zone if sensor else "")
         await self._notify("ALLARME", reason, camera=camera_entity, critical=True, tag="rfid_alarm_triggered")
+        # Poi le foto in serie di tutte le telecamere, senza far aspettare sirene e notifica
+        if self.config.settings.photos:
+            cameras = [c.camera_entity for c in self.config.cameras if c.camera_entity]
+            first = [camera_entity] if camera_entity in cameras else []
+            for entity_id in first + [c for c in cameras if c not in first]:
+                self.hass.async_create_task(self._photo_series(entity_id, reason))
+
+    def _media_base(self) -> tuple[str, str]:
+        """Cartella su disco e percorso /media/<sorgente> per le foto."""
+        dirs = getattr(self.hass.config, "media_dirs", {}) or {}
+        source = "local" if "local" in dirs else next(iter(dirs), "")
+        if not source:
+            return "", ""
+        return os.path.join(dirs[source], PHOTO_FOLDER), f"/media/{source}/{PHOTO_FOLDER}"
+
+    async def _photo_series(self, camera_entity: str, reason: str):
+        """Scatta più foto a distanza di qualche secondo e le manda una per una.
+
+        Le foto si salvano in /media (non in /config/www, che è pubblica). Un errore
+        di una foto non ferma le altre.
+        """
+        folder, url = self._media_base()
+        if not folder:
+            return
+        settings = self.config.settings
+        name = self._name(camera_entity)
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        slug = camera_entity.split(".", 1)[-1]
+        try:
+            await self.hass.async_add_executor_job(lambda: os.makedirs(folder, exist_ok=True))
+        except OSError as error:
+            _LOGGER.error("Allarme: cartella foto non creata (%s)", error)
+            return
+        for index in range(1, settings.photos + 1):
+            if index > 1:
+                await asyncio.sleep(settings.photo_interval)
+            if self.engine.state == logic.DISARMED:
+                return  # disinserito nel frattempo: niente altre foto
+            filename = f"{stamp}_{slug}_{index}.jpg"
+            try:
+                await asyncio.wait_for(self.hass.services.async_call(
+                    "camera", "snapshot", {"entity_id": camera_entity, "filename": os.path.join(folder, filename)},
+                    blocking=True, context=Context()), timeout=10)
+            except Exception as error:
+                _LOGGER.warning("Allarme: foto %s di %s non riuscita (%s)", index, camera_entity, error)
+                continue
+            await self._notify(
+                f"Foto {index}/{settings.photos} · {name}", f"{datetime.now().strftime('%H:%M:%S')} · {reason}",
+                image=f"{url}/{filename}", tag=f"rfid_alarm_photo_{slug}_{stamp}_{index}", group="rfid_alarm_photos")
+
+    async def _cleanup_photos(self):
+        """Le foto più vecchie di PHOTO_KEEP_DAYS giorni si cancellano."""
+        folder, _url = self._media_base()
+        if not folder:
+            return
+        limit = time.time() - PHOTO_KEEP_DAYS * 86400
+
+        def clean():
+            path = Path(folder)
+            if not path.is_dir():
+                return 0
+            removed = 0
+            for item in path.glob("*.jpg"):
+                try:
+                    if item.stat().st_mtime < limit:
+                        item.unlink()
+                        removed += 1
+                except OSError:
+                    pass
+            return removed
+
+        removed = await self.hass.async_add_executor_job(clean)
+        if removed:
+            _LOGGER.info("Allarme: cancellate %s foto vecchie", removed)
 
     # ------------------------------------------------------------------ tempi
 
@@ -483,6 +565,13 @@ class AlarmRuntime:
         self._siren_timer = async_call_later(
             self.hass, settings.siren_seconds, lambda _now: self.hass.async_create_task(self._sirens_off()))
 
+    def log_event(self, title: str, text: str = "", kind: str = "info"):
+        """Aggiunge una riga al registro (la più recente in cima)."""
+        self.events.insert(0, {"time": round(time.time(), 1), "title": title, "text": text[:200], "kind": kind})
+        del self.events[EVENTS_KEEP:]
+        self.db.alarm_events = self.events
+        self._write()
+
     async def _sirens_off(self):
         if self._siren_timer:
             self._siren_timer()
@@ -514,7 +603,10 @@ class AlarmRuntime:
     # ------------------------------------------------------------------ notifiche
 
     async def _notify(self, title: str, message: str, camera: str = "", critical: bool = False,
-                      tag: str = "", time_sensitive: bool = False):
+                      tag: str = "", time_sensitive: bool = False, image: str = "", group: str = ""):
+        if not group:  # le foto in serie non riempiono il registro
+            self.log_event(title, message, "alarm" if critical else "warn" if time_sensitive else "info")
+            await self._save()
         """Notifica a tutti i telefoni scelti. Con la telecamera allega la foto (app Companion)."""
         data: Dict[str, Any] = {}
         if tag:
@@ -522,6 +614,11 @@ class AlarmRuntime:
         if camera:
             data["image"] = f"/api/camera_proxy/{camera}"
             data["entity_id"] = camera
+        if image:
+            data["image"] = image
+        if group:
+            data["group"] = group
+            data["push"] = {"thread-id": group}
         if critical or time_sensitive:
             data["actions"] = [
                 {"action": f"{NOTIFY_ACTION_DISARM}_{self.rt['entry_id']}", "title": "Disinserisci",
@@ -561,6 +658,11 @@ class AlarmRuntime:
         return logic.patrol(self.config, self._seen(), self._states(), time.time())
 
     async def _patrol_tick(self, _now=None):
+        if _now is not None:
+            try:
+                await self._cleanup_photos()
+            except Exception as error:  # la ronda non deve fermarsi per la pulizia
+                _LOGGER.debug("Pulizia foto non riuscita: %s", error)
         self.patrol_problems = self._run_patrol()
         current = {(p["entity_id"], p["problem"]) for p in self.patrol_problems}
         new = [p for p in self.patrol_problems if (p["entity_id"], p["problem"]) not in self._reported]
@@ -668,7 +770,8 @@ class AlarmRuntime:
         sensor = self.config.sensor(entity_id)
         if sensor and sensor.name:
             return sensor.name
-        camera = self.config.camera(entity_id)
+        camera = self.config.camera(entity_id) or next(
+            (c for c in self.config.cameras if c.camera_entity == entity_id), None)
         if camera and camera.name:
             return camera.name
         state = self.hass.states.get(entity_id)

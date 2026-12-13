@@ -406,6 +406,12 @@
         },
         "zones": {
           "name": "Zone"
+        },
+        "photos": {
+          "name": "Foto per telecamera quando scatta l'allarme"
+        },
+        "photo_interval": {
+          "name": "Secondi tra una foto e l'altra"
         }
       }
     },

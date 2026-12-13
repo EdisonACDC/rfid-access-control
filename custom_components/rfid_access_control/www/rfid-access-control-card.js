@@ -1,6 +1,6 @@
 /*
  * RFID Access Control - card Lovelace
- * Versione 2.0.0b8
+ * Versione 2.0.0b9
  *
  * La card usa solo i servizi e gli attributi del sensore dell'integrazione.
  * I PIN non restano nella pagina: si digitano su un tastierino a schermo e
@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b8';
+const RFID_CARD_VERSION = '2.0.0b9';
 
 const RFID_CARD_CSS = `
 :host { display: block; }
@@ -174,6 +174,9 @@ const RFID_I18N = {
     'home.operator_sub': 'Cover, installer, test a code',
     'home.last_access': 'Last access',
     'alarm.title': 'Alarm',
+    'alarm.events': "Latest events",
+    'alarm.events_all': "Show all ({count})",
+    'alarm.events_none': "Nothing has happened yet.",
     'alarm.zones_manage': "Your zones",
     'alarm.zones_manage_hint': "Create the zones you want, then put each sensor in its zone. \"Night\" = armed by the Night mode.",
     'alarm.zone_count': "{count} sensors/cameras",
@@ -511,6 +514,9 @@ const RFID_I18N = {
     'home.operator_sub': 'Coperchio, installatore, prova codice',
     'home.last_access': 'Ultimi accessi',
     'alarm.title': 'Allarme',
+    'alarm.events': "Ultimi eventi",
+    'alarm.events_all': "Vedi tutti ({count})",
+    'alarm.events_none': "Ancora nessun evento.",
     'alarm.zones_manage': "Le tue zone",
     'alarm.zones_manage_hint': "Crea le zone che vuoi, poi metti ogni sensore nella sua zona. \"Notte\" = la inserisce la modalità Notte.",
     'alarm.zone_count': "{count} sensori/telecamere",
@@ -848,6 +854,9 @@ const RFID_I18N = {
     'home.operator_sub': 'Gehäuse, Installateur, Code testen',
     'home.last_access': 'Letzte Zugriffe',
     'alarm.title': 'Alarmanlage',
+    'alarm.events': "Letzte Ereignisse",
+    'alarm.events_all': "Alle anzeigen ({count})",
+    'alarm.events_none': "Noch keine Ereignisse.",
     'alarm.zones_manage': "Deine Zonen",
     'alarm.zones_manage_hint': "Lege die Zonen an, die du willst, und ordne jeden Sensor zu. \"Nacht\" = vom Nachtmodus scharf geschaltet.",
     'alarm.zone_count': "{count} Sensoren/Kameras",
@@ -1358,7 +1367,7 @@ class RFIDAccessControlCard extends HTMLElement {
 
     // Lingua cambiata nel profilo: si ridisegna tutto. Altrimenti solo le schermate di stato.
     if (langChanged) this._render();
-    else if (changed && ['home', 'tamper', 'alarmsensors'].includes(this._view)) this._render();
+    else if (changed && ['home', 'tamper', 'alarmsensors', 'alarmlog'].includes(this._view)) this._render();
     else if (!this.shadowRoot.innerHTML) this._render();
   }
 
@@ -1410,6 +1419,7 @@ class RFIDAccessControlCard extends HTMLElement {
     const a = this._attrs();
     const al = this._alarmState();
     const alarm = al ? [al.state, (al.attributes.active_zones || []).join(','), JSON.stringify(al.attributes.patrol_problems || []),
+      ((al.attributes.events || [])[0] || {}).time,
       (al.attributes.sensors || []).length].join('/') : '';
     return [a.tamper_active, a.keypad_locked_by_tamper, a.installer_active, a.locked_out, a.setup_required, a.users?.length, alarm].join('|');
   }
@@ -1716,6 +1726,8 @@ class RFIDAccessControlCard extends HTMLElement {
       body = this._alarmSensorsHtml();
     } else if (this._view === 'alarmuser') {
       body = this._alarmUserHtml();
+    } else if (this._view === 'alarmlog') {
+      body = this._alarmLogHtml();
     } else {
       body = this._homeHtml();
     }
@@ -2821,6 +2833,7 @@ Object.assign(RFIDAccessControlCard.prototype, {
         ${modes.map((m) => `<button class="mode ${m.on ? 'on' : ''}" data-act="alarm-mode" data-v="${m.act}">${rfidIcon(m.icon, 20)}${rfidEsc(m.label)}</button>`).join('')}
       </div>
       ${this._alarmZonesHtml(st)}
+      ${this._alarmEventsHtml(st, 5)}
       <button class="btn sec" data-act="alarm-sensors">${rfidIcon('sensor', 22)}<span class="btn-line">${rfidEsc(this._t('alarm.sensors_btn'))}<small>${rfidEsc(this._t('alarm.sensors_sub'))}</small></span></button>
       <div style="height:6px"></div>`;
   },
@@ -2854,6 +2867,29 @@ Object.assign(RFIDAccessControlCard.prototype, {
     const sub = [a.changed_by ? this._t('alarm.by', { name: a.changed_by }) : '', zoneNames ? this._t('alarm.zones_on', { zones: zoneNames }) : ''].filter(Boolean).join(' · ');
     return `<div class="abar ${mode}"><div class="abar-row"><b>${rfidEsc(this._t('alarm.bar_armed', { mode: modeLabel }))}</b></div>
       ${sub ? `<div class="abar-sub">${rfidEsc(sub)}</div>` : ''}</div>`;
+  },
+
+  // Registro: quando ha suonato, chi ha inserito o disinserito, a che ora.
+  _alarmEventsHtml(st, limit) {
+    const events = Array.isArray(st.attributes.events) ? st.attributes.events : [];
+    const color = { alarm: '#c5221f', warn: '#e37400', info: '#1557b0' };
+    const rows = (limit ? events.slice(0, limit) : events).map((e) => {
+      const when = rfidFormatDate(this._lang(), new Date(Number(e.time) * 1000).toISOString(), false);
+      return `<div class="zrow" style="align-items:flex-start">
+        <span style="width:10px;height:10px;border-radius:50%;margin-top:6px;flex-shrink:0;background:${color[e.kind] || color.info}"></span>
+        <div class="grow"><div style="font-weight:600;color:${e.kind === 'alarm' ? '#c5221f' : 'inherit'}">${rfidEsc(e.title)}</div>
+          ${e.text ? `<div class="hint">${rfidEsc(e.text)}</div>` : ''}</div>
+        <span class="hint" style="white-space:nowrap">${rfidEsc(when)}</span></div>`;
+    }).join('');
+    const more = limit && events.length > limit
+      ? `<button class="btn small sec" style="width:100%" data-act="go" data-v="alarmlog">${rfidEsc(this._t('alarm.events_all', { count: events.length }))}</button>` : '';
+    return `<div class="card-box"><div class="label" style="margin-bottom:2px">${rfidEsc(this._t('alarm.events'))}</div>
+      ${rows || `<p class="sub">${rfidEsc(this._t('alarm.events_none'))}</p>`}${more}</div>`;
+  },
+
+  _alarmLogHtml() {
+    const st = this._alarmState();
+    return `${this._topHtml(this._t('alarm.events'), 'home')}<div class="stack">${st ? this._alarmEventsHtml(st, 0) : ''}</div>`;
   },
 
   // Una riga per zona: si inserisce (senza PIN) o si disinserisce (con il PIN) solo quella zona.
