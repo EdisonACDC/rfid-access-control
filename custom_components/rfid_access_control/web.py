@@ -118,6 +118,13 @@ def link_status(rt: dict, user: AccessUser) -> Dict[str, Any]:
         "exit_until": round(engine.arming_until, 2) if engine.state == logic.ARMING else None,
         "entry_until": round(engine.pending_until, 2) if engine.state == logic.PENDING else None,
         "exit_total": runtime.config.settings.exit_delay,
+        # Ferma sirena: con l'allarme scattato, se l'utente può disinserire
+        "can_silence": engine.state == logic.TRIGGERED and not block_disarm,
+        # Registro: solo per chi comanda tutta la casa (gli ospiti non vedono la vita della famiglia)
+        "events": [
+            {"time": e.get("time"), "title": e.get("title"), "text": e.get("text"), "kind": e.get("kind")}
+            for e in runtime.events[:10]
+        ] if full else [],
     }
 
 
@@ -201,7 +208,7 @@ class AlarmAppApi(HomeAssistantView):
         if not isinstance(zones, list) or not all(isinstance(z, str) for z in zones):
             return self.json({"ok": False, "error": "Richiesta non valida."}, status_code=400)
         pin = str(body.get("pin", "") or "")
-        if action not in (logic.ACTION_ARM, logic.ACTION_DISARM) or mode not in logic.MODES:
+        if action not in (logic.ACTION_ARM, logic.ACTION_DISARM, "silence") or mode not in logic.MODES:
             return self.json({"ok": False, "error": "Richiesta non valida."}, status_code=400)
         runtime = rt["alarm"]
         lockouts: Dict[str, PinLockout] = rt.setdefault("web_lockouts", {})
@@ -221,14 +228,21 @@ class AlarmAppApi(HomeAssistantView):
                     seconds_left=lockout.seconds_left(now))}, status_code=429)
             return self.json({"ok": False, "error": MESSAGES["alarm_wrong_code"]}, status_code=403)
         lockout.reset()
-        reason = logic.alarm_block_reason(user, action)
+        reason = logic.alarm_block_reason(user, logic.ACTION_DISARM if action == "silence" else action)
         if reason:
             return self.json({"ok": False, "error": MESSAGES.get(reason, reason)}, status_code=403)
         try:
-            await runtime.user_command(user, action, mode, source="web app", zones=zones)
+            if action == "silence":
+                zone = runtime.engine.cause_zone()
+                if zone and zone not in logic.user_zones(user, runtime.config.zone_ids()):
+                    raise AlarmError("alarm_zone_not_allowed")
+                user.record_access()
+                await runtime.silence(f"{user.user_name} (web app)")
+            else:
+                await runtime.user_command(user, action, mode, source="web app", zones=zones)
         except AlarmError as err:
             return self.json({"ok": False, "error": MESSAGES.get(err.key, err.key)}, status_code=400)
         status = link_status(rt, user)
-        status["message"] = ("Fatto: allarme inserito." if action == logic.ACTION_ARM
-                             else "Fatto: allarme disinserito.")
+        status["message"] = {"arm": "Fatto: allarme inserito.", "disarm": "Fatto: allarme disinserito.",
+                             "silence": "Sirena fermata: l'allarme resta attivo."}[action]
         return self.json({"ok": True, **status})

@@ -390,6 +390,29 @@ class AlarmEngine:
         self.triggered_at = now
         self.silenced = False
 
+    def silence(self) -> bool:
+        """Ferma l'allarme scattato e torna a sorvegliare (stessa modalità, stesse zone).
+
+        Restituisce True se l'allarme resta inserito, False se era uno scatto a mano
+        con l'allarme spento (allora torna disinserito).
+        """
+        if self.state != TRIGGERED:
+            return self.state != DISARMED
+        if self.mode in MODES and self.active_zones:
+            self.state = ARMED_STATE[self.mode]
+            self.triggered_by = ""
+            self.triggered_at = 0.0
+            self.silenced = True
+            self.restored_alarm = False
+            return True
+        self._reset()
+        return False
+
+    def cause_zone(self) -> str:
+        """Zona del sensore o della telecamera che ha fatto scattare l'allarme."""
+        source = self.config.sensor(self.triggered_by) or self.config.camera(self.triggered_by)
+        return source.zone if source else ""
+
     def _reset(self):
         self.state = DISARMED
         self.mode = ""

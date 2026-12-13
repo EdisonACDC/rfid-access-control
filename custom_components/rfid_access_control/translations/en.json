@@ -624,6 +624,18 @@
           "name": "Zone"
         }
       }
+    },
+    "alarm_stop_siren": {
+      "name": "Alarm: stop the siren (PIN)",
+      "description": "Stops the siren with a user's PIN; the alarm stays on and keeps guarding.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "code": {
+          "name": "PIN"
+        }
+      }
     }
   },
   "exceptions": {

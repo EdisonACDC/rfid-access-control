@@ -366,13 +366,15 @@ async def test_restart_after_silence_keeps_quiet(hass: HomeAssistant, mqtt_mock)
     async_mock_service(hass, "siren", "turn_off")
     async_mock_service(hass, "notify", "telefono")
     admin = await _configured(hass)
+    await _call(hass, "alarm_settings", {"photos": 0}, admin)
     await _panel(hass, "alarm_arm_away", code="4711")
     hass.states.async_set(KITCHEN, "on", {"device_class": "window"})
     await hass.async_block_till_done()
     await _call(hass, "alarm_silence", {}, admin)
+    assert hass.states.get(PANEL).state == "armed_away"
     count = len(sirens)
     await _restart(hass, entry)
-    assert hass.states.get(PANEL).state == "triggered"
+    assert hass.states.get(PANEL).state == "armed_away"
     assert len(sirens) == count
 
 
@@ -544,3 +546,44 @@ async def test_event_log(hass: HomeAssistant, mqtt_mock) -> None:
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert [e["title"] for e in hass.states.get(PANEL).attributes["events"]][:3] == titles[:3]
+
+
+
+async def test_stop_siren_keeps_alarm_on(hass: HomeAssistant, mqtt_mock, hass_client_no_auth) -> None:
+    """Ferma sirena con il PIN: la sirena si spegne, l'allarme resta attivo e scatta di nuovo."""
+    await _setup(hass)
+    on = async_mock_service(hass, "siren", "turn_on")
+    off = async_mock_service(hass, "siren", "turn_off")
+    async_mock_service(hass, "notify", "telefono")
+    admin = await _configured(hass)
+    await _call(hass, "alarm_settings", {"photos": 0}, admin)
+    user = await hass.auth.async_create_user("Fely HA", group_ids=["system-users"])
+    ctx = Context(user_id=user.id)
+    await _panel(hass, "alarm_arm_away", code="4711")
+    hass.states.async_set(KITCHEN, "on", {"device_class": "window"})
+    await hass.async_block_till_done()
+    assert hass.states.get(PANEL).state == "triggered"
+    with pytest.raises(HomeAssistantError):  # senza PIN, utente normale
+        await hass.services.async_call(DOMAIN, "alarm_stop_siren", {}, blocking=True, context=ctx)
+    with pytest.raises(HomeAssistantError):  # Mario (solo garage) non ferma un allarme del piano terra
+        await hass.services.async_call(DOMAIN, "alarm_stop_siren", {"code": "2580"}, blocking=True, context=ctx)
+    await hass.services.async_call(DOMAIN, "alarm_stop_siren", {"code": "4711"}, blocking=True, context=ctx)
+    await hass.async_block_till_done()
+    assert hass.states.get(PANEL).state == "armed_away"
+    assert {c.data["entity_id"] for c in off} == {"siren.sirena"}
+    count = len(on)
+    hass.states.async_set(FRONT, "on", {"device_class": "door"})
+    await hass.async_block_till_done()
+    assert hass.states.get(PANEL).state == "triggered"
+    assert len(on) > count
+    titles = [e["title"] for e in hass.states.get(PANEL).attributes["events"]]
+    assert "Sirena fermata" in titles
+    # Dalla web app
+    link = await _call(hass, "alarm_create_link", {"user_id": "adrian"}, admin, response=True)
+    api = f"/api/{DOMAIN}/app/" + link["path"].rsplit("/", 1)[1]
+    client = await hass_client_no_auth()
+    status = await (await client.get(api)).json()
+    assert status["can_silence"] is True and status["events"]
+    res = await client.post(api, json={"pin": "4711", "action": "silence"})
+    body = await res.json()
+    assert res.status == 200 and body["state"] == "armed_away" and body["can_silence"] is False

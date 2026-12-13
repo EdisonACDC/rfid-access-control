@@ -624,6 +624,18 @@
           "name": "Zone"
         }
       }
+    },
+    "alarm_stop_siren": {
+      "name": "Alarm: Sirene stoppen (PIN)",
+      "description": "Stoppt die Sirene mit der PIN eines Benutzers; die Anlage bleibt scharf.",
+      "fields": {
+        "device_id": {
+          "name": "Tastenfeld"
+        },
+        "code": {
+          "name": "PIN"
+        }
+      }
     }
   },
   "exceptions": {

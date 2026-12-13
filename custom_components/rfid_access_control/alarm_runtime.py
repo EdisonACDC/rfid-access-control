@@ -588,11 +588,31 @@ class AlarmRuntime:
                 await self._call(domain, "turn_off", {"entity_id": entity_id})
 
     async def silence(self, by: str):
-        """Ferma la sirena lasciando l'allarme com'è."""
-        self.engine.silenced = True
+        """Ferma la sirena e lascia l'allarme attivo: torna a sorvegliare come prima."""
+        was = self.engine.state
+        armed = self.engine.silence()
+        if was != logic.TRIGGERED:
+            self.engine.silenced = True
         await self._save_state()
         await self._sirens_off()
-        await self._notify("Sirena fermata", f"Sirena fermata da {by}. L'allarme resta inserito.", tag="rfid_alarm_state")
+        self._schedule()
+        self._write()
+        self._fire_state(by)
+        if armed:
+            text = f"Sirena fermata da {by}. L'allarme resta attivo ({self._mode_label(self.engine.mode)})."
+        else:
+            text = f"Sirena fermata da {by}."
+        await self._notify("Sirena fermata", text, tag="rfid_alarm_state")
+
+    async def code_silence(self, code: str, source: str = ""):
+        """Ferma la sirena con il PIN: serve il permesso di disinserire la zona che ha fatto scattare."""
+        user = self.check_code(code, logic.ACTION_DISARM)
+        allowed = logic.user_zones(user, self.config.zone_ids())
+        zone = self.engine.cause_zone()
+        if zone and zone not in allowed:
+            raise AlarmError("alarm_zone_not_allowed", zone=self.zone_name(zone))
+        user.record_access()
+        await self.silence(user.user_name + (f" ({source})" if source else ""))
 
     async def _call(self, domain: str, service: str, data: dict):
         try:

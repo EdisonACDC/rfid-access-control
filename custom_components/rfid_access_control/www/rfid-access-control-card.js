@@ -1,6 +1,6 @@
 /*
  * RFID Access Control - card Lovelace
- * Versione 2.0.0b9
+ * Versione 2.0.0b10
  *
  * La card usa solo i servizi e gli attributi del sensore dell'integrazione.
  * I PIN non restano nella pagina: si digitano su un tastierino a schermo e
@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b9';
+const RFID_CARD_VERSION = '2.0.0b10';
 
 const RFID_CARD_CSS = `
 :host { display: block; }
@@ -174,6 +174,9 @@ const RFID_I18N = {
     'home.operator_sub': 'Cover, installer, test a code',
     'home.last_access': 'Last access',
     'alarm.title': 'Alarm',
+    'alarm.silence': "Stop the siren",
+    'alarm.silence_sub': "The alarm stays on and keeps guarding",
+    'alarm.silence_done': "Siren stopped: the alarm is still on.",
     'alarm.events': "Latest events",
     'alarm.events_all': "Show all ({count})",
     'alarm.events_none': "Nothing has happened yet.",
@@ -198,7 +201,7 @@ const RFID_I18N = {
     'alarm.bar_armed': "Alarm on · {mode}",
     'alarm.bar_pending': "Disarm now",
     'alarm.bar_pending_sub': "Enter your PIN before the siren starts.",
-    'alarm.bar_triggered_sub': "Disarm with your PIN to stop the siren.",
+    'alarm.bar_triggered_sub': "Stop the siren or disarm with your PIN.",
     'alarm.disarmed': 'Disarmed',
     'alarm.armed_away': 'Away',
     'alarm.armed_night': 'Night',
@@ -514,6 +517,9 @@ const RFID_I18N = {
     'home.operator_sub': 'Coperchio, installatore, prova codice',
     'home.last_access': 'Ultimi accessi',
     'alarm.title': 'Allarme',
+    'alarm.silence': "Ferma la sirena",
+    'alarm.silence_sub': "L'allarme resta attivo e continua a sorvegliare",
+    'alarm.silence_done': "Sirena fermata: l'allarme resta attivo.",
     'alarm.events': "Ultimi eventi",
     'alarm.events_all': "Vedi tutti ({count})",
     'alarm.events_none': "Ancora nessun evento.",
@@ -538,7 +544,7 @@ const RFID_I18N = {
     'alarm.bar_armed': "Allarme attivo · {mode}",
     'alarm.bar_pending': "Disinserisci adesso",
     'alarm.bar_pending_sub': "Digita il PIN prima che parta la sirena.",
-    'alarm.bar_triggered_sub': "Disinserisci con il PIN per fermare la sirena.",
+    'alarm.bar_triggered_sub': "Ferma la sirena o disinserisci con il PIN.",
     'alarm.disarmed': 'Disinserito',
     'alarm.armed_away': 'Fuori casa',
     'alarm.armed_night': 'Notte',
@@ -854,6 +860,9 @@ const RFID_I18N = {
     'home.operator_sub': 'Gehäuse, Installateur, Code testen',
     'home.last_access': 'Letzte Zugriffe',
     'alarm.title': 'Alarmanlage',
+    'alarm.silence': "Sirene stoppen",
+    'alarm.silence_sub': "Die Anlage bleibt scharf und wacht weiter",
+    'alarm.silence_done': "Sirene gestoppt: die Anlage bleibt scharf.",
     'alarm.events': "Letzte Ereignisse",
     'alarm.events_all': "Alle anzeigen ({count})",
     'alarm.events_none': "Noch keine Ereignisse.",
@@ -878,7 +887,7 @@ const RFID_I18N = {
     'alarm.bar_armed': "Alarm aktiv · {mode}",
     'alarm.bar_pending': "Jetzt unscharf schalten",
     'alarm.bar_pending_sub': "PIN eingeben, bevor die Sirene startet.",
-    'alarm.bar_triggered_sub': "Mit der PIN unscharf schalten, um die Sirene zu stoppen.",
+    'alarm.bar_triggered_sub': "Sirene stoppen oder mit der PIN unscharf schalten.",
     'alarm.disarmed': 'Unscharf',
     'alarm.armed_away': 'Abwesend',
     'alarm.armed_night': 'Nacht',
@@ -2829,6 +2838,7 @@ Object.assign(RFIDAccessControlCard.prototype, {
         <div class="dot">${rfidIcon(icon, 24)}</div>
         <div class="grow"><strong>${rfidEsc(title)}</strong><span class="sub">${rfidEsc(text)}</span></div>
       </div>
+      ${state === 'triggered' ? `<button class="btn danger" data-act="alarm-mode" data-v="silence">${rfidIcon('alert', 22)}<span class="btn-line">${rfidEsc(this._t('alarm.silence'))}<small>${rfidEsc(this._t('alarm.silence_sub'))}</small></span></button>` : ''}
       <div class="modes" style="grid-template-columns:repeat(${modes.length},minmax(0,1fr))">
         ${modes.map((m) => `<button class="mode ${m.on ? 'on' : ''}" data-act="alarm-mode" data-v="${m.act}">${rfidIcon(m.icon, 20)}${rfidEsc(m.label)}</button>`).join('')}
       </div>
@@ -2936,7 +2946,8 @@ Object.assign(RFIDAccessControlCard.prototype, {
   // Tastierino virtuale ---------------------------------------------------
   _alarmPinHtml() {
     const target = this._alarmTarget || 'away';
-    const title = target.startsWith('zone:') ? this._t('alarm.pin_title_zone', { zone: this._zoneName(target.slice(5)) })
+    const title = target === 'silence' ? this._t('alarm.silence')
+      : target.startsWith('zone:') ? this._t('alarm.pin_title_zone', { zone: this._zoneName(target.slice(5)) })
       : target === 'off' ? this._t('alarm.pin_title_disarm')
       : this._t('alarm.pin_title_arm', { mode: this._t(target === 'night' ? 'alarm.mode_night' : 'alarm.mode_away') });
     const n = this._pin.length;
@@ -2981,7 +2992,9 @@ Object.assign(RFIDAccessControlCard.prototype, {
     const target = this._alarmTarget || 'away';
     const service = target === 'off' ? 'alarm_disarm' : target === 'night' ? 'alarm_arm_night' : 'alarm_arm_away';
     try {
-      if (target.startsWith('zone:')) {
+      if (target === 'silence') {
+        await this._call('alarm_stop_siren', { code });
+      } else if (target.startsWith('zone:')) {
         await this._call('alarm_zones', { action: 'disarm', zones: [target.slice(5)], code });
       } else {
         await this._hass.callService('alarm_control_panel', service, { entity_id: this._alarmEntityId(), code });
@@ -2990,8 +3003,9 @@ Object.assign(RFIDAccessControlCard.prototype, {
       this._busy = false;
       const st = this._alarmState();
       const open = (st && st.attributes.open_sensors) || [];
-      let text = this._t(target === 'off' || target.startsWith('zone:') ? 'alarm.done_disarm' : 'alarm.done_arm');
-      if (target !== 'off' && !target.startsWith('zone:') && open.length) {
+      let text = target === 'silence' ? this._t('alarm.silence_done')
+        : this._t(target === 'off' || target.startsWith('zone:') ? 'alarm.done_disarm' : 'alarm.done_arm');
+      if (target !== 'off' && target !== 'silence' && !target.startsWith('zone:') && open.length) {
         const names = open.map((id) => ((st.attributes.sensors || []).find((x) => x.entity_id === id) || { name: id }).name);
         text += ' ' + this._t('alarm.open_warning', { names: names.join(', ') });
       }
@@ -3213,7 +3227,7 @@ Object.assign(RFIDAccessControlCard.prototype, {
     const id = el.dataset.id;
     switch (name) {
       case 'alarm-mode':
-        if (v === 'off') {
+        if (v === 'off' || v === 'silence') {
           this._alarmTarget = v;
           this._pin = '';
           return this._go('alarmpin');

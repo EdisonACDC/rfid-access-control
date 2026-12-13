@@ -358,6 +358,22 @@ check('registro: gli ultimi eventi con ora, allarme in rosso, "Vedi tutti"', () 
   assert.ok(card._alarmLogHtml().includes('Evento 6'));
 });
 
+check('allarme scattato: "Ferma la sirena" chiede il PIN e chiama alarm_stop_siren', () => {
+  const card = alarmCard('it', 'triggered');
+  assert.ok(card._homeHtml().includes('data-act="alarm-mode" data-v="silence"'));
+  assert.ok(!alarmCard('it', 'armed_away')._homeHtml().includes('data-v="silence"'));
+  const calls = [];
+  card._call = async (svc, data) => { calls.push([svc, data]); };
+  card._render = function () {};
+  card._alarmAct('alarm-mode', { dataset: { v: 'silence' } });
+  assert.strictEqual(card._view, 'alarmpin');
+  assert.ok(card._alarmPinHtml().includes('Ferma la sirena'));
+  card._pin = '4711';
+  return card._alarmSubmit().then(() => {
+    assert.strictEqual(JSON.stringify(calls[0]), JSON.stringify(['alarm_stop_siren', { code: '4711' }]));
+  });
+});
+
 Promise.all(pending).then(() => {
   if (failures.length) {
     console.error(`${failures.length} test falliti:`);

@@ -51,6 +51,12 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
 .key.fn{font-size:15px;font-weight:600}
 .btn{min-height:56px;width:100%;border:0;border-radius:14px;font-size:17px;font-weight:600;cursor:pointer;background:#c5221f;color:#fff}
 .btn.green{background:#1e8e3e}
+#silence{background:#7a1411}
+.ev{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid #eef1f4;align-items:flex-start}
+.ev:last-child{border-bottom:0}
+.ev i{width:10px;height:10px;border-radius:50%;margin-top:5px;flex-shrink:0}
+.ev b{display:block;font-size:14px}.ev span{font-size:12px;color:#5b6470}
+.ev time{font-size:12px;color:#5b6470;white-space:nowrap;margin-left:auto}
 .btn:disabled{opacity:.45;cursor:default}
 .msg{border-radius:12px;padding:10px 12px;font-size:15px}
 .msg.ok{background:rgba(30,142,62,.14)}.msg.err{background:rgba(197,34,31,.14)}
@@ -79,7 +85,12 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
     <div class="label" style="margin-bottom:6px">Zone</div>
     <div class="zones" id="zones"></div>
   </div>
+  <button type="button" class="btn" id="silence" hidden disabled>Ferma la sirena (l'allarme resta attivo)</button>
   <button type="button" class="btn" id="go" hidden disabled></button>
+  <div id="eventbox" hidden>
+    <div class="label" style="margin-bottom:6px">Ultimi eventi</div>
+    <div class="zones" id="events"></div>
+  </div>
   <div class="hint" id="hint"></div>
   <div class="foot">RFID Access Control · Modulo allarme</div>
 </div>
@@ -130,6 +141,7 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
     }
     var ready = pin.length >= 4 && !busy;
     $("go").disabled = !ready || !(data && (data.armed ? data.can_disarm : data.can_arm));
+    $("silence").disabled = !ready || !(data && data.can_silence);
     Array.prototype.forEach.call(document.querySelectorAll(".zbtn"), function (b) {
       var arm = b.getAttribute("data-action") === "arm";
       b.disabled = !ready || !(arm ? data.can_arm : data.can_disarm);
@@ -139,7 +151,7 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
     var zonesOn = data.zone_list.filter(function (z) { return z.armed; }).map(function (z) { return z.name; });
     var m = MODE[data.mode] || "Fuori casa";
     if (data.blocked) return bar("info", data.blocked, "");
-    if (data.state === "triggered") return bar("alarm blink", "Allarme scattato", "Digita il PIN per disinserire.");
+    if (data.state === "triggered") return bar("alarm blink", "Allarme scattato", "Digita il PIN: ferma la sirena o disinserisci.");
     if (data.state === "pending") return bar("alarm", "Disinserisci adesso", "Digita il PIN prima che parta la sirena.", data.entry_until);
     if (data.state === "arming") return bar(data.mode === "night" ? "night" : "away", "Inserimento: " + m,
       "Esci e chiudi la porta: si attiva quando il conto arriva a 0.", data.exit_until, data.exit_total);
@@ -182,6 +194,25 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
       : (many ? "Inserisci tutte le mie zone" : "Inserisci");
     $("go").className = "btn" + (data.armed ? " green" : "");
     $("hint").textContent = blocked ? "" : "Digita il tuo PIN, poi scegli cosa fare.";
+    $("silence").hidden = blocked || !data.can_silence;
+    var evs = data.events || [];
+    $("eventbox").hidden = !evs.length;
+    var list = $("events");
+    list.textContent = "";
+    var colors = { alarm: "#c5221f", warn: "#e37400", info: "#1557b0" };
+    evs.forEach(function (e) {
+      var row = document.createElement("div"); row.className = "ev";
+      var dot = document.createElement("i"); dot.style.background = colors[e.kind] || colors.info;
+      var box = document.createElement("div");
+      var t = document.createElement("b"); t.textContent = e.title || ""; if (e.kind === "alarm") t.style.color = "#c5221f";
+      var x = document.createElement("span"); x.textContent = e.text || "";
+      box.appendChild(t); box.appendChild(x);
+      var when = document.createElement("time");
+      var d = new Date(Number(e.time) * 1000);
+      when.textContent = d.toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit" }) + " " + d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+      row.appendChild(dot); row.appendChild(box); row.appendChild(when);
+      list.appendChild(row);
+    });
     dots();
     if (timer) clearInterval(timer);
     timer = (data.state === "arming" || data.state === "pending") ? setInterval(tick, 250) : null;
@@ -235,6 +266,7 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
     });
   });
   $("go").addEventListener("click", function () { send(data.armed ? "disarm" : "arm", []); });
+  $("silence").addEventListener("click", function () { send("silence", []); });
   document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
   setInterval(function () { if (!document.hidden && !busy && !pin) load(); }, 15000);
   load();
