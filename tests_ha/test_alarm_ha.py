@@ -89,6 +89,28 @@ async def test_discover_and_configure(hass: HomeAssistant, mqtt_mock) -> None:
         await _call(hass, "alarm_set_sensor", {"entity_id": KITCHEN, "zone": "soffitta"}, admin)
 
 
+async def test_discover_skips_camera_sensors(hass: HomeAssistant, mqtt_mock) -> None:
+    """I sensori movimento/persona/animale di una telecamera non sono proposti come sensori."""
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+
+    entry = await _setup(hass)
+    admin = await _configured(hass)
+    devices = dr.async_get(hass)
+    entities = er.async_get(hass)
+    cam_device = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("test", "cam1")}, name="Garage")
+    entities.async_get_or_create("camera", "test", "cam1", device_id=cam_device.id, suggested_object_id="garage_cam")
+    animal = entities.async_get_or_create("binary_sensor", "test", "cam1_animal", device_id=cam_device.id,
+                                          suggested_object_id="garage_animale")
+    hass.states.async_set(animal.entity_id, "off", {"device_class": "motion", "friendly_name": "Garage Animale"})
+    hass.states.async_set("binary_sensor.finestra_bagno", "off", {"device_class": "window", "friendly_name": "Finestra bagno"})
+    await hass.async_block_till_done()
+    found = await _call(hass, "alarm_discover_sensors", {}, admin, response=True)
+    ids = [s["entity_id"] for s in found["sensors"]]
+    assert "binary_sensor.finestra_bagno" in ids
+    assert animal.entity_id not in ids
+    assert PERSON not in ids
+
+
 async def test_window_closing_while_armed_triggers_siren(hass: HomeAssistant, mqtt_mock) -> None:
     await _setup(hass)
     sirens = async_mock_service(hass, "siren", "turn_on")
