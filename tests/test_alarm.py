@@ -197,6 +197,24 @@ class ZoneTest(unittest.TestCase):
         self.assertIsNone(engine.camera_applies(CAMERA))
 
 
+class SilenceTest(unittest.TestCase):
+    def test_silence_keeps_guarding(self):
+        engine = armed_engine()
+        engine.sensor_event(KITCHEN, "off", "on", 200)
+        self.assertEqual(engine.cause_zone(), "piano_terra")
+        self.assertTrue(engine.silence())
+        self.assertEqual(engine.state, alarm.ARMED_AWAY)
+        self.assertEqual(engine.active_zones, ["garage", "piano_terra", "esterno"])
+        # Un'altra intrusione fa scattare di nuovo
+        self.assertEqual(engine.sensor_event(LIVING_PIR, "off", "on", 260).action, "trigger")
+
+    def test_silence_manual_panic_when_disarmed(self):
+        engine = alarm.AlarmEngine(make_config())
+        engine.trigger("manual", 10)
+        self.assertFalse(engine.silence())
+        self.assertEqual(engine.state, alarm.DISARMED)
+
+
 class RestoreTest(unittest.TestCase):
     def test_restore_after_restart(self):
         engine = armed_engine()

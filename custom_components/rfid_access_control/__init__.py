@@ -58,6 +58,7 @@ from .const import (
     SERVICE_ALARM_ZONES,
     SERVICE_ALARM_ZONE_SAVE,
     SERVICE_ALARM_ZONE_REMOVE,
+    SERVICE_ALARM_STOP_SIREN,
     ZIGBEE_DEVICES_TOPIC,
     DISCOVERY_TIMEOUT_SECONDS,
     DEFAULT_CARD_TIMEOUT,
@@ -508,6 +509,7 @@ SERVICE_FIELDS = {
     SERVICE_ALARM_ZONES: ("device_id", "action", "mode", "zones", "code"),
     SERVICE_ALARM_ZONE_SAVE: ("device_id", "zone", "name", "night"),
     SERVICE_ALARM_ZONE_REMOVE: ("device_id", "zone"),
+    SERVICE_ALARM_STOP_SIREN: ("device_id", "code"),
 }
 
 
@@ -552,6 +554,7 @@ def _register_services(hass: HomeAssistant):
         SERVICE_ALARM_ZONES: _svc_alarm_zones,
         SERVICE_ALARM_ZONE_SAVE: _svc_alarm_zone_save,
         SERVICE_ALARM_ZONE_REMOVE: _svc_alarm_zone_remove,
+        SERVICE_ALARM_STOP_SIREN: _svc_alarm_stop_siren,
     }
 
     def _register(service_name: str, func):
@@ -1383,6 +1386,26 @@ async def _svc_alarm_zone_remove(hass, rt, call):
         user.alarm_zones = [z for z in user.alarm_zones if z != zone_id]
     await runtime.async_reload_config()
     _update_sensor(rt)
+
+
+async def _svc_alarm_stop_siren(hass, rt, call):
+    """Card: ferma la sirena con il PIN di un utente (senza PIN solo automazioni e amministratori)."""
+    from .alarm_runtime import AlarmError
+
+    runtime = _alarm(rt)
+    code = str(call.data.get("code", "") or "").strip()
+    try:
+        if code:
+            await runtime.code_silence(code)
+            return
+        user_id = getattr(call.context, "user_id", None)
+        ha_user = await hass.auth.async_get_user(user_id) if user_id else None
+        if ha_user is not None and not ha_user.is_admin:
+            raise AlarmError("alarm_code_required")
+        await runtime.silence((ha_user.name if ha_user else "") or "automazione")
+    except AlarmError as error:
+        key = f"alarm_user_{error.key}" if error.key in ("disabled", "not_yet_valid", "expired", "uses_exhausted") else error.key
+        raise _err(key, **error.placeholders) from error
 
 
 async def _svc_alarm_silence(hass, rt, call):

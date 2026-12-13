@@ -624,6 +624,18 @@
           "name": "Zona"
         }
       }
+    },
+    "alarm_stop_siren": {
+      "name": "Allarme: ferma la sirena (PIN)",
+      "description": "Ferma la sirena con il PIN di un utente; l'allarme resta attivo e continua a sorvegliare.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "code": {
+          "name": "PIN"
+        }
+      }
     }
   },
   "exceptions": {

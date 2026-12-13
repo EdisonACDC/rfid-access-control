@@ -984,3 +984,19 @@ alarm_zone_remove:
       required: true
       selector:
         text:
+
+alarm_stop_siren:
+  name: "Alarm: stop the siren (PIN)"
+  description: "Stops the siren with a user's PIN; the alarm stays on and keeps guarding."
+  fields:
+    device_id:
+      name: Keypad
+      required: false
+      selector:
+        text:
+    code:
+      name: PIN
+      required: false
+      selector:
+        text:
+          type: password
