@@ -567,6 +567,27 @@
           "name": "Tastenfeld"
         }
       }
+    },
+    "alarm_zones": {
+      "name": "Alarm: Zonen scharf/unscharf",
+      "description": "Schaltet die gewählten Zonen scharf (ohne PIN) oder unscharf (PIN eines Benutzers oder Home-Assistant-Admin).",
+      "fields": {
+        "device_id": {
+          "name": "Tastenfeld"
+        },
+        "action": {
+          "name": "Aktion (arm oder disarm)"
+        },
+        "mode": {
+          "name": "Modus (away oder night)"
+        },
+        "zones": {
+          "name": "Zonen (leer = alle eigenen)"
+        },
+        "code": {
+          "name": "PIN"
+        }
+      }
     }
   },
   "exceptions": {
@@ -737,6 +758,9 @@
     },
     "alarm_user_uses_exhausted": {
       "message": "Dieser Benutzer hat alle Zugänge verbraucht"
+    },
+    "alarm_zone_not_allowed": {
+      "message": "Du darfst die Zone {zone} nicht steuern"
     }
   }
 }

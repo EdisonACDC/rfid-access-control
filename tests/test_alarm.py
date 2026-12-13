@@ -161,6 +161,22 @@ class ZoneTest(unittest.TestCase):
         self.assertIn("garage", engine.active_zones)
         self.assertEqual(engine.state, alarm.ARMED_AWAY)
 
+    def test_rearmed_zone_has_its_own_exit_time(self):
+        """L'ospite rimette il garage ed esce dal portone: niente allarme durante la sua uscita."""
+        engine = armed_engine()
+        engine.disarm(200, zones=["garage"])
+        engine.arm("away", now=300, zones=["garage"])
+        self.assertEqual(engine.sensor_event(GARAGE_DOOR, "off", "on", 330).action, "ignore")
+        self.assertEqual(engine.sensor_event(GARAGE_DOOR, "on", "off", 340).action, "ignore")
+        # Le altre zone restano protette anche intanto
+        self.assertEqual(engine.sensor_event(KITCHEN, "off", "on", 330).action, "trigger")
+
+    def test_rearmed_zone_protected_after_exit_time(self):
+        engine = armed_engine()
+        engine.disarm(200, zones=["garage"])
+        engine.arm("away", now=300, zones=["garage"])
+        self.assertEqual(engine.sensor_event(GARAGE_DOOR, "off", "on", 400).action, "pending")
+
     def test_disarming_last_zone_disarms_all(self):
         engine = alarm.AlarmEngine(make_config())
         engine.arm("away", now=0, zones=["garage"], delay=False)

@@ -113,6 +113,8 @@ class RFIDAlarmPanel(AlarmControlPanelEntity):
             # Fine del tempo di uscita / di ingresso (secondi Unix): la card mostra il conto alla rovescia.
             "exit_until": round(engine.arming_until, 1) if engine.state == logic.ARMING else None,
             "entry_until": round(engine.pending_until, 1) if engine.state == logic.PENDING else None,
+            # Zone appena aggiunte ad allarme inserito, con la fine del loro tempo di uscita
+            "zone_exit": {z: round(t, 1) for z, t in engine.zone_exit.items()},
             "exit_delay": cfg.settings.exit_delay,
             "entry_delay": cfg.settings.entry_delay,
             "ai_task_entity": cfg.settings.ai_task_entity,

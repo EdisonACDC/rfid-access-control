@@ -240,21 +240,47 @@ class AlarmRuntime:
             raise AlarmError(reason)
         return user
 
-    async def user_command(self, user: AccessUser, action: str, mode: str, source: str) -> Dict[str, Any]:
-        """Esegue il comando di un utente già verificato, limitato alle sue zone."""
-        zones = logic.user_zones(user, self.config.zone_ids())
+    def pick_zones(self, allowed: List[str], requested: Optional[List[str]]) -> List[str]:
+        """Zone richieste, solo tra quelle permesse (nessuna richiesta = tutte le permesse)."""
+        if not requested:
+            return list(allowed)
+        unknown = [z for z in requested if z not in self.config.zone_ids()]
+        if unknown:
+            raise AlarmError("alarm_zone_unknown", zone=unknown[0])
+        refused = [z for z in requested if z not in allowed]
+        if refused:
+            raise AlarmError("alarm_zone_not_allowed", zone=self.zone_name(refused[0]))
+        return [z for z in self.config.zone_ids() if z in requested]
+
+    async def zones_command(self, action: str, mode: str, by: str, zones: List[str]) -> Dict[str, Any]:
+        """Inserisce o disinserisce le zone date (tutte le zone = tutto l'allarme)."""
         full = set(zones) >= set(self.config.zone_ids())
-        by = user.user_name + (f" ({source})" if source else "")
-        user.record_access()
         if action == logic.ACTION_DISARM:
             all_off = await self.disarm(by, None if full else zones)
-            result = {"state": self.engine.state, "all_disarmed": all_off}
+            return {"state": self.engine.state, "all_disarmed": all_off}
+        if self.engine.state == logic.DISARMED:
+            result = await self.arm(mode, by, zones=None if full and mode == logic.MODE_AWAY else zones)
         else:
-            if not full and self.engine.state == logic.DISARMED:
-                result = await self.arm(mode, by, zones=zones)
+            result = await self.arm(self.engine.mode or mode, by, zones=zones)
+        result["state"] = self.engine.state
+        return result
+
+    async def user_command(self, user: AccessUser, action: str, mode: str, source: str,
+                           zones: Optional[List[str]] = None) -> Dict[str, Any]:
+        """Esegue il comando di un utente già verificato, solo sulle sue zone (o su quelle scelte)."""
+        allowed = logic.user_zones(user, self.config.zone_ids())
+        chosen = self.pick_zones(allowed, zones)
+        by = user.user_name + (f" ({source})" if source else "")
+        user.record_access()
+        if not zones and action == logic.ACTION_ARM and set(allowed) >= set(self.config.zone_ids()):
+            # Utente con tutte le zone che non ne sceglie: la modalità decide (Notte = zone della notte)
+            if self.engine.state == logic.DISARMED:
+                result = await self.arm(mode, by)
             else:
-                result = await self.arm(mode, by, zones=None if full else zones)
+                result = await self.arm(self.engine.mode or mode, by)
             result["state"] = self.engine.state
+        else:
+            result = await self.zones_command(action, mode, by, chosen)
         await self._save()
         return result
 
@@ -301,7 +327,7 @@ class AlarmRuntime:
 
     async def _camera_person(self, person_entity: str):
         """Persona vista: foto subito, poi (se impostata) conferma IA, poi sirena."""
-        camera = self.engine.camera_applies(person_entity)
+        camera = self.engine.camera_applies(person_entity, time.time())
         if not camera:
             return
         now = time.time()

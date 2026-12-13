@@ -1,6 +1,6 @@
 /*
  * RFID Access Control - card Lovelace
- * Versione 2.0.0b6
+ * Versione 2.0.0b7
  *
  * La card usa solo i servizi e gli attributi del sensore dell'integrazione.
  * I PIN non restano nella pagina: si digitano su un tastierino a schermo e
@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b6';
+const RFID_CARD_VERSION = '2.0.0b7';
 
 const RFID_CARD_CSS = `
 :host { display: block; }
@@ -174,6 +174,13 @@ const RFID_I18N = {
     'home.operator_sub': 'Cover, installer, test a code',
     'home.last_access': 'Last access',
     'alarm.title': 'Alarm',
+    'alarm.zones_title': "Zones",
+    'alarm.zone_on': "Armed",
+    'alarm.zone_off': "Disarmed",
+    'alarm.zone_leaving': "Leaving…",
+    'alarm.zone_arm': "Arm",
+    'alarm.zone_disarm': "Disarm",
+    'alarm.pin_title_zone': "Disarm: {zone}",
     'alarm.bar_arming': "Arming: {mode}",
     'alarm.bar_leave': "Leave and close the door: the alarm starts when the counter reaches 0.",
     'alarm.bar_armed': "Alarm on · {mode}",
@@ -495,6 +502,13 @@ const RFID_I18N = {
     'home.operator_sub': 'Coperchio, installatore, prova codice',
     'home.last_access': 'Ultimi accessi',
     'alarm.title': 'Allarme',
+    'alarm.zones_title': "Zone",
+    'alarm.zone_on': "Inserita",
+    'alarm.zone_off': "Disinserita",
+    'alarm.zone_leaving': "In uscita…",
+    'alarm.zone_arm': "Inserisci",
+    'alarm.zone_disarm': "Disinserisci",
+    'alarm.pin_title_zone': "Disinserisci: {zone}",
     'alarm.bar_arming': "Inserimento: {mode}",
     'alarm.bar_leave': "Esci e chiudi la porta: l'allarme si attiva quando il conto arriva a 0.",
     'alarm.bar_armed': "Allarme attivo · {mode}",
@@ -816,6 +830,13 @@ const RFID_I18N = {
     'home.operator_sub': 'Gehäuse, Installateur, Code testen',
     'home.last_access': 'Letzte Zugriffe',
     'alarm.title': 'Alarmanlage',
+    'alarm.zones_title': "Zonen",
+    'alarm.zone_on': "Scharf",
+    'alarm.zone_off': "Unscharf",
+    'alarm.zone_leaving': "Ausgang…",
+    'alarm.zone_arm': "Scharf",
+    'alarm.zone_disarm': "Unscharf",
+    'alarm.pin_title_zone': "Unscharf: {zone}",
     'alarm.bar_arming': "Scharfschaltung: {mode}",
     'alarm.bar_leave': "Verlasse das Haus und schließe die Tür: bei 0 ist die Anlage scharf.",
     'alarm.bar_armed': "Alarm aktiv · {mode}",
@@ -2772,6 +2793,7 @@ Object.assign(RFIDAccessControlCard.prototype, {
       <div class="modes" style="grid-template-columns:repeat(${modes.length},minmax(0,1fr))">
         ${modes.map((m) => `<button class="mode ${m.on ? 'on' : ''}" data-act="alarm-mode" data-v="${m.act}">${rfidIcon(m.icon, 20)}${rfidEsc(m.label)}</button>`).join('')}
       </div>
+      ${this._alarmZonesHtml(st)}
       <button class="btn sec" data-act="alarm-sensors">${rfidIcon('sensor', 22)}<span class="btn-line">${rfidEsc(this._t('alarm.sensors_btn'))}<small>${rfidEsc(this._t('alarm.sensors_sub'))}</small></span></button>
       <div style="height:6px"></div>`;
   },
@@ -2801,8 +2823,29 @@ Object.assign(RFIDAccessControlCard.prototype, {
       return `<div class="abar alarm blink"><div class="abar-row"><b>${rfidEsc(this._t('alarm.triggered'))}</b></div>
         <div class="abar-sub">${rfidEsc(this._t('alarm.bar_triggered_sub'))}</div></div>`;
     }
+    const zoneNames = (a.active_zones || []).map((z) => this._zoneName(z)).join(', ');
+    const sub = [a.changed_by ? this._t('alarm.by', { name: a.changed_by }) : '', zoneNames ? this._t('alarm.zones_on', { zones: zoneNames }) : ''].filter(Boolean).join(' · ');
     return `<div class="abar ${mode}"><div class="abar-row"><b>${rfidEsc(this._t('alarm.bar_armed', { mode: modeLabel }))}</b></div>
-      ${a.changed_by ? `<div class="abar-sub">${rfidEsc(this._t('alarm.by', { name: a.changed_by }))}</div>` : ''}</div>`;
+      ${sub ? `<div class="abar-sub">${rfidEsc(sub)}</div>` : ''}</div>`;
+  },
+
+  // Una riga per zona: si inserisce (senza PIN) o si disinserisce (con il PIN) solo quella zona.
+  _alarmZonesHtml(st) {
+    const zones = this._alarmZones();
+    if (zones.length < 2) return '';
+    const active = st.state === 'disarmed' ? [] : (st.attributes.active_zones || []);
+    const rows = zones.map((z) => {
+      const on = active.includes(z.id);
+      const label = on ? (st.state === 'arming' ? this._t('alarm.zone_leaving') : this._t('alarm.zone_on')) : this._t('alarm.zone_off');
+      return `
+        <div class="zrow">
+          <div class="grow"><div style="font-weight:600">${rfidEsc(z.name)}</div>
+            <div class="hint" style="color:${on ? '#c5221f' : '#1a7a35'}">${rfidEsc(label)}</div></div>
+          <button class="mini ${on ? '' : 'on'}" style="min-width:104px;min-height:40px" data-act="alarm-zone" data-v="${rfidEsc(z.id)}" data-on="${on ? '1' : ''}">
+            ${rfidEsc(this._t(on ? 'alarm.zone_disarm' : 'alarm.zone_arm'))}</button>
+        </div>`;
+    }).join('');
+    return `<div class="card-box"><div class="label" style="margin-bottom:2px">${rfidEsc(this._t('alarm.zones_title'))}</div>${rows}</div>`;
   },
 
   // Conto alla rovescia: aggiorna numeri e barra ogni secondo senza ridisegnare la card.
@@ -2830,7 +2873,8 @@ Object.assign(RFIDAccessControlCard.prototype, {
   // Tastierino virtuale ---------------------------------------------------
   _alarmPinHtml() {
     const target = this._alarmTarget || 'away';
-    const title = target === 'off' ? this._t('alarm.pin_title_disarm')
+    const title = target.startsWith('zone:') ? this._t('alarm.pin_title_zone', { zone: this._zoneName(target.slice(5)) })
+      : target === 'off' ? this._t('alarm.pin_title_disarm')
       : this._t('alarm.pin_title_arm', { mode: this._t(target === 'night' ? 'alarm.mode_night' : 'alarm.mode_away') });
     const n = this._pin.length;
     const dots = Math.max(4, Math.min(8, n));
@@ -2874,13 +2918,17 @@ Object.assign(RFIDAccessControlCard.prototype, {
     const target = this._alarmTarget || 'away';
     const service = target === 'off' ? 'alarm_disarm' : target === 'night' ? 'alarm_arm_night' : 'alarm_arm_away';
     try {
-      await this._hass.callService('alarm_control_panel', service, { entity_id: this._alarmEntityId(), code });
+      if (target.startsWith('zone:')) {
+        await this._call('alarm_zones', { action: 'disarm', zones: [target.slice(5)], code });
+      } else {
+        await this._hass.callService('alarm_control_panel', service, { entity_id: this._alarmEntityId(), code });
+      }
       this._pin = '';
       this._busy = false;
       const st = this._alarmState();
       const open = (st && st.attributes.open_sensors) || [];
-      let text = this._t(target === 'off' ? 'alarm.done_disarm' : 'alarm.done_arm');
-      if (target !== 'off' && open.length) {
+      let text = this._t(target === 'off' || target.startsWith('zone:') ? 'alarm.done_disarm' : 'alarm.done_arm');
+      if (target !== 'off' && !target.startsWith('zone:') && open.length) {
         const names = open.map((id) => ((st.attributes.sensors || []).find((x) => x.entity_id === id) || { name: id }).name);
         text += ' ' + this._t('alarm.open_warning', { names: names.join(', ') });
       }
@@ -3069,6 +3117,16 @@ Object.assign(RFIDAccessControlCard.prototype, {
           await this._hass.callService('alarm_control_panel', v === 'night' ? 'alarm_arm_night' : 'alarm_arm_away',
             { entity_id: this._alarmEntityId() });
         });
+      case 'alarm-zone': {
+        if (el.dataset.on) {
+          this._alarmTarget = `zone:${v}`;
+          this._pin = '';
+          return this._go('alarmpin');
+        }
+        const st = this._alarmState();
+        const mode = st && st.state !== 'disarmed' && st.attributes.mode ? st.attributes.mode : 'away';
+        return this._alarmRun(() => this._call('alarm_zones', { action: 'arm', mode, zones: [v] }));
+      }
       case 'alarm-key':
         if (this._pin.length < 8) this._pin += v;
         this._pinError = '';

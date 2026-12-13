@@ -328,6 +328,8 @@ class AlarmEngine:
         self.silenced = False
         # Dopo un riavvio: l'allarme era scattato (o il tempo d'ingresso è finito a Home Assistant spento)
         self.restored_alarm = False
+        # Zone aggiunte ad allarme già inserito: hanno il loro tempo di uscita
+        self.zone_exit: Dict[str, float] = {}
 
     # --- comandi
 
@@ -351,10 +353,13 @@ class AlarmEngine:
             else:
                 self.state = ARMED_STATE[mode]
             return self.active_zones
-        # Già inserito: si aggiungono le zone (es. l'ospite rimette il garage)
+        # Già inserito: si aggiungono le zone (es. l'ospite rimette il garage).
+        # Ogni zona aggiunta ha il suo tempo di uscita, così chi la inserisce può uscire.
         for zone in wanted:
             if zone not in self.active_zones:
                 self.active_zones.append(zone)
+                if delay and self.config.settings.exit_delay > 0:
+                    self.zone_exit[zone] = now + self.config.settings.exit_delay
         self.changed_by = by
         return self.active_zones
 
@@ -365,6 +370,8 @@ class AlarmEngine:
             self._reset()
             return True
         self.active_zones = [z for z in self.active_zones if z not in zones]
+        for zone in zones:
+            self.zone_exit.pop(zone, None)
         if self.state in (PENDING, TRIGGERED) and self._cause_in(zones):
             self.state = ARMED_STATE.get(self.mode, ARMED_AWAY)
             self.pending_until = 0.0
@@ -388,6 +395,7 @@ class AlarmEngine:
         self.triggered_at = 0.0
         self.silenced = False
         self.restored_alarm = False
+        self.zone_exit = {}
 
     def _cause_in(self, zones: List[str]) -> bool:
         """Chi ha fatto scattare l'allarme sta in queste zone?"""
@@ -424,6 +432,8 @@ class AlarmEngine:
             return Decision()
         if self.mode not in sensor.modes or sensor.zone not in self.active_zones:
             return Decision()
+        if self.zone_leaving(sensor.zone, now):
+            return Decision()
         if new in MISSING_STATES:
             # Un sensore sparito ad allarme inserito: avviso, non sirena.
             if old not in MISSING_STATES:
@@ -454,12 +464,24 @@ class AlarmEngine:
         self.trigger(entity_id, now)
         return Decision("trigger", reason, entity_id, sensor.zone)
 
-    def camera_applies(self, person_entity: str) -> Optional[AlarmCamera]:
+    def zone_leaving(self, zone: str, now: float) -> bool:
+        """La zona è stata appena aggiunta e il suo tempo di uscita non è finito."""
+        until = self.zone_exit.get(zone)
+        if until is None:
+            return False
+        if now < until:
+            return True
+        self.zone_exit.pop(zone, None)
+        return False
+
+    def camera_applies(self, person_entity: str, now: float | None = None) -> Optional[AlarmCamera]:
         """La telecamera conta adesso? (allarme inserito, modalità e zona attive)"""
         camera = self.config.camera(person_entity)
         if not camera or self.state in (DISARMED, ARMING):
             return None
         if self.mode not in camera.modes or camera.zone not in self.active_zones:
+            return None
+        if now is not None and self.zone_leaving(camera.zone, now):
             return None
         return camera
 

@@ -567,6 +567,27 @@
           "name": "Tastierino"
         }
       }
+    },
+    "alarm_zones": {
+      "name": "Allarme: inserisci o disinserisci zone",
+      "description": "Inserisce le zone scelte (senza PIN) o le disinserisce (PIN di un utente, o amministratore di Home Assistant).",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "action": {
+          "name": "Azione (arm o disarm)"
+        },
+        "mode": {
+          "name": "Modalità (away o night)"
+        },
+        "zones": {
+          "name": "Zone (vuoto = tutte le tue)"
+        },
+        "code": {
+          "name": "PIN"
+        }
+      }
     }
   },
   "exceptions": {
@@ -737,6 +758,9 @@
     },
     "alarm_user_uses_exhausted": {
       "message": "Questo utente ha usato tutti gli accessi"
+    },
+    "alarm_zone_not_allowed": {
+      "message": "Non puoi comandare la zona {zone}"
     }
   }
 }

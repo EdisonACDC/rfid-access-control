@@ -406,3 +406,49 @@ async def test_smoke_siren_uses_burglar_tone_and_is_not_stopped_during_fire(hass
     await hass.async_block_till_done()
     await _panel(hass, "alarm_disarm", code="4711")
     assert {c.data["entity_id"] for c in off} == {"siren.sensore_fumo", "siren.sirena"}
+
+
+async def test_zones_from_the_card(hass: HomeAssistant, mqtt_mock) -> None:
+    """Card: una zona si inserisce senza PIN e si disinserisce con il PIN."""
+    await _setup(hass)
+    async_mock_service(hass, "notify", "telefono")
+    await _configured(hass, exit_delay=30)
+    user = await hass.auth.async_create_user("Fely HA", group_ids=["system-users"])
+    ctx = Context(user_id=user.id)
+    await hass.services.async_call(DOMAIN, "alarm_zones", {"action": "arm", "zones": ["garage"]}, blocking=True, context=ctx)
+    state = hass.states.get(PANEL)
+    assert state.state == "arming" and state.attributes["active_zones"] == ["garage"]
+    await hass.services.async_call(DOMAIN, "alarm_zones", {"action": "arm", "zones": ["esterno"]}, blocking=True, context=ctx)
+    state = hass.states.get(PANEL)
+    assert set(state.attributes["active_zones"]) == {"garage", "esterno"}
+    assert "esterno" in state.attributes["zone_exit"]
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(DOMAIN, "alarm_zones", {"action": "disarm", "zones": ["garage"]}, blocking=True, context=ctx)
+    with pytest.raises(HomeAssistantError):  # Mario può solo il garage
+        await hass.services.async_call(DOMAIN, "alarm_zones", {"action": "disarm", "zones": ["esterno"], "code": "2580"},
+                                       blocking=True, context=ctx)
+    await hass.services.async_call(DOMAIN, "alarm_zones", {"action": "disarm", "zones": ["garage"], "code": "2580"},
+                                   blocking=True, context=ctx)
+    await hass.async_block_till_done()
+    state = hass.states.get(PANEL)
+    assert state.attributes["active_zones"] == ["esterno"] and state.attributes["changed_by"] == "Mario"
+
+
+async def test_web_app_zones_and_countdown(hass: HomeAssistant, mqtt_mock, hass_client_no_auth) -> None:
+    await _setup(hass)
+    async_mock_service(hass, "notify", "telefono")
+    admin = await _configured(hass, exit_delay=60)
+    await _call(hass, "alarm_set_user", {"user_id": "mario", "alarm_zones": ["garage", "esterno"]}, admin)
+    link = await _call(hass, "alarm_create_link", {"user_id": "mario"}, admin, response=True)
+    api = f"/api/{DOMAIN}/app/" + link["path"].rsplit("/", 1)[1]
+    client = await hass_client_no_auth()
+    status = await (await client.get(api)).json()
+    assert [z["id"] for z in status["zone_list"]] == ["garage", "esterno"]
+    assert status["server_now"] > 0 and status["exit_total"] == 60
+    res = await client.post(api, json={"pin": "2580", "action": "arm", "zones": ["esterno"]})
+    body = await res.json()
+    assert res.status == 200 and body["state"] == "arming" and body["exit_until"] > body["server_now"]
+    assert [z["id"] for z in body["zone_list"] if z["armed"]] == ["esterno"]
+    res = await client.post(api, json={"pin": "2580", "action": "arm", "zones": ["piano_terra"]})
+    assert res.status == 400
+    assert hass.states.get(PANEL).attributes["active_zones"] == ["esterno"]
