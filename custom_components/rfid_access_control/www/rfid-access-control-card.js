@@ -1,6 +1,6 @@
 /*
  * RFID Access Control - card Lovelace
- * Versione 2.0.0b3
+ * Versione 2.0.0b4
  *
  * La card usa solo i servizi e gli attributi del sensore dell'integrazione.
  * I PIN non restano nella pagina: si digitano su un tastierino a schermo e
@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b3';
+const RFID_CARD_VERSION = '2.0.0b4';
 
 const RFID_CARD_CSS = `
 :host { display: block; }
@@ -174,6 +174,12 @@ const RFID_I18N = {
     'home.operator_sub': 'Cover, installer, test a code',
     'home.last_access': 'Last access',
     'alarm.title': 'Alarm',
+    'alarm.bar_arming': "Arming: {mode}",
+    'alarm.bar_leave': "Leave and close the door: the alarm starts when the counter reaches 0.",
+    'alarm.bar_armed': "Alarm on · {mode}",
+    'alarm.bar_pending': "Disarm now",
+    'alarm.bar_pending_sub': "Enter your PIN before the siren starts.",
+    'alarm.bar_triggered_sub': "Disarm with your PIN to stop the siren.",
     'alarm.disarmed': 'Disarmed',
     'alarm.armed_away': 'Away',
     'alarm.armed_night': 'Night',
@@ -489,6 +495,12 @@ const RFID_I18N = {
     'home.operator_sub': 'Coperchio, installatore, prova codice',
     'home.last_access': 'Ultimi accessi',
     'alarm.title': 'Allarme',
+    'alarm.bar_arming': "Inserimento: {mode}",
+    'alarm.bar_leave': "Esci e chiudi la porta: l'allarme si attiva quando il conto arriva a 0.",
+    'alarm.bar_armed': "Allarme attivo · {mode}",
+    'alarm.bar_pending': "Disinserisci adesso",
+    'alarm.bar_pending_sub': "Digita il PIN prima che parta la sirena.",
+    'alarm.bar_triggered_sub': "Disinserisci con il PIN per fermare la sirena.",
     'alarm.disarmed': 'Disinserito',
     'alarm.armed_away': 'Fuori casa',
     'alarm.armed_night': 'Notte',
@@ -804,6 +816,12 @@ const RFID_I18N = {
     'home.operator_sub': 'Gehäuse, Installateur, Code testen',
     'home.last_access': 'Letzte Zugriffe',
     'alarm.title': 'Alarmanlage',
+    'alarm.bar_arming': "Scharfschaltung: {mode}",
+    'alarm.bar_leave': "Verlasse das Haus und schließe die Tür: bei 0 ist die Anlage scharf.",
+    'alarm.bar_armed': "Alarm aktiv · {mode}",
+    'alarm.bar_pending': "Jetzt unscharf schalten",
+    'alarm.bar_pending_sub': "PIN eingeben, bevor die Sirene startet.",
+    'alarm.bar_triggered_sub': "Mit der PIN unscharf schalten, um die Sirene zu stoppen.",
     'alarm.disarmed': 'Unscharf',
     'alarm.armed_away': 'Abwesend',
     'alarm.armed_night': 'Nacht',
@@ -1237,15 +1255,28 @@ class RFIDAccessControlCard extends HTMLElement {
     this.shadowRoot.addEventListener('click', (e) => this._onClick(e));
     this.shadowRoot.addEventListener('input', (e) => this._onInput(e));
     this.shadowRoot.addEventListener('change', (e) => this._onInput(e));
-    this.shadowRoot.addEventListener('keydown', (e) => this._onKey(e));
+    // Tastiera del PC: si ascolta la finestra, non la card. Dopo ogni cifra la card si ridisegna e
+    // il pulsante che aveva il fuoco sparisce: ascoltando solo la card le cifre successive si perdevano.
+    this._winKey = (e) => {
+      if (this._view !== 'pin' && this._view !== 'alarmpin') return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      const target = e.composedPath ? e.composedPath()[0] : e.target;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
+      if (!this.isConnected || !this.getClientRects().length) return;
+      this._onKey(e);
+    };
   }
 
   connectedCallback() {
+    window.addEventListener('keydown', this._winKey);
     this._render();
   }
 
   disconnectedCallback() {
+    window.removeEventListener('keydown', this._winKey);
     this._clearTimers();
+    if (this._alarmTimer) clearInterval(this._alarmTimer);
+    this._alarmTimer = null;
   }
 
   static getConfigElement() {
@@ -1585,9 +1616,9 @@ class RFIDAccessControlCard extends HTMLElement {
       this._pinFail(err.message || this._t('pin.op_failed'));
     } finally {
       this._busy = false;
-      // Il passo successivo (es. "Ripeti il PIN") è stato disegnato mentre _busy era ancora vero:
-      // senza ridisegnare, i tasti restavano disattivati e non si poteva confermare il PIN.
-      if (this._view === 'pin') this._render();
+      // La schermata successiva (es. "Ripeti il PIN" o "Sensori e zone") è stata disegnata mentre
+      // _busy era ancora vero: senza ridisegnare, i suoi pulsanti restavano disattivati.
+      this._render();
     }
   }
 
@@ -1648,6 +1679,7 @@ class RFIDAccessControlCard extends HTMLElement {
         <div class="foot">${rfidEsc(this._t('footer', { version: RFID_CARD_VERSION }))}</div>
       </div>`;
     if (this._view === 'operator') this._startTick();
+    this._alarmTick();
     if (this._view === 'newuser') this._focusDraft();
   }
 
@@ -2665,6 +2697,19 @@ const RFID_ALARM_TAG_CSS = `
 .mini { min-height: 32px; padding: 0 10px; border-radius: 999px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
   border: 1px solid var(--divider-color, #d5dbe2); background: var(--card-background-color, #fff); color: inherit; }
 .mini.on { background: var(--primary-color, #1557b0); border-color: var(--primary-color, #1557b0); color: #fff; }
+.key, .kp, .mode, .chip, .mini, .btn, .sw { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.abar { border-radius: 16px; padding: 14px 16px; color: #fff; display: flex; flex-direction: column; gap: 4px; }
+.abar.away { background: #c5221f; }
+.abar.night { background: #e37400; }
+.abar.alarm { background: #c5221f; }
+.abar.blink { animation: rfidblink 1s steps(2, start) infinite; }
+@keyframes rfidblink { to { background: #7a1411; } }
+.abar-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.abar-row b { font-size: 17px; letter-spacing: .02em; text-transform: uppercase; }
+.abar-num { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.abar-sub { font-size: 13px; opacity: .92; }
+.abar-track { height: 6px; border-radius: 3px; background: rgba(255,255,255,.3); overflow: hidden; margin-top: 4px; }
+.abar-track i { display: block; height: 100%; background: #fff; transition: width .25s linear; }
 `;
 
 Object.assign(RFIDAccessControlCard.prototype, {
@@ -2712,6 +2757,7 @@ Object.assign(RFIDAccessControlCard.prototype, {
       { act: 'off', icon: 'unlock', label: this._t('alarm.mode_off'), on: false },
     ].filter((m) => (armed ? m.act === 'off' || m.on : m.act !== 'off'));
     return `
+      ${this._alarmBarHtml(st)}
       <div class="label">${rfidEsc(this._t('alarm.title'))}</div>
       <div class="state ${kind}">
         <div class="dot">${rfidIcon(icon, 24)}</div>
@@ -2722,6 +2768,57 @@ Object.assign(RFIDAccessControlCard.prototype, {
       </div>
       <button class="btn sec" data-act="alarm-sensors">${rfidIcon('sensor', 22)}<span class="btn-line">${rfidEsc(this._t('alarm.sensors_btn'))}<small>${rfidEsc(this._t('alarm.sensors_sub'))}</small></span></button>
       <div style="height:6px"></div>`;
+  },
+
+  // Barra in alto: rossa per Fuori casa, arancione per Notte, con il conto alla rovescia.
+  _alarmBarHtml(st) {
+    const a = st.attributes;
+    const state = st.state;
+    if (state === 'disarmed') return '';
+    const mode = state === 'armed_night' || a.mode === 'night' ? 'night' : 'away';
+    const modeLabel = this._t(mode === 'night' ? 'alarm.mode_night' : 'alarm.mode_away');
+    const left = (until) => Math.max(0, Math.ceil(Number(until || 0) - Date.now() / 1000));
+    if (state === 'arming') {
+      const secs = left(a.exit_until);
+      const pct = a.exit_delay ? Math.max(0, Math.min(100, (secs / a.exit_delay) * 100)) : 0;
+      return `<div class="abar ${mode}"><div class="abar-row"><b>${rfidEsc(this._t('alarm.bar_arming', { mode: modeLabel }))}</b>
+        <span class="abar-num" data-until="${rfidEsc(String(a.exit_until || ''))}">${secs}</span></div>
+        <div class="abar-sub">${rfidEsc(this._t('alarm.bar_leave'))}</div>
+        <div class="abar-track"><i style="width:${pct}%" data-until="${rfidEsc(String(a.exit_until || ''))}" data-total="${Number(a.exit_delay) || 0}"></i></div></div>`;
+    }
+    if (state === 'pending') {
+      return `<div class="abar alarm"><div class="abar-row"><b>${rfidEsc(this._t('alarm.bar_pending'))}</b>
+        <span class="abar-num" data-until="${rfidEsc(String(a.entry_until || ''))}">${left(a.entry_until)}</span></div>
+        <div class="abar-sub">${rfidEsc(this._t('alarm.bar_pending_sub'))}</div></div>`;
+    }
+    if (state === 'triggered') {
+      return `<div class="abar alarm blink"><div class="abar-row"><b>${rfidEsc(this._t('alarm.triggered'))}</b></div>
+        <div class="abar-sub">${rfidEsc(this._t('alarm.bar_triggered_sub'))}</div></div>`;
+    }
+    return `<div class="abar ${mode}"><div class="abar-row"><b>${rfidEsc(this._t('alarm.bar_armed', { mode: modeLabel }))}</b></div>
+      ${a.changed_by ? `<div class="abar-sub">${rfidEsc(this._t('alarm.by', { name: a.changed_by }))}</div>` : ''}</div>`;
+  },
+
+  // Conto alla rovescia: aggiorna numeri e barra ogni secondo senza ridisegnare la card.
+  _alarmTick() {
+    const st = this._alarmState();
+    const running = this._view === 'home' && st && (st.state === 'arming' || st.state === 'pending');
+    if (!running) {
+      if (this._alarmTimer) clearInterval(this._alarmTimer);
+      this._alarmTimer = null;
+      return;
+    }
+    if (this._alarmTimer) return;
+    this._alarmTimer = setInterval(() => {
+      const now = Date.now() / 1000;
+      this.shadowRoot.querySelectorAll('[data-until]').forEach((el) => {
+        const secs = Math.max(0, Math.ceil(Number(el.dataset.until || 0) - now));
+        if (el.dataset.total) el.style.width = `${Math.max(0, Math.min(100, (secs / Number(el.dataset.total || 1)) * 100))}%`;
+        else el.textContent = String(secs);
+      });
+      const s = this._alarmState();
+      if (!s || this._view !== 'home' || (s.state !== 'arming' && s.state !== 'pending')) this._alarmTick();
+    }, 250);
   },
 
   // Tastierino virtuale ---------------------------------------------------
@@ -2951,9 +3048,16 @@ Object.assign(RFIDAccessControlCard.prototype, {
     const id = el.dataset.id;
     switch (name) {
       case 'alarm-mode':
-        this._alarmTarget = v;
-        this._pin = '';
-        return this._go('alarmpin');
+        if (v === 'off') {
+          this._alarmTarget = v;
+          this._pin = '';
+          return this._go('alarmpin');
+        }
+        // Inserire: nessun PIN, parte subito il conto alla rovescia dell'uscita.
+        return this._alarmRun(async () => {
+          await this._hass.callService('alarm_control_panel', v === 'night' ? 'alarm_arm_night' : 'alarm_arm_away',
+            { entity_id: this._alarmEntityId() });
+        });
       case 'alarm-key':
         if (this._pin.length < 8) this._pin += v;
         this._pinError = '';
