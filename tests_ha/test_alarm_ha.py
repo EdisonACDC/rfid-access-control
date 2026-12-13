@@ -374,3 +374,35 @@ async def test_restart_after_silence_keeps_quiet(hass: HomeAssistant, mqtt_mock)
     await _restart(hass, entry)
     assert hass.states.get(PANEL).state == "triggered"
     assert len(sirens) == count
+
+
+async def test_smoke_siren_uses_burglar_tone_and_is_not_stopped_during_fire(hass: HomeAssistant, mqtt_mock) -> None:
+    """Sirena del rilevatore di fumo: tono ladro; mai spenta se c'è fumo."""
+    await _setup(hass)
+    on = async_mock_service(hass, "siren", "turn_on")
+    off = async_mock_service(hass, "siren", "turn_off")
+    async_mock_service(hass, "notify", "telefono")
+    hass.states.async_set("siren.sensore_fumo", "off", {
+        "available_tones": ["burglar", "fire", "emergency"], "supported_features": 31})
+    await _configured(hass)
+    admin = await _admin(hass)
+    await _call(hass, "alarm_settings", {"sirens": ["siren.sensore_fumo", "siren.sirena"]}, admin)
+    await _panel(hass, "alarm_arm_away", code="4711")
+    hass.states.async_set(KITCHEN, "on", {"device_class": "window"})
+    await hass.async_block_till_done()
+    smoke = next(c for c in on if c.data["entity_id"] == "siren.sensore_fumo")
+    assert smoke.data["tone"] == "burglar" and smoke.data["duration"] == 60
+    plain = next(c for c in on if c.data["entity_id"] == "siren.sirena")
+    assert "tone" not in plain.data
+    # C'è fumo: disinserire l'allarme non deve spegnere le sirene
+    hass.states.async_set("binary_sensor.sensore_fumo_smoke", "on", {"device_class": "smoke"})
+    await _panel(hass, "alarm_disarm", code="4711")
+    assert hass.states.get(PANEL).state == "disarmed"
+    assert not off
+    # Senza fumo sì
+    hass.states.async_set("binary_sensor.sensore_fumo_smoke", "off", {"device_class": "smoke"})
+    await _panel(hass, "alarm_arm_away", code="4711")
+    hass.states.async_set(KITCHEN, "off", {"device_class": "window"})
+    await hass.async_block_till_done()
+    await _panel(hass, "alarm_disarm", code="4711")
+    assert {c.data["entity_id"] for c in off} == {"siren.sensore_fumo", "siren.sirena"}
