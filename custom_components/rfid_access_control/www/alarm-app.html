@@ -51,6 +51,8 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
 .key.fn{font-size:15px;font-weight:600}
 .btn{min-height:56px;width:100%;border:0;border-radius:14px;font-size:17px;font-weight:600;cursor:pointer;background:#c5221f;color:#fff}
 .btn.green{background:#1e8e3e}
+.act{min-height:52px;width:100%;border-radius:14px;border:2px solid #1557b0;background:#fff;color:#1557b0;font-size:16px;font-weight:600;cursor:pointer}
+.act:disabled{opacity:.4;cursor:default}
 #silence{background:#7a1411}
 .ev{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid #eef1f4;align-items:flex-start}
 .ev:last-child{border-bottom:0}
@@ -80,6 +82,11 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
   <div class="modes" id="modes" hidden>
     <button type="button" class="mode on" data-mode="away">Fuori casa</button>
     <button type="button" class="mode" data-mode="night">Notte</button>
+  </div>
+  <div id="actionbox" hidden>
+    <div class="label" style="margin-bottom:6px">Azioni</div>
+    <div id="actions" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div class="hint" id="actionhint" style="text-align:left;margin-top:4px"></div>
   </div>
   <div id="zonebox" hidden>
     <div class="label" style="margin-bottom:6px">Zone</div>
@@ -142,6 +149,9 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
     var ready = pin.length >= 4 && !busy;
     $("go").disabled = !ready || !(data && (data.armed ? data.can_disarm : data.can_arm));
     $("silence").disabled = !ready || !(data && data.can_silence);
+    Array.prototype.forEach.call(document.querySelectorAll(".act"), function (b) {
+      b.disabled = !ready || !!(data && data.actions_blocked);
+    });
     Array.prototype.forEach.call(document.querySelectorAll(".zbtn"), function (b) {
       var arm = b.getAttribute("data-action") === "arm";
       b.disabled = !ready || !(arm ? data.can_arm : data.can_disarm);
@@ -195,6 +205,17 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
     $("go").className = "btn" + (data.armed ? " green" : "");
     $("hint").textContent = blocked ? "" : "Digita il tuo PIN, poi scegli cosa fare.";
     $("silence").hidden = blocked || !data.can_silence;
+    var acts = data.actions || [];
+    $("actionbox").hidden = !acts.length;
+    $("actionhint").textContent = data.actions_blocked || "Digita il PIN e tocca l'azione, come sul tastierino.";
+    var box = $("actions");
+    box.textContent = "";
+    acts.forEach(function (name) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "act"; b.textContent = name;
+      b.addEventListener("click", function () { send("run", [], name); });
+      box.appendChild(b);
+    });
     var evs = data.events || [];
     $("eventbox").hidden = !evs.length;
     var list = $("events");
@@ -228,12 +249,12 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
       accept(j);
     }).catch(function () { bar("info", "Nessuna connessione", "Riprovo tra poco."); setTimeout(load, 5000); });
   }
-  function send(action, zones) {
+  function send(action, zones, name) {
     if (busy || pin.length < 4) return;
     busy = true; dots(); message("");
     fetch(api, {
       method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pin: pin, action: action, mode: mode, zones: zones || [] })
+      body: JSON.stringify({ pin: pin, action: action, mode: mode, zones: zones || [], name: name || "" })
     }).then(function (r) { return r.json(); }).then(function (j) {
       pin = ""; busy = false;
       if (j.ok) { message(j.message || "Fatto.", true); accept(j); }

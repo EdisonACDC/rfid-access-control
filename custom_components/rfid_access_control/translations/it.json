@@ -645,6 +645,21 @@
           "name": "Tastierino"
         }
       }
+    },
+    "keypad_press": {
+      "name": "Tastierino virtuale: codice e tasto",
+      "description": "Come digitare il codice e premere un tasto sul tastierino Zigbee: esegue le azioni dell'utente e, con il modulo allarme, inserisce o disinserisce.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "code": {
+          "name": "Codice (PIN o tessera)"
+        },
+        "keypad_action": {
+          "name": "Tasto"
+        }
+      }
     }
   },
   "exceptions": {

@@ -1010,3 +1010,25 @@ alarm_discover_cameras:
       required: false
       selector:
         text:
+
+keypad_press:
+  name: "Virtual keypad: code and key"
+  description: "Like typing the code and pressing a key on the Zigbee keypad: runs the user's actions and, with the alarm module, arms or disarms."
+  fields:
+    device_id:
+      name: Keypad
+      required: false
+      selector:
+        text:
+    code:
+      name: "Code (PIN or card)"
+      required: true
+      selector:
+        text:
+          type: password
+    keypad_action:
+      name: Key
+      required: false
+      selector:
+        select:
+          options: ["any", "disarm", "arm_all_zones", "arm_day_zones", "arm_night_zones"]

@@ -118,6 +118,9 @@ def link_status(rt: dict, user: AccessUser) -> Dict[str, Any]:
         "exit_until": round(engine.arming_until, 2) if engine.state == logic.ARMING else None,
         "entry_until": round(engine.pending_until, 2) if engine.state == logic.PENDING else None,
         "exit_total": runtime.config.settings.exit_delay,
+        # Le azioni dell'utente (es. "Apri cancello"), come i tasti del tastierino Zigbee
+        "actions": [a.action_name for a in user.actions if a.action_name],
+        "actions_blocked": MESSAGES.get(_actions_reason(user), "") if _actions_reason(user) else "",
         # Ferma sirena: con l'allarme scattato, se l'utente può disinserire
         "can_silence": engine.state == logic.TRIGGERED and not block_disarm,
         # Registro: solo per chi comanda tutta la casa (gli ospiti non vedono la vita della famiglia)
@@ -167,6 +170,16 @@ class AlarmAppPage(HomeAssistantView):
         })
 
 
+def _actions_reason(user: AccessUser) -> str:
+    """Le azioni (es. apri cancello) valgono nel periodo dell'utente e nei suoi giorni e orari."""
+    reason = user.access_block_reason()
+    if reason:
+        return reason
+    if not logic.in_schedule(user.alarm_days, user.alarm_time_from, user.alarm_time_to, datetime.now()):
+        return "alarm_outside_schedule"
+    return ""
+
+
 class AlarmAppApi(HomeAssistantView):
     """GET: stato per quel link. POST {pin, action, mode}: inserisce o disinserisce."""
 
@@ -185,6 +198,36 @@ class AlarmAppApi(HomeAssistantView):
             BAD_LINKS.add(ip, now)
             return None, self.json({"ok": False, "error": "Link non valido o revocato."}, status_code=404)
         return found, None
+
+    async def _run_action(self, request: web.Request, rt: dict, user: AccessUser, pin: str, name: str) -> web.Response:
+        """Come premere il tasto sul tastierino Zigbee: esegue una delle azioni dell'utente."""
+        from . import _execute_user_actions
+
+        lockouts: Dict[str, PinLockout] = rt.setdefault("web_lockouts", {})
+        lockout = lockouts.setdefault(user.user_id, PinLockout())
+        now = time.time()
+        if lockout.locked(now):
+            return self.json({"ok": False, "error": MESSAGES["pin_locked_out"].format(seconds_left=lockout.seconds_left(now))},
+                             status_code=429)
+        if not user._pin_matches(pin):
+            lockout.record_failure(now)
+            if lockout.locked(now):
+                return self.json({"ok": False, "error": MESSAGES["pin_locked_out"].format(
+                    seconds_left=lockout.seconds_left(now))}, status_code=429)
+            return self.json({"ok": False, "error": MESSAGES["alarm_wrong_code"]}, status_code=403)
+        lockout.reset()
+        if not any(a.action_name == name for a in user.actions):
+            return self.json({"ok": False, "error": "Azione sconosciuta."}, status_code=400)
+        reason = _actions_reason(user)
+        if reason:
+            return self.json({"ok": False, "error": MESSAGES.get(reason, reason)}, status_code=403)
+        hass = request.app["hass"]
+        executed = await _execute_user_actions(hass, rt, user, source="web app", only=name)
+        if rt.get("alarm"):
+            rt["alarm"].log_event(f"{name} · {user.user_name}", "Azione dalla web app", "info")
+        status = link_status(rt, user)
+        status["message"] = f"Fatto: {name}." if executed else f"{name}: non riuscita."
+        return self.json({"ok": bool(executed), **status})
 
     async def get(self, request: web.Request, token: str) -> web.Response:
         found, error = self._lookup(request, token)
@@ -208,6 +251,8 @@ class AlarmAppApi(HomeAssistantView):
         if not isinstance(zones, list) or not all(isinstance(z, str) for z in zones):
             return self.json({"ok": False, "error": "Richiesta non valida."}, status_code=400)
         pin = str(body.get("pin", "") or "")
+        if action == "run":
+            return await self._run_action(request, rt, user, pin, str(body.get("name", "") or ""))
         if action not in (logic.ACTION_ARM, logic.ACTION_DISARM, "silence") or mode not in logic.MODES:
             return self.json({"ok": False, "error": "Richiesta non valida."}, status_code=400)
         runtime = rt["alarm"]
