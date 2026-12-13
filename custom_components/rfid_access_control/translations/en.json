@@ -636,6 +636,15 @@
           "name": "PIN"
         }
       }
+    },
+    "alarm_discover_cameras": {
+      "name": "Alarm: find cameras",
+      "description": "Lists cameras with person detection not yet in the alarm.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        }
+      }
     }
   },
   "exceptions": {

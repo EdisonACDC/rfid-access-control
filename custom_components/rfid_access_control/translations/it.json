@@ -636,6 +636,15 @@
           "name": "PIN"
         }
       }
+    },
+    "alarm_discover_cameras": {
+      "name": "Allarme: trova telecamere",
+      "description": "Elenca le telecamere con rilevamento persona non ancora nell'allarme.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        }
+      }
     }
   },
   "exceptions": {

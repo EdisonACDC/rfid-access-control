@@ -636,6 +636,15 @@
           "name": "PIN"
         }
       }
+    },
+    "alarm_discover_cameras": {
+      "name": "Alarm: Kameras finden",
+      "description": "Listet Kameras mit Personenerkennung, die noch nicht in der Alarmanlage sind.",
+      "fields": {
+        "device_id": {
+          "name": "Tastenfeld"
+        }
+      }
     }
   },
   "exceptions": {

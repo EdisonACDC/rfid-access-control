@@ -59,6 +59,7 @@ from .const import (
     SERVICE_ALARM_ZONE_SAVE,
     SERVICE_ALARM_ZONE_REMOVE,
     SERVICE_ALARM_STOP_SIREN,
+    SERVICE_ALARM_DISCOVER_CAMERAS,
     ZIGBEE_DEVICES_TOPIC,
     DISCOVERY_TIMEOUT_SECONDS,
     DEFAULT_CARD_TIMEOUT,
@@ -133,6 +134,7 @@ RESPONSE_SERVICES = {
     SERVICE_ALARM_DISCOVER,
     SERVICE_ALARM_PATROL,
     SERVICE_ALARM_CREATE_LINK,
+    SERVICE_ALARM_DISCOVER_CAMERAS,
 }
 
 
@@ -510,6 +512,7 @@ SERVICE_FIELDS = {
     SERVICE_ALARM_ZONE_SAVE: ("device_id", "zone", "name", "night"),
     SERVICE_ALARM_ZONE_REMOVE: ("device_id", "zone"),
     SERVICE_ALARM_STOP_SIREN: ("device_id", "code"),
+    SERVICE_ALARM_DISCOVER_CAMERAS: ("device_id",),
 }
 
 
@@ -555,6 +558,7 @@ def _register_services(hass: HomeAssistant):
         SERVICE_ALARM_ZONE_SAVE: _svc_alarm_zone_save,
         SERVICE_ALARM_ZONE_REMOVE: _svc_alarm_zone_remove,
         SERVICE_ALARM_STOP_SIREN: _svc_alarm_stop_siren,
+        SERVICE_ALARM_DISCOVER_CAMERAS: _svc_alarm_discover_cameras,
     }
 
     def _register(service_name: str, func):
@@ -1202,6 +1206,10 @@ async def _svc_alarm_remove_camera(hass, rt, call):
 
 async def _svc_alarm_discover(hass, rt, call):
     return {"sensors": _alarm(rt).discover()}
+
+
+async def _svc_alarm_discover_cameras(hass, rt, call):
+    return {"cameras": _alarm(rt).discover_cameras()}
 
 
 async def _svc_alarm_patrol(hass, rt, call):

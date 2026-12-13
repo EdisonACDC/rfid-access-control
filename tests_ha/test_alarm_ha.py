@@ -587,3 +587,39 @@ async def test_stop_siren_keeps_alarm_on(hass: HomeAssistant, mqtt_mock, hass_cl
     res = await client.post(api, json={"pin": "4711", "action": "silence"})
     body = await res.json()
     assert res.status == 200 and body["state"] == "armed_away" and body["can_silence"] is False
+
+
+async def test_discover_cameras(hass: HomeAssistant, mqtt_mock) -> None:
+    """Le telecamere con il sensore persona si trovano da sole; i doppioni via NVR no."""
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+
+    entry = await _setup(hass)
+    admin = await _configured(hass)
+    devices = dr.async_get(hass)
+    entities = er.async_get(hass)
+    nvr = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("test", "nvr")}, name="NVR")
+    direct = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("test", "cortile")}, name="Cortile")
+    try:  # Home Assistant recente: via_device_id
+        via = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("test", "cortile_nvr")},
+                                          name="Cortile", via_device_id=nvr.id)
+    except TypeError:  # versioni precedenti
+        via = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("test", "cortile_nvr")},
+                                          name="Cortile", via_device=("test", "nvr"))
+    for dev, suffix in ((direct, ""), (via, "_2")):
+        entities.async_get_or_create("binary_sensor", "test", f"person{suffix}", device_id=dev.id,
+                                     suggested_object_id=f"cortile_persona{suffix}", translation_key="person")
+        entities.async_get_or_create("camera", "test", f"snap{suffix}", device_id=dev.id,
+                                     suggested_object_id=f"cortile_istantanee_lente_scorrevole_0{suffix}")
+        entities.async_get_or_create("camera", "test", f"fluent{suffix}", device_id=dev.id,
+                                     suggested_object_id=f"cortile_lente_scorrevole_0{suffix}")
+    await hass.async_block_till_done()
+    found = await _call(hass, "alarm_discover_cameras", {}, admin, response=True)
+    assert found["cameras"] == [{"person_entity": "binary_sensor.cortile_persona",
+                                 "camera_entity": "camera.cortile_lente_scorrevole_0", "name": "Cortile", "device": "Cortile"}]
+    await _call(hass, "alarm_set_camera", {"person_entity": "binary_sensor.cortile_persona",
+                                           "camera_entity": "camera.cortile_lente_scorrevole_0", "name": "Cortile",
+                                           "zone": "esterno"}, admin)
+    found = await _call(hass, "alarm_discover_cameras", {}, admin, response=True)
+    assert found["cameras"] == []
+    cams = hass.states.get(PANEL).attributes["cameras"]
+    assert any(c["name"] == "Cortile" and c["zone"] == "esterno" for c in cams)

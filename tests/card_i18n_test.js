@@ -374,6 +374,18 @@ check('allarme scattato: "Ferma la sirena" chiede il PIN e chiama alarm_stop_sir
   });
 });
 
+check('Sensori e zone: elenco telecamere e telecamere trovate da aggiungere', () => {
+  const card = alarmCard('it');
+  const a = card._hass.states['alarm_control_panel.allarme_porta'].attributes;
+  a.cameras = [{ person_entity: 'binary_sensor.ingresso_persona', camera_entity: 'camera.ingresso', name: 'Ingresso', zone: 'garage', modes: ['away'], state: 'off', camera_state: 'idle' }];
+  card._camFound = [{ person_entity: 'binary_sensor.cortile_persona', camera_entity: 'camera.cortile', name: 'Cortile' }];
+  const html = card._alarmSensorsHtml();
+  assert.ok(html.includes('Telecamere (1)'));
+  assert.ok(html.includes('Collegata'));
+  assert.ok(html.includes('data-act="alarm-cadd" data-id="binary_sensor.cortile_persona"'));
+  assert.ok(html.includes('data-field="al-cz" data-id="binary_sensor.ingresso_persona"'));
+});
+
 Promise.all(pending).then(() => {
   if (failures.length) {
     console.error(`${failures.length} test falliti:`);
