@@ -228,6 +228,20 @@ check('le schermate dell\'allarme si disegnano e scappano i nomi', () => {
   }
 });
 
+check('dopo il primo PIN i tasti di "Ripeti il PIN" restano attivi', () => {
+  const card = new RFIDAccessControlCard();
+  card.setConfig({ entity: 'sensor.rfid_users_porta' });
+  card._hass = hassFor('it', { setup_required: true, admin_pin_set: false, operator_pin_set: false });
+  card._render = function () { this.__html = this._view === 'pin' ? this._pinHtml() : ''; };
+  card._view = 'pin';
+  card._pinPurpose = 'setupAdmin';
+  card._pin = '4826';
+  card._submitPin(); // il passo "setupAdmin" non aspetta il server: finisce subito
+  assert.strictEqual(card._pinPurpose, 'confirmAdmin');
+  assert.ok(card.__html.includes('data-v="1"'), 'tastierino non disegnato');
+  assert.ok(!/data-v="1"[^>]*disabled/.test(card.__html), 'tasti ancora disattivati');
+});
+
 if (failures.length) {
   console.error(`${failures.length} test falliti:`);
   failures.forEach((line) => console.error(' - ' + line));
