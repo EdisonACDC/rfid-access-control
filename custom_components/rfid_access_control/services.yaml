@@ -930,3 +930,43 @@ alarm_zones:
       selector:
         text:
           type: password
+
+alarm_zone_save:
+  name: "Alarm: create or change a zone"
+  description: "Without zone it creates a new zone; with zone it renames it or sets whether Night arms it."
+  fields:
+    device_id:
+      name: Keypad
+      required: false
+      selector:
+        text:
+    zone:
+      name: "Zone (empty = new)"
+      required: false
+      selector:
+        text:
+    name:
+      name: Name
+      required: false
+      selector:
+        text:
+    night:
+      name: "Armed at night"
+      required: false
+      selector:
+        boolean:
+
+alarm_zone_remove:
+  name: "Alarm: delete a zone"
+  description: "Deletes an empty zone (no sensors or cameras) with the alarm disarmed."
+  fields:
+    device_id:
+      name: Keypad
+      required: false
+      selector:
+        text:
+    zone:
+      name: Zone
+      required: true
+      selector:
+        text:

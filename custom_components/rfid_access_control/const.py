@@ -21,7 +21,7 @@ CONF_TAMPER_DELAY = "tamper_delay"
 DEFAULT_TAMPER_DELAY = 3
 
 # Versione dell'integrazione: serve anche per il numero di versione della risorsa Lovelace
-VERSION = "2.0.0b7"
+VERSION = "2.0.0b8"
 
 # Modulo allarme (2.0): opzione del tastierino, spenta di base
 CONF_ALARM = "alarm_enabled"
@@ -71,6 +71,9 @@ SERVICE_ALARM_REVOKE_LINK = "alarm_revoke_link"
 SERVICE_ALARM_SILENCE = "alarm_silence"
 # Inserire/disinserire zone a scelta (card): inserire senza PIN, disinserire con il PIN
 SERVICE_ALARM_ZONES = "alarm_zones"
+# Zone create dall'utente
+SERVICE_ALARM_ZONE_SAVE = "alarm_zone_save"
+SERVICE_ALARM_ZONE_REMOVE = "alarm_zone_remove"
 
 # Elenco dispositivi Zigbee2MQTT (retained): da qui si trovano i tastierini da aggiungere
 ZIGBEE_DEVICES_TOPIC = "zigbee2mqtt/bridge/devices"
@@ -166,4 +169,6 @@ ADMIN_SERVICES = (
     "alarm_create_link",
     "alarm_revoke_link",
     "alarm_silence",
+    "alarm_zone_save",
+    "alarm_zone_remove",
 )

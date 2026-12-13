@@ -331,6 +331,20 @@ check('righe delle zone: Inserisci senza PIN, Disinserisci chiede il PIN', () =>
   });
 });
 
+check('Sensori e zone: si creano e si gestiscono le zone, ogni sensore ha la sua zona', () => {
+  const card = alarmCard('it');
+  card._hass.states['alarm_control_panel.allarme_porta'].attributes.night_zones = ['garage'];
+  const html = card._alarmSensorsHtml();
+  assert.ok(html.includes('Le tue zone'));
+  assert.ok(html.includes('data-act="alarm-zadd"'));
+  assert.ok(html.includes('data-act="alarm-znight" data-id="garage"'));
+  assert.ok(html.includes('data-field="al-sz" data-id="binary_sensor.bagno"'));
+  assert.ok(/<option value="piano_terra" selected>/.test(html), 'zona del sensore selezionata');
+  // Piano terra ha un sensore: niente Togli per la zona; Garage è vuota: si può togliere
+  assert.ok(html.includes('data-act="alarm-zdel" data-id="garage"'));
+  assert.ok(!html.includes('data-act="alarm-zdel" data-id="piano_terra"'));
+});
+
 Promise.all(pending).then(() => {
   if (failures.length) {
     console.error(`${failures.length} test falliti:`);

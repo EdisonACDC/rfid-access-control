@@ -56,6 +56,8 @@ from .const import (
     SERVICE_ALARM_REVOKE_LINK,
     SERVICE_ALARM_SILENCE,
     SERVICE_ALARM_ZONES,
+    SERVICE_ALARM_ZONE_SAVE,
+    SERVICE_ALARM_ZONE_REMOVE,
     ZIGBEE_DEVICES_TOPIC,
     DISCOVERY_TIMEOUT_SECONDS,
     DEFAULT_CARD_TIMEOUT,
@@ -503,6 +505,8 @@ SERVICE_FIELDS = {
     SERVICE_ALARM_REVOKE_LINK: ("device_id", "user_id"),
     SERVICE_ALARM_SILENCE: ("device_id",),
     SERVICE_ALARM_ZONES: ("device_id", "action", "mode", "zones", "code"),
+    SERVICE_ALARM_ZONE_SAVE: ("device_id", "zone", "name", "night"),
+    SERVICE_ALARM_ZONE_REMOVE: ("device_id", "zone"),
 }
 
 
@@ -545,6 +549,8 @@ def _register_services(hass: HomeAssistant):
         SERVICE_ALARM_REVOKE_LINK: _svc_alarm_revoke_link,
         SERVICE_ALARM_SILENCE: _svc_alarm_silence,
         SERVICE_ALARM_ZONES: _svc_alarm_zones,
+        SERVICE_ALARM_ZONE_SAVE: _svc_alarm_zone_save,
+        SERVICE_ALARM_ZONE_REMOVE: _svc_alarm_zone_remove,
     }
 
     def _register(service_name: str, func):
@@ -1307,6 +1313,75 @@ async def _svc_alarm_zones(hass, rt, call):
     except AlarmError as error:
         key = f"alarm_user_{error.key}" if error.key in ("disabled", "not_yet_valid", "expired", "uses_exhausted") else error.key
         raise _err(key, **error.placeholders) from error
+
+
+def _zone_slug(name: str, taken) -> str:
+    import re
+    import unicodedata
+
+    text = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    base = re.sub(r"[^a-z0-9]+", "_", text).strip("_") or "zona"
+    slug, n = base, 2
+    while slug in taken:
+        slug, n = f"{base}_{n}", n + 1
+    return slug
+
+
+async def _svc_alarm_zone_save(hass, rt, call):
+    """Crea una zona (senza "zone") o ne cambia nome e appartenenza alla Notte."""
+    runtime = _alarm(rt)
+    settings = runtime.config.settings
+    name = str(call.data.get("name", "") or "").strip()
+    zone_id = str(call.data.get("zone", "") or "").strip()
+    zones = [dict(z) for z in settings.zones]
+    if zone_id:
+        current = next((z for z in zones if z["id"] == zone_id), None)
+        if current is None:
+            raise _err("alarm_zone_unknown", zone=zone_id)
+        if name:
+            current["name"] = name[:40]
+    else:
+        if not name:
+            raise _err("alarm_zone_name_required")
+        if any(z["name"].lower() == name.lower() for z in zones):
+            raise _err("alarm_zone_exists", zone=name)
+        if len(zones) >= 12:
+            raise _err("alarm_zone_too_many")
+        zone_id = _zone_slug(name, {z["id"] for z in zones})
+        zones.append({"id": zone_id, "name": name[:40]})
+    night = list(settings.night_zones)
+    if "night" in call.data:
+        if call.data["night"] and zone_id not in night:
+            night.append(zone_id)
+        if not call.data["night"]:
+            night = [z for z in night if z != zone_id]
+    settings.zones = zones
+    settings.night_zones = [z["id"] for z in zones if z["id"] in night]
+    await runtime.async_reload_config()
+    return None
+
+
+async def _svc_alarm_zone_remove(hass, rt, call):
+    """Elimina una zona vuota (nessun sensore né telecamera) con l'allarme disinserito."""
+    runtime = _alarm(rt)
+    zone_id = str(call.data.get("zone", "") or "").strip()
+    settings = runtime.config.settings
+    zone = next((z for z in settings.zones if z["id"] == zone_id), None)
+    if zone is None:
+        raise _err("alarm_zone_unknown", zone=zone_id)
+    used = [s for s in runtime.config.sensors if s.zone == zone_id] + [c for c in runtime.config.cameras if c.zone == zone_id]
+    if used:
+        raise _err("alarm_zone_in_use", zone=zone["name"], count=len(used))
+    if runtime.engine.state != alarm_logic.DISARMED:
+        raise _err("alarm_zone_armed")
+    if len(settings.zones) <= 1:
+        raise _err("alarm_zone_last")
+    settings.zones = [z for z in settings.zones if z["id"] != zone_id]
+    settings.night_zones = [z for z in settings.night_zones if z != zone_id]
+    for user in rt["db"].users.values():
+        user.alarm_zones = [z for z in user.alarm_zones if z != zone_id]
+    await runtime.async_reload_config()
+    _update_sensor(rt)
 
 
 async def _svc_alarm_silence(hass, rt, call):
