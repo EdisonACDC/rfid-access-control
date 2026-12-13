@@ -1,4 +1,4 @@
-"""RFID Access Control integration for Home Assistant - v1.4.1."""
+"""RFID Access Control integration for Home Assistant - v2.0 (con modulo allarme)."""
 import asyncio
 import copy
 import json
@@ -17,6 +17,7 @@ import voluptuous as vol
 
 from .const import (
     DOMAIN,
+    CONF_ALARM,
     CONF_DEVICE_ID,
     CONF_MQTT_TOPIC,
     CONF_TAMPER_DELAY,
@@ -43,6 +44,17 @@ from .const import (
     SERVICE_COPY_USER,
     SERVICE_DISCOVER_KEYPADS,
     SERVICE_READ_CARD,
+    SERVICE_ALARM_SETTINGS,
+    SERVICE_ALARM_SET_SENSOR,
+    SERVICE_ALARM_REMOVE_SENSOR,
+    SERVICE_ALARM_SET_CAMERA,
+    SERVICE_ALARM_REMOVE_CAMERA,
+    SERVICE_ALARM_DISCOVER,
+    SERVICE_ALARM_PATROL,
+    SERVICE_ALARM_SET_USER,
+    SERVICE_ALARM_CREATE_LINK,
+    SERVICE_ALARM_REVOKE_LINK,
+    SERVICE_ALARM_SILENCE,
     ZIGBEE_DEVICES_TOPIC,
     DISCOVERY_TIMEOUT_SECONDS,
     DEFAULT_CARD_TIMEOUT,
@@ -80,6 +92,8 @@ from .models import (
     verify_pin,
 )
 
+from . import alarm as alarm_logic
+
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -92,7 +106,7 @@ def _err(key: str, **placeholders) -> HomeAssistantError:
     )
 
 
-PLATFORMS = ["sensor"]
+PLATFORMS = ["sensor", "alarm_control_panel"]
 ATTR_DEVICE_ID = "device_id"
 
 # Card Lovelace: servita dall'integrazione e registrata come risorsa con la versione
@@ -112,6 +126,9 @@ RESPONSE_SERVICES = {
     SERVICE_GET_USER_PIN,
     SERVICE_DISCOVER_KEYPADS,
     SERVICE_READ_CARD,
+    SERVICE_ALARM_DISCOVER,
+    SERVICE_ALARM_PATROL,
+    SERVICE_ALARM_CREATE_LINK,
 }
 
 
@@ -391,6 +408,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up RFID Access Control component and its services once."""
     hass.data.setdefault(DOMAIN, {})
     _register_services(hass)
+    if getattr(hass, "http", None) is not None:
+        try:
+            from .web import register_views
+
+            register_views(hass)
+        except Exception as error:  # la web app non deve impedire l'avvio
+            _LOGGER.warning("Web app allarme non registrata: %s", error)
     # Un errore nella card non deve impedire all'integrazione di partire.
     try:
         await _register_card(hass)
@@ -464,6 +488,19 @@ SERVICE_FIELDS = {
     SERVICE_REMOVE_SOS_ACTION: ("device_id", "action_name"),
     SERVICE_COPY_USER: ("device_id", "user_id", "target_device_id", "admin_pin"),
     SERVICE_READ_CARD: ("device_id", "timeout"),
+    SERVICE_ALARM_SETTINGS: ("device_id", "exit_delay", "entry_delay", "siren_seconds", "sirens", "lights", "notify",
+                             "night_zones", "ai_task_entity", "ai_timeout", "patrol_hours", "zones"),
+    SERVICE_ALARM_SET_SENSOR: ("device_id", "entity_id", "name", "zone", "kind", "modes", "entry_delay", "trigger_on_close"),
+    SERVICE_ALARM_REMOVE_SENSOR: ("device_id", "entity_id"),
+    SERVICE_ALARM_SET_CAMERA: ("device_id", "person_entity", "camera_entity", "name", "zone", "modes"),
+    SERVICE_ALARM_REMOVE_CAMERA: ("device_id", "person_entity"),
+    SERVICE_ALARM_DISCOVER: ("device_id",),
+    SERVICE_ALARM_PATROL: ("device_id",),
+    SERVICE_ALARM_SET_USER: ("device_id", "user_id", "alarm_arm", "alarm_disarm", "alarm_zones", "alarm_days",
+                             "alarm_time_from", "alarm_time_to"),
+    SERVICE_ALARM_CREATE_LINK: ("device_id", "user_id"),
+    SERVICE_ALARM_REVOKE_LINK: ("device_id", "user_id"),
+    SERVICE_ALARM_SILENCE: ("device_id",),
 }
 
 
@@ -494,6 +531,17 @@ def _register_services(hass: HomeAssistant):
         SERVICE_REMOVE_SOS_ACTION: _svc_remove_sos_action,
         SERVICE_COPY_USER: _svc_copy_user,
         SERVICE_READ_CARD: _svc_read_card,
+        SERVICE_ALARM_SETTINGS: _svc_alarm_settings,
+        SERVICE_ALARM_SET_SENSOR: _svc_alarm_set_sensor,
+        SERVICE_ALARM_REMOVE_SENSOR: _svc_alarm_remove_sensor,
+        SERVICE_ALARM_SET_CAMERA: _svc_alarm_set_camera,
+        SERVICE_ALARM_REMOVE_CAMERA: _svc_alarm_remove_camera,
+        SERVICE_ALARM_DISCOVER: _svc_alarm_discover,
+        SERVICE_ALARM_PATROL: _svc_alarm_patrol,
+        SERVICE_ALARM_SET_USER: _svc_alarm_set_user,
+        SERVICE_ALARM_CREATE_LINK: _svc_alarm_create_link,
+        SERVICE_ALARM_REVOKE_LINK: _svc_alarm_revoke_link,
+        SERVICE_ALARM_SILENCE: _svc_alarm_silence,
     }
 
     def _register(service_name: str, func):
@@ -810,6 +858,13 @@ async def _svc_copy_user(hass, rt, call):
         valid_from=user.valid_from,
         valid_until=user.valid_until,
         max_uses=user.max_uses,
+        # Permessi d'allarme sì, link della web app no: va creato apposta per l'altro tastierino.
+        alarm_arm=user.alarm_arm,
+        alarm_disarm=user.alarm_disarm,
+        alarm_zones=list(user.alarm_zones),
+        alarm_days=list(user.alarm_days),
+        alarm_time_from=user.alarm_time_from,
+        alarm_time_to=user.alarm_time_to,
     ))
     await _save(hass, target)
     _update_sensor(target)
@@ -874,7 +929,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     try:
         device_id = entry.data.get(CONF_DEVICE_ID)
         mqtt_topic = entry.options.get(CONF_MQTT_TOPIC) or entry.data.get(CONF_MQTT_TOPIC, "")
-        _LOGGER.info("Setting up RFID Access Control v1.4.1 for device: %s", device_id)
+        _LOGGER.info("Setting up RFID Access Control v%s for device: %s", VERSION, device_id)
 
         db = AccessDatabase()
         store_path = Path(hass.config.config_dir) / DOMAIN / f"{device_id}.json"
@@ -967,12 +1022,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             except Exception as error:
                 _LOGGER.error("Failed to subscribe to MQTT topic '%s': %s", mqtt_topic, error)
 
+        if entry.options.get(CONF_ALARM):
+            from .alarm_runtime import AlarmRuntime
+
+            async def _save_rt():
+                await _save(hass, rt)
+
+            rt["alarm"] = AlarmRuntime(hass, rt, _save_rt)
+
         try:
             await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         except Exception as error:
             _LOGGER.error("Error forwarding platforms: %s", error)
 
-        _LOGGER.info("RFID Access Control v1.4.1 setup complete for '%s' (MQTT: %s)", device_id, mqtt_topic)
+        if rt.get("alarm"):
+            await rt["alarm"].async_start()
+            _LOGGER.info("Modulo allarme attivo per '%s' (%s sensori)", device_id, len(rt["alarm"].config.sensors))
+
+        _LOGGER.info("RFID Access Control v%s setup complete for '%s' (MQTT: %s)", VERSION, device_id, mqtt_topic)
         return True
 
     except Exception as error:
@@ -990,10 +1057,225 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         rt["tamper_timer"]()
     if rt.get("installer_timer"):
         rt["installer_timer"]()
+    if rt.get("alarm"):
+        await rt["alarm"].async_stop()
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
         hass.data[DOMAIN].pop(entry.entry_id, None)
     return unload_ok
+
+
+# ---------------------------------------------------------------- modulo allarme: servizi
+
+def _alarm(rt: dict):
+    runtime = rt.get("alarm")
+    if runtime is None:
+        raise _err("alarm_not_enabled")
+    return runtime
+
+
+def _check_entity(value, domain: str) -> str:
+    entity_id = str(value or "").strip()
+    if not entity_id.startswith(f"{domain}.") or len(entity_id) <= len(domain) + 1:
+        raise _err("alarm_entity_invalid", entity_id=entity_id or "?", domain=domain)
+    return entity_id
+
+
+def _check_zone(runtime, zone: str) -> str:
+    if zone not in runtime.config.zone_ids():
+        raise _err("alarm_zone_unknown", zone=zone)
+    return zone
+
+
+def _modes(value, default):
+    if value is None or value == "":
+        return default
+    if isinstance(value, str):
+        value = [v.strip() for v in value.split(",")]
+    modes = [m for m in value if m in alarm_logic.MODES]
+    if not modes:
+        raise _err("alarm_mode_invalid")
+    return modes
+
+
+async def _svc_alarm_settings(hass, rt, call):
+    runtime = _alarm(rt)
+    from dataclasses import asdict
+
+    merged = asdict(runtime.config.settings)
+    for key in SERVICE_FIELDS[SERVICE_ALARM_SETTINGS]:
+        if key != "device_id" and key in call.data:
+            merged[key] = call.data[key]
+    settings = alarm_logic.AlarmSettings.from_dict(merged)
+    if settings.ai_task_entity:
+        _check_entity(settings.ai_task_entity, "ai_task")
+    for entity_id in settings.sirens:
+        if entity_id.split(".")[0] not in ("siren", "switch", "light"):
+            raise _err("alarm_entity_invalid", entity_id=entity_id, domain="siren")
+    unknown = [z for z in settings.night_zones if z not in [x["id"] for x in settings.zones]]
+    if unknown:
+        raise _err("alarm_zone_unknown", zone=unknown[0])
+    runtime.config.settings = settings
+    await runtime.async_reload_config()
+
+
+async def _svc_alarm_set_sensor(hass, rt, call):
+    runtime = _alarm(rt)
+    entity_id = _check_entity(call.data.get("entity_id"), "binary_sensor")
+    current = runtime.config.sensor(entity_id)
+    data = {} if current is None else {
+        "name": current.name, "zone": current.zone, "kind": current.kind, "modes": current.modes,
+        "entry_delay": current.entry_delay, "trigger_on_close": current.trigger_on_close,
+    }
+    for key in ("name", "zone", "kind", "entry_delay", "trigger_on_close"):
+        if key in call.data:
+            data[key] = call.data[key]
+    if current is None and not data.get("name"):
+        state = hass.states.get(entity_id)
+        data["name"] = str(state.attributes.get("friendly_name", "")) if state else ""
+    if current is None and "kind" not in data:
+        state = hass.states.get(entity_id)
+        data["kind"] = alarm_logic.suggest_kind(str(state.attributes.get("device_class", ""))) if state else ""
+        data["kind"] = data["kind"] or alarm_logic.KIND_CONTACT
+    if data.get("kind", alarm_logic.KIND_CONTACT) not in alarm_logic.KINDS:
+        raise _err("alarm_kind_invalid")
+    _check_zone(runtime, str(data.get("zone", "piano_terra")))
+    data["entity_id"] = entity_id
+    sensor = alarm_logic.AlarmSensor.from_dict(data)
+    if "modes" in call.data:
+        sensor.modes = _modes(call.data.get("modes"), sensor.modes)
+    elif current is not None:
+        sensor.modes = list(current.modes)
+    runtime.config.sensors = [s for s in runtime.config.sensors if s.entity_id != entity_id] + [sensor]
+    await runtime.async_reload_config()
+
+
+async def _svc_alarm_remove_sensor(hass, rt, call):
+    runtime = _alarm(rt)
+    entity_id = str(call.data.get("entity_id", ""))
+    if runtime.config.sensor(entity_id) is None:
+        raise _err("alarm_sensor_not_found", entity_id=entity_id)
+    runtime.config.sensors = [s for s in runtime.config.sensors if s.entity_id != entity_id]
+    await runtime.async_reload_config()
+
+
+async def _svc_alarm_set_camera(hass, rt, call):
+    runtime = _alarm(rt)
+    person = _check_entity(call.data.get("person_entity"), "binary_sensor")
+    camera_entity = str(call.data.get("camera_entity", "") or "")
+    if camera_entity:
+        _check_entity(camera_entity, "camera")
+    zone = _check_zone(runtime, str(call.data.get("zone", "esterno") or "esterno"))
+    name = str(call.data.get("name", "") or "")
+    if not name:
+        state = hass.states.get(camera_entity or person)
+        name = str(state.attributes.get("friendly_name", "")) if state else ""
+    camera = alarm_logic.AlarmCamera(
+        person_entity=person, camera_entity=camera_entity, name=name, zone=zone,
+        modes=_modes(call.data.get("modes"), list(alarm_logic.MODES)),
+    )
+    runtime.config.cameras = [c for c in runtime.config.cameras if c.person_entity != person] + [camera]
+    await runtime.async_reload_config()
+
+
+async def _svc_alarm_remove_camera(hass, rt, call):
+    runtime = _alarm(rt)
+    person = str(call.data.get("person_entity", ""))
+    if runtime.config.camera(person) is None:
+        raise _err("alarm_camera_not_found", entity_id=person)
+    runtime.config.cameras = [c for c in runtime.config.cameras if c.person_entity != person]
+    await runtime.async_reload_config()
+
+
+async def _svc_alarm_discover(hass, rt, call):
+    return {"sensors": _alarm(rt).discover()}
+
+
+async def _svc_alarm_patrol(hass, rt, call):
+    runtime = _alarm(rt)
+    await runtime._patrol_tick()
+    return {"problems": runtime.patrol_problems, "sensors": len(runtime.config.sensors)}
+
+
+async def _svc_alarm_set_user(hass, rt, call):
+    runtime = _alarm(rt)
+    db: AccessDatabase = rt["db"]
+    user_id = call.data.get(ATTR_USER_ID)
+    user = db.get_user(user_id)
+    if not user:
+        raise _err("user_not_found", user_id=user_id)
+    zones = call.data.get("alarm_zones", user.alarm_zones)
+    if isinstance(zones, str):
+        zones = [z.strip() for z in zones.split(",") if z.strip()]
+    for zone in zones or []:
+        _check_zone(runtime, zone)
+    days = call.data.get("alarm_days", user.alarm_days)
+    if isinstance(days, str):
+        days = [d.strip() for d in days.split(",") if d.strip()]
+    try:
+        days = [int(d) for d in days or []]
+    except (TypeError, ValueError) as error:
+        raise _err("alarm_days_invalid") from error
+    time_from = str(call.data.get("alarm_time_from", user.alarm_time_from) or "")
+    time_to = str(call.data.get("alarm_time_to", user.alarm_time_to) or "")
+    error = alarm_logic.check_schedule(days, time_from, time_to)
+    if error:
+        raise _err(error)
+    for key in ("alarm_arm", "alarm_disarm"):
+        if key in call.data:
+            setattr(user, key, bool(call.data[key]))
+    user.alarm_zones = list(zones or [])
+    user.alarm_days = sorted(set(days))
+    user.alarm_time_from, user.alarm_time_to = time_from, time_to
+    await _save(hass, rt)
+    _update_sensor(rt)
+    runtime._write()
+
+
+def _base_url(hass) -> str:
+    """Indirizzo esterno (Nabu Casa o external_url), altrimenti quello interno."""
+    try:
+        from homeassistant.helpers.network import get_url
+
+        try:
+            return get_url(hass, allow_internal=False, allow_ip=False, prefer_external=True, allow_cloud=True)
+        except Exception:
+            return get_url(hass)
+    except Exception:
+        return ""
+
+
+async def _svc_alarm_create_link(hass, rt, call):
+    """Crea (o rifà) il link personale: il vecchio smette subito di funzionare."""
+    _alarm(rt)
+    db: AccessDatabase = rt["db"]
+    user_id = call.data.get(ATTR_USER_ID)
+    user = db.get_user(user_id)
+    if not user:
+        raise _err("user_not_found", user_id=user_id)
+    if not user.pin:
+        raise _err("alarm_link_needs_pin")
+    token = alarm_logic.new_link_token()
+    user.web_token_hash = alarm_logic.token_hash(token)
+    await _save(hass, rt)
+    _update_sensor(rt)
+    path = f"/{DOMAIN}/app/{token}"
+    return {"url": _base_url(hass).rstrip("/") + path, "path": path}
+
+
+async def _svc_alarm_revoke_link(hass, rt, call):
+    db: AccessDatabase = rt["db"]
+    user_id = call.data.get(ATTR_USER_ID)
+    user = db.get_user(user_id)
+    if not user:
+        raise _err("user_not_found", user_id=user_id)
+    user.web_token_hash = ""
+    await _save(hass, rt)
+    _update_sensor(rt)
+
+
+async def _svc_alarm_silence(hass, rt, call):
+    await _alarm(rt).silence("Home Assistant")
 
 
 async def _save_database(hass: HomeAssistant, store_path: Path, db: AccessDatabase):

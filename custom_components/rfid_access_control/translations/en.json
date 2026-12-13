@@ -27,10 +27,12 @@
         "description": "MQTT topic and cover delay. The keypad reloads after saving.",
         "data": {
           "mqtt_topic": "MQTT topic",
-          "tamper_delay": "Cover delay (seconds, 0-60)"
+          "tamper_delay": "Cover delay (seconds, 0-60)",
+          "alarm_enabled": "Alarm module"
         },
         "data_description": {
-          "tamper_delay": "The keypad locks only if the cover stays open longer than this delay. The opening is always logged."
+          "tamper_delay": "The keypad locks only if the cover stays open longer than this delay. The opening is always logged.",
+          "alarm_enabled": "Adds an alarm panel with zones, sensors, guest web app, cameras and AI check. Users keep their PIN."
         }
       }
     },
@@ -364,6 +366,207 @@
           "name": "Timeout (seconds)"
         }
       }
+    },
+    "alarm_settings": {
+      "name": "Alarm: settings",
+      "description": "Delays, sirens, lights, phones to notify, night zones, AI check and patrol.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "exit_delay": {
+          "name": "Exit delay (s)"
+        },
+        "entry_delay": {
+          "name": "Entry delay (s)"
+        },
+        "siren_seconds": {
+          "name": "Siren duration (s)"
+        },
+        "sirens": {
+          "name": "Sirens"
+        },
+        "lights": {
+          "name": "Lights to turn on"
+        },
+        "notify": {
+          "name": "Notify services"
+        },
+        "night_zones": {
+          "name": "Night zones"
+        },
+        "ai_task_entity": {
+          "name": "AI task entity"
+        },
+        "ai_timeout": {
+          "name": "AI timeout (s)"
+        },
+        "patrol_hours": {
+          "name": "Patrol: hours of silence"
+        },
+        "zones": {
+          "name": "Zones"
+        }
+      }
+    },
+    "alarm_set_sensor": {
+      "name": "Alarm: add or change sensor",
+      "description": "Adds a door/window or motion sensor to a zone, with its rules.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "entity_id": {
+          "name": "Sensor"
+        },
+        "name": {
+          "name": "Name"
+        },
+        "zone": {
+          "name": "Zone"
+        },
+        "kind": {
+          "name": "Type (contact or motion)"
+        },
+        "modes": {
+          "name": "Modes"
+        },
+        "entry_delay": {
+          "name": "Entry delay"
+        },
+        "trigger_on_close": {
+          "name": "Trigger also when closing"
+        }
+      }
+    },
+    "alarm_remove_sensor": {
+      "name": "Alarm: remove sensor",
+      "description": "Removes a sensor from the alarm.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "entity_id": {
+          "name": "Sensor"
+        }
+      }
+    },
+    "alarm_set_camera": {
+      "name": "Alarm: add or change camera",
+      "description": "A person seen by the camera triggers the alarm (with optional AI check).",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "person_entity": {
+          "name": "Person sensor"
+        },
+        "camera_entity": {
+          "name": "Camera (for the photo)"
+        },
+        "name": {
+          "name": "Name"
+        },
+        "zone": {
+          "name": "Zone"
+        },
+        "modes": {
+          "name": "Modes"
+        }
+      }
+    },
+    "alarm_remove_camera": {
+      "name": "Alarm: remove camera",
+      "description": "Removes a camera from the alarm.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "person_entity": {
+          "name": "Person sensor"
+        }
+      }
+    },
+    "alarm_discover_sensors": {
+      "name": "Alarm: find sensors",
+      "description": "Lists door, window and motion sensors not yet in the alarm.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        }
+      }
+    },
+    "alarm_patrol": {
+      "name": "Alarm: run patrol",
+      "description": "Checks now that every sensor is really there and returns the problems.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        }
+      }
+    },
+    "alarm_set_user": {
+      "name": "Alarm: user permissions",
+      "description": "What a user or guest can do with the alarm, on which zones, days and hours.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "user_id": {
+          "name": "User ID"
+        },
+        "alarm_arm": {
+          "name": "Can arm"
+        },
+        "alarm_disarm": {
+          "name": "Can disarm"
+        },
+        "alarm_zones": {
+          "name": "Zones (empty = all)"
+        },
+        "alarm_days": {
+          "name": "Days 0-6 (empty = all)"
+        },
+        "alarm_time_from": {
+          "name": "From (HH:MM)"
+        },
+        "alarm_time_to": {
+          "name": "To (HH:MM)"
+        }
+      }
+    },
+    "alarm_create_link": {
+      "name": "Alarm: create web app link",
+      "description": "Creates the personal link (shown only now). An old link stops working.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "user_id": {
+          "name": "User ID"
+        }
+      }
+    },
+    "alarm_revoke_link": {
+      "name": "Alarm: revoke web app link",
+      "description": "The user's link stops working immediately.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "user_id": {
+          "name": "User ID"
+        }
+      }
+    },
+    "alarm_silence": {
+      "name": "Alarm: stop siren",
+      "description": "Stops the sirens and leaves the alarm as it is.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        }
+      }
     }
   },
   "exceptions": {
@@ -477,6 +680,63 @@
     },
     "unsupported_action_domain": {
       "message": "Domain not allowed for an action: {domain}. Use automations, scenes, scripts, locks, lights, switches, covers, alarm panels or sirens."
+    },
+    "alarm_arm_not_allowed": {
+      "message": "This user cannot arm the alarm"
+    },
+    "alarm_disarm_not_allowed": {
+      "message": "This user cannot disarm the alarm"
+    },
+    "alarm_outside_schedule": {
+      "message": "Outside this user's days and hours"
+    },
+    "alarm_wrong_code": {
+      "message": "Wrong PIN"
+    },
+    "alarm_code_required": {
+      "message": "Enter a PIN to control the alarm"
+    },
+    "alarm_mode_invalid": {
+      "message": "Unknown alarm mode (use away or night)"
+    },
+    "alarm_days_invalid": {
+      "message": "Days must be numbers from 0 (Monday) to 6 (Sunday)"
+    },
+    "alarm_time_invalid": {
+      "message": "Times must be HH:MM and both set, or both empty"
+    },
+    "alarm_not_enabled": {
+      "message": "The alarm module is off for this keypad: turn it on in the integration options"
+    },
+    "alarm_entity_invalid": {
+      "message": "{entity_id} is not a valid {domain} entity"
+    },
+    "alarm_zone_unknown": {
+      "message": "Unknown zone: {zone}"
+    },
+    "alarm_kind_invalid": {
+      "message": "Sensor type must be contact or motion"
+    },
+    "alarm_sensor_not_found": {
+      "message": "{entity_id} is not in the alarm"
+    },
+    "alarm_camera_not_found": {
+      "message": "{entity_id} is not in the alarm"
+    },
+    "alarm_link_needs_pin": {
+      "message": "The web app needs a PIN: give this user a PIN first"
+    },
+    "alarm_user_disabled": {
+      "message": "This user is disabled"
+    },
+    "alarm_user_not_yet_valid": {
+      "message": "This user's access has not started yet"
+    },
+    "alarm_user_expired": {
+      "message": "This user's access has expired"
+    },
+    "alarm_user_uses_exhausted": {
+      "message": "This user has used all accesses"
     }
   }
 }

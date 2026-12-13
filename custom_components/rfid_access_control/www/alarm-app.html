@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Allarme">
+<meta name="theme-color" content="#ffffff">
+<title>Allarme</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#eef1f4}
+body{font-family:Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;color:#1b1f24;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:480px;margin:0 auto;min-height:100vh;background:#fff;padding:20px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+h1{font-size:22px;font-weight:700;margin:6px 0 0}
+.sub{color:#5b6470;font-size:14px;line-height:1.4}
+.state{border-radius:16px;padding:16px;display:flex;gap:14px;align-items:center}
+.state.ok{background:rgba(30,142,62,.12)}.state.warn{background:rgba(227,116,0,.14)}.state.alarm{background:rgba(197,34,31,.13)}.state.info{background:rgba(21,87,176,.10)}
+.dot{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;font-size:22px;font-weight:700}
+.ok .dot{background:#1e8e3e}.warn .dot{background:#e37400}.alarm .dot{background:#c5221f}.info .dot{background:#1557b0}
+.state strong{display:block;font-size:17px;margin-bottom:2px}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mode{min-height:52px;border-radius:12px;border:1px solid #d5dbe2;background:#fff;color:#1b1f24;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.mode.on{border:2px solid #1557b0;background:rgba(21,87,176,.12)}
+.dots{display:flex;gap:14px;justify-content:center;min-height:20px}
+.dots span{width:14px;height:14px;border-radius:50%;border:2px solid #9aa4b0}
+.dots span.on{background:#1557b0;border-color:#1557b0}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;max-width:320px;margin:0 auto}
+.key{min-height:64px;border-radius:16px;border:1px solid #e3e7ec;background:#f7f9fb;color:#1b1f24;font:inherit;font-size:26px;font-weight:500;cursor:pointer;touch-action:manipulation}
+.key.fn{font-size:15px;font-weight:600}
+.key:disabled{opacity:.4;cursor:default}
+.btn{min-height:56px;width:100%;border:0;border-radius:14px;font:inherit;font-size:17px;font-weight:600;cursor:pointer;background:#1557b0;color:#fff}
+.btn.green{background:#1e8e3e}
+.btn:disabled{opacity:.45;cursor:default}
+.msg{border-radius:12px;padding:10px 12px;font-size:15px}
+.msg.ok{background:rgba(30,142,62,.14)}.msg.err{background:rgba(197,34,31,.14)}
+.hint{font-size:13px;color:#5b6470;text-align:center}
+.foot{margin-top:auto;text-align:center;font-size:11px;color:#9aa4b0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="title">Allarme</h1>
+  <div class="sub" id="window"></div>
+  <div class="state info" id="state"><div class="dot" id="icon">…</div><div><strong id="stitle">Caricamento…</strong><span class="sub" id="stext"></span></div></div>
+  <div class="modes" id="modes" hidden>
+    <button type="button" class="mode on" data-mode="away">Fuori casa</button>
+    <button type="button" class="mode" data-mode="night">Notte</button>
+  </div>
+  <div id="pad" hidden>
+    <div class="dots" id="dots"></div>
+    <div style="height:14px"></div>
+    <div class="keys" id="keys"></div>
+  </div>
+  <button type="button" class="btn" id="go" hidden disabled></button>
+  <div class="msg" id="msg" hidden></div>
+  <div class="hint" id="hint"></div>
+  <div class="foot">RFID Access Control · Modulo allarme</div>
+</div>
+<script>
+(function () {
+  "use strict";
+  var token = location.pathname.split("/").filter(Boolean).pop() || "";
+  var api = "/api/rfid_access_control/app/" + encodeURIComponent(token);
+  var pin = "", mode = "away", data = null, busy = false;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function setState(kind, icon, title, text) {
+    $("state").className = "state " + kind;
+    $("icon").textContent = icon;
+    $("stitle").textContent = title;
+    $("stext").textContent = text || "";
+  }
+  function message(text, ok) {
+    var el = $("msg");
+    el.hidden = !text;
+    el.className = "msg " + (ok ? "ok" : "err");
+    el.textContent = text || "";
+  }
+  function dots() {
+    var el = $("dots");
+    el.textContent = "";
+    for (var i = 0; i < 8; i++) {
+      if (i >= 4 && i >= pin.length) break;
+      var s = document.createElement("span");
+      if (i < pin.length) s.className = "on";
+      el.appendChild(s);
+    }
+    $("go").disabled = busy || pin.length < 4 || !canAct();
+  }
+  function canAct() { return data && (data.armed ? data.can_disarm : data.can_arm); }
+  function render() {
+    if (!data) return;
+    $("title").textContent = "Ciao " + data.name;
+    var zones = data.full ? "tutta la casa" : data.zones.join(", ");
+    $("window").textContent = "Accesso: " + data.window + " · " + zones;
+    if (data.state === "triggered") setState("alarm", "!", "Allarme scattato", "Digita il PIN per disinserire.");
+    else if (data.state === "pending") setState("alarm", "⏱", "Disinserisci adesso", "La sirena parte tra pochi secondi.");
+    else if (data.state === "arming") setState("warn", "⏱", "Inserimento in corso", "Esci e chiudi la porta.");
+    else if (data.armed) setState("warn", "⌂", data.full ? "Allarme inserito" : zones + " inserito", "");
+    else setState("ok", "✓", data.full ? "Allarme disinserito" : zones + " disinserito", "");
+    if (data.blocked) setState("info", "⏱", data.blocked, "");
+    $("modes").hidden = data.armed || data.modes.length < 2 || !!data.blocked;
+    $("pad").hidden = !!data.blocked;
+    $("go").hidden = !!data.blocked;
+    $("go").textContent = data.armed ? "Disinserisci" : "Inserisci";
+    $("go").className = "btn" + (data.armed ? " green" : "");
+    $("hint").textContent = data.blocked ? "" : (data.armed
+      ? "Digita il tuo PIN e premi Disinserisci."
+      : "Quando esci, digita il tuo PIN e premi Inserisci.");
+    dots();
+  }
+  function load() {
+    fetch(api, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) { setState("alarm", "✕", j.error || "Link non valido", "Chiedi un nuovo link."); $("pad").hidden = true; $("go").hidden = true; return; }
+      data = j; render();
+    }).catch(function () { setState("info", "…", "Nessuna connessione", "Riprovo tra poco."); setTimeout(load, 5000); });
+  }
+  function send() {
+    if (busy || pin.length < 4) return;
+    busy = true; dots(); message("");
+    fetch(api, {
+      method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pin: pin, action: data.armed ? "disarm" : "arm", mode: mode })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      pin = ""; busy = false;
+      if (j.ok) { data = j; message(j.message || "Fatto.", true); render(); }
+      else { message(j.error || "Errore.", false); dots(); }
+    }).catch(function () { busy = false; pin = ""; message("Nessuna connessione: riprova.", false); dots(); });
+  }
+  var keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "⌫"];
+  keys.forEach(function (k) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "key" + (k === "C" || k === "⌫" ? " fn" : "");
+    b.textContent = k === "C" ? "Cancella" : k;
+    b.addEventListener("click", function () {
+      if (busy) return;
+      if (k === "C") pin = "";
+      else if (k === "⌫") pin = pin.slice(0, -1);
+      else if (pin.length < 8) pin += k;
+      message(""); dots();
+    });
+    $("keys").appendChild(b);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".mode"), function (b) {
+    b.addEventListener("click", function () {
+      mode = b.getAttribute("data-mode");
+      Array.prototype.forEach.call(document.querySelectorAll(".mode"), function (x) { x.classList.toggle("on", x === b); });
+    });
+  });
+  $("go").addEventListener("click", send);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
+  setInterval(function () { if (!document.hidden && !busy && !pin) load(); }, 15000);
+  load();
+})();
+</script>
+</body>
+</html>

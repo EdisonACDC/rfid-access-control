@@ -27,6 +27,14 @@ def code_error_keys():
     # Messaggi di validazione che models.py restituisce o solleva.
     keys |= set(re.findall(r'return "([a-z_]+)"', models)) - ACCESS_BLOCK_REASONS - {""}
     keys |= set(re.findall(r'ValueError\("([a-z_]+)"\)', models))
+    # Modulo allarme: errori di alarm.py e alarm_runtime.py (AlarmError) e motivi di blocco.
+    alarm = (PKG / "alarm.py").read_text(encoding="utf-8")
+    runtime = (PKG / "alarm_runtime.py").read_text(encoding="utf-8")
+    panel = (PKG / "alarm_control_panel.py").read_text(encoding="utf-8")
+    keys |= set(re.findall(r'return "(alarm_[a-z_]+)"', alarm))
+    keys |= set(re.findall(r'ValueError\("([a-z_]+)"\)', alarm))
+    keys |= set(re.findall(r'AlarmError\("([a-z_]+)"', runtime + panel))
+    keys |= {f"alarm_user_{reason}" for reason in ACCESS_BLOCK_REASONS}
     return keys
 
 

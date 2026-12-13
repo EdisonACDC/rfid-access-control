@@ -1,0 +1,220 @@
+"""Web app per ospiti e famiglia senza tastierino: link personale + PIN.
+
+Il link contiene un token casuale lungo (salvato solo come impronta SHA-256).
+Da solo non basta: per inserire o disinserire serve anche il PIN dell'utente.
+Valgono i suoi permessi, le sue zone, i giorni e gli orari, il blocco dopo 5 errori.
+La pagina non chiede l'accesso a Home Assistant e passa dall'indirizzo esterno
+(per esempio Nabu Casa), quindi è sempre in HTTPS.
+"""
+from __future__ import annotations
+
+import logging
+import time
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, Optional, Tuple
+
+from aiohttp import web
+from homeassistant.components.http import HomeAssistantView
+from homeassistant.core import HomeAssistant
+
+from . import alarm as logic
+from .alarm_runtime import AlarmError
+from .const import DOMAIN
+from .models import AccessUser, PinLockout
+
+_LOGGER = logging.getLogger(__name__)
+
+PAGE_URL = f"/{DOMAIN}/app/{{token}}"
+API_URL = f"/api/{DOMAIN}/app/{{token}}"
+PAGE_FILE = Path(__file__).parent / "www" / "alarm-app.html"
+
+# Errori sul token (link sbagliati) per indirizzo IP: dopo 10 in 10 minuti, stop per 10 minuti.
+BAD_LINK_LIMIT = 10
+BAD_LINK_WINDOW = 600
+
+MESSAGES = {
+    "alarm_wrong_code": "PIN errato.",
+    "pin_locked_out": "Troppi tentativi: riprova tra {seconds_left} secondi.",
+    "alarm_arm_not_allowed": "Non puoi inserire l'allarme.",
+    "alarm_disarm_not_allowed": "Non puoi disinserire l'allarme.",
+    "alarm_outside_schedule": "Non è il tuo orario.",
+    "disabled": "Accesso disattivato.",
+    "expired": "Il tuo accesso è scaduto.",
+    "not_yet_valid": "Il tuo accesso non è ancora valido.",
+    "uses_exhausted": "Hai usato tutti gli accessi.",
+    "alarm_mode_invalid": "Modalità non valida.",
+}
+
+DAY_NAMES = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"]
+
+
+def register_views(hass: HomeAssistant):
+    """Registra la pagina e l'API una sola volta."""
+    if hass.data.setdefault(DOMAIN, {}).get("_web_registered"):
+        return
+    hass.data[DOMAIN]["_web_registered"] = True
+    hass.http.register_view(AlarmAppPage())
+    hass.http.register_view(AlarmAppApi())
+
+
+def find_link(hass: HomeAssistant, token: str) -> Optional[Tuple[dict, AccessUser]]:
+    """Trova tastierino e utente del link (confronto a tempo costante sull'impronta)."""
+    if not token or len(token) < 20:
+        return None
+    for value in hass.data.get(DOMAIN, {}).values():
+        if not isinstance(value, dict) or "db" not in value or not value.get("alarm"):
+            continue
+        for user in value["db"].users.values():
+            if logic.token_matches(user.web_token_hash, token):
+                return value, user
+    return None
+
+
+def describe_window(user: AccessUser) -> str:
+    """Testo come "mar 09:00–12:00 · fino al 31/01/2027"."""
+    parts = []
+    if user.alarm_days:
+        parts.append(", ".join(DAY_NAMES[d] for d in sorted(user.alarm_days) if 0 <= d <= 6))
+    if user.alarm_time_from and user.alarm_time_to:
+        parts.append(f"{user.alarm_time_from}–{user.alarm_time_to}")
+    if user.valid_until:
+        try:
+            parts.append("fino al " + datetime.fromisoformat(user.valid_until).strftime("%d/%m/%Y %H:%M"))
+        except ValueError:
+            pass
+    return " · ".join(parts) or "sempre"
+
+
+def link_status(rt: dict, user: AccessUser) -> Dict[str, Any]:
+    """Cosa vede la pagina prima del PIN: niente PIN, niente altri utenti, niente sensori."""
+    runtime = rt["alarm"]
+    engine = runtime.engine
+    zones = logic.user_zones(user, runtime.config.zone_ids())
+    full = set(zones) >= set(runtime.config.zone_ids())
+    mine_armed = engine.is_armed() and any(z in engine.active_zones for z in zones) or engine.state == logic.ARMING
+    block_arm = logic.alarm_block_reason(user, logic.ACTION_ARM)
+    block_disarm = logic.alarm_block_reason(user, logic.ACTION_DISARM)
+    reason = block_arm if block_arm == block_disarm else ""
+    return {
+        "name": user.user_name,
+        "window": describe_window(user),
+        "zones": [runtime.zone_name(z) for z in zones],
+        "full": full,
+        "state": engine.state,
+        "armed": bool(mine_armed),
+        "can_arm": not block_arm,
+        "can_disarm": not block_disarm,
+        "blocked": MESSAGES.get(reason, "") if reason else "",
+        "modes": ["away", "night"] if full else ["away"],
+    }
+
+
+class _BadLinks:
+    """Conta i link sbagliati per IP (chi prova token a caso viene fermato)."""
+
+    def __init__(self):
+        self.hits: Dict[str, list] = {}
+
+    def blocked(self, ip: str, now: float) -> bool:
+        recent = [t for t in self.hits.get(ip, []) if now - t < BAD_LINK_WINDOW]
+        self.hits[ip] = recent
+        return len(recent) >= BAD_LINK_LIMIT
+
+    def add(self, ip: str, now: float):
+        self.hits.setdefault(ip, []).append(now)
+
+
+BAD_LINKS = _BadLinks()
+
+
+def _ip(request: web.Request) -> str:
+    return str(request.remote or "?")
+
+
+class AlarmAppPage(HomeAssistantView):
+    """La pagina (sempre la stessa; i dati arrivano dall'API dopo il caricamento)."""
+
+    url = PAGE_URL
+    name = f"{DOMAIN}:app_page"
+    requires_auth = False
+
+    async def get(self, request: web.Request, token: str) -> web.Response:
+        html = await request.app["hass"].async_add_executor_job(PAGE_FILE.read_text, "utf-8")
+        return web.Response(text=html, content_type="text/html", headers={
+            "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer",
+            "X-Frame-Options": "DENY",
+            "X-Content-Type-Options": "nosniff",
+        })
+
+
+class AlarmAppApi(HomeAssistantView):
+    """GET: stato per quel link. POST {pin, action, mode}: inserisce o disinserisce."""
+
+    url = API_URL
+    name = f"{DOMAIN}:app_api"
+    requires_auth = False
+
+    def _lookup(self, request: web.Request, token: str):
+        hass = request.app["hass"]
+        now = time.time()
+        ip = _ip(request)
+        if BAD_LINKS.blocked(ip, now):
+            return None, self.json({"ok": False, "error": "Troppi tentativi da questo indirizzo."}, status_code=429)
+        found = find_link(hass, token)
+        if not found:
+            BAD_LINKS.add(ip, now)
+            return None, self.json({"ok": False, "error": "Link non valido o revocato."}, status_code=404)
+        return found, None
+
+    async def get(self, request: web.Request, token: str) -> web.Response:
+        found, error = self._lookup(request, token)
+        if error:
+            return error
+        rt, user = found
+        return self.json({"ok": True, **link_status(rt, user)}, headers={"Cache-Control": "no-store"})
+
+    async def post(self, request: web.Request, token: str) -> web.Response:
+        found, error = self._lookup(request, token)
+        if error:
+            return error
+        rt, user = found
+        try:
+            body = await request.json()
+        except ValueError:
+            return self.json({"ok": False, "error": "Richiesta non valida."}, status_code=400)
+        action = body.get("action")
+        mode = body.get("mode", "away")
+        pin = str(body.get("pin", "") or "")
+        if action not in (logic.ACTION_ARM, logic.ACTION_DISARM) or mode not in logic.MODES:
+            return self.json({"ok": False, "error": "Richiesta non valida."}, status_code=400)
+        runtime = rt["alarm"]
+        lockouts: Dict[str, PinLockout] = rt.setdefault("web_lockouts", {})
+        lockout = lockouts.setdefault(user.user_id, PinLockout())
+        now = time.time()
+        if lockout.locked(now):
+            return self.json({"ok": False, "error": MESSAGES["pin_locked_out"].format(seconds_left=lockout.seconds_left(now))},
+                             status_code=429)
+        # Il PIN deve essere proprio quello dell'utente del link (non di un altro utente).
+        if not user._pin_matches(pin):
+            lockout.record_failure(now)
+            hass = request.app["hass"]
+            hass.bus.async_fire("rfid_access_denied", {"device_id": rt["device_id"], "reason": "app_wrong_pin",
+                                                        "user_id": user.user_id})
+            if lockout.locked(now):
+                return self.json({"ok": False, "error": MESSAGES["pin_locked_out"].format(
+                    seconds_left=lockout.seconds_left(now))}, status_code=429)
+            return self.json({"ok": False, "error": MESSAGES["alarm_wrong_code"]}, status_code=403)
+        lockout.reset()
+        reason = logic.alarm_block_reason(user, action)
+        if reason:
+            return self.json({"ok": False, "error": MESSAGES.get(reason, reason)}, status_code=403)
+        try:
+            await runtime.user_command(user, action, mode, source="web app")
+        except AlarmError as err:
+            return self.json({"ok": False, "error": MESSAGES.get(err.key, err.key)}, status_code=400)
+        status = link_status(rt, user)
+        status["message"] = ("Fatto: allarme inserito." if action == logic.ACTION_ARM
+                             else "Fatto: allarme disinserito.")
+        return self.json({"ok": True, **status})

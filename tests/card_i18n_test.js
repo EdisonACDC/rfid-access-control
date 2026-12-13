@@ -39,6 +39,10 @@ const sandbox = {
   document: { createElement: () => new FakeElement() },
   CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options && options.detail; } },
   Intl,
+  setTimeout: () => 0,
+  clearTimeout: () => undefined,
+  setInterval: () => 0,
+  clearInterval: () => undefined,
   console,
 };
 sandbox.window = sandbox;
@@ -170,6 +174,58 @@ check('le ore usano la lingua scelta, non il formato del browser', () => {
 check('l\'editor visuale è registrato e collegato alla card', () => {
   assert.strictEqual(typeof RFIDAccessControlCard.getConfigElement, 'function');
   assert.strictEqual(typeof RFIDAccessControlCard.getStubConfig, 'function');
+});
+
+// ---------------------------------------------------------------- modulo allarme
+function alarmCard(language, alarmState = 'disarmed') {
+  const card = new RFIDAccessControlCard();
+  card.setConfig({ entity: 'sensor.rfid_users_porta' });
+  const hass = hassFor(language, {
+    alarm_entity: 'alarm_control_panel.allarme_porta',
+    users: [{ user_id: 'mario', user_name: 'Mario', enabled: true, has_pin: true, alarm_arm: true, alarm_disarm: true,
+      alarm_zones: ['garage'], alarm_days: [1], alarm_time_from: '09:00', alarm_time_to: '12:00', has_web_link: true }],
+  });
+  hass.states['alarm_control_panel.allarme_porta'] = {
+    state: alarmState,
+    attributes: {
+      zones: [{ id: 'garage', name: 'Garage' }, { id: 'piano_terra', name: 'Piano terra' }],
+      active_zones: alarmState === 'disarmed' ? [] : ['piano_terra'], changed_by: 'Adrian', mode: 'away',
+      patrol_problems: [{ entity_id: 'binary_sensor.bagno', problem: 'silent', hours: 4 }],
+      sensors: [{ entity_id: 'binary_sensor.bagno', name: 'Finestra <bagno>', zone: 'piano_terra', kind: 'contact',
+        modes: ['away', 'night'], entry_delay: false, trigger_on_close: true, last_seen: 0 }],
+      open_sensors: [],
+    },
+  };
+  card._hass = hass;
+  return card;
+}
+
+check('la Home mostra il blocco allarme in tutte le lingue', () => {
+  assert.ok(alarmCard('it')._homeHtml().includes('Fuori casa'));
+  assert.ok(alarmCard('de')._homeHtml().includes('Abwesend'));
+  assert.ok(alarmCard('en')._homeHtml().includes('Sensors and zones'));
+  assert.ok(alarmCard('it', 'armed_away')._homeHtml().includes('Disinserisci'));
+});
+
+check('senza modulo allarme la Home non cambia', () => {
+  const html = homeFor('it');
+  assert.ok(!html.includes('Sensori e zone'));
+});
+
+check('le schermate dell\'allarme si disegnano e scappano i nomi', () => {
+  for (const lang of ['en', 'it', 'de']) {
+    const card = alarmCard(lang);
+    card._pin = '12';
+    card._alarmTarget = 'night';
+    assert.ok(card._alarmPinHtml().includes('data-act="alarm-key"'));
+    const sensors = card._alarmSensorsHtml();
+    assert.ok(sensors.includes('Finestra &lt;bagno&gt;'), 'nome non scappato');
+    assert.ok(!sensors.includes('<bagno>'));
+    card._alarmOpenUser('mario');
+    const user = card._alarmUserHtml();
+    assert.ok(user.includes('data-act="alarm-lcreate"'));
+    assert.ok(card._alarmUserTags(card._users()[0]).join('').includes('Garage'));
+  }
 });
 
 if (failures.length) {

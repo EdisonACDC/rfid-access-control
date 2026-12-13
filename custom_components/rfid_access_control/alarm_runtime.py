@@ -1,0 +1,571 @@
+"""Modulo allarme collegato a Home Assistant.
+
+La logica sta in alarm.py; qui ci sono solo gli ascoltatori dei sensori, i tempi,
+le sirene, le notifiche con la foto, la conferma IA e la ronda.
+
+Regola di sicurezza: niente di quello che non è essenziale (notifiche, IA, luci)
+può impedire alla sirena di partire. Ogni chiamata esterna è protetta da try/except.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from datetime import datetime, timedelta
+from typing import Any, Dict, List, Optional
+
+from homeassistant.core import Context, Event, HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import (
+    async_call_later,
+    async_track_state_change_event,
+    async_track_time_interval,
+)
+
+from . import alarm as logic
+from .models import AccessUser, PinLockout
+
+_LOGGER = logging.getLogger(__name__)
+
+EVENT_ALARM_STATE = "rfid_alarm_state"
+EVENT_ALARM_TRIGGERED = "rfid_alarm_triggered"
+EVENT_ALARM_NEW_SENSOR = "rfid_alarm_new_sensor"
+PATROL_EVERY = timedelta(minutes=30)
+NOTIFY_ACTION_DISARM = "RFID_ALARM_DISARM"
+NOTIFY_ACTION_SIREN_OFF = "RFID_ALARM_SIREN_OFF"
+
+AI_INSTRUCTIONS = (
+    "Questa è l'immagine di una telecamera di sicurezza di una casa. "
+    "C'è almeno una persona (un essere umano) nell'immagine? Animali, ombre, "
+    "veicoli vuoti e riflessi NON sono persone. Rispondi con person=true solo se "
+    "sei ragionevolmente sicuro che ci sia una persona, e descrivi la scena in breve."
+)
+
+
+class AlarmError(Exception):
+    """Errore da mostrare all'utente: key è la chiave di traduzione."""
+
+    def __init__(self, key: str, **placeholders):
+        super().__init__(key)
+        self.key = key
+        self.placeholders = placeholders
+
+
+class AlarmRuntime:
+    """Il modulo allarme di un tastierino (config entry)."""
+
+    def __init__(self, hass: HomeAssistant, rt: dict, save_cb):
+        self.hass = hass
+        self.rt = rt
+        self.db = rt["db"]
+        self._save_cb = save_cb
+        self.config = logic.AlarmConfig.from_dict(self.db.alarm)
+        self.engine = logic.AlarmEngine(self.config)
+        self.engine.restore(self.db.alarm_state)
+        self.lockout = PinLockout()
+        self.entity = None
+        self.patrol_problems: List[Dict[str, Any]] = []
+        self._reported: set = set()
+        self.last_open: List[str] = []
+        self.last_ai: Dict[str, Any] = {}
+        self._unsubs: list = []
+        self._timer = None
+        self._siren_timer = None
+        self._camera_busy: Dict[str, float] = {}
+
+    # ------------------------------------------------------------------ avvio e fermata
+
+    async def async_start(self):
+        self._listen()
+        self._unsubs.append(async_track_time_interval(self.hass, self._patrol_tick, PATROL_EVERY))
+        self._unsubs.append(self.hass.bus.async_listen("mobile_app_notification_action", self._on_notify_action))
+        self._unsubs.append(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._on_registry))
+        self._schedule()
+
+    def _listen(self):
+        entities = [s.entity_id for s in self.config.sensors] + [c.person_entity for c in self.config.cameras]
+        if entities:
+            self._unsubs.append(async_track_state_change_event(self.hass, entities, self._on_state))
+
+    async def async_stop(self):
+        for unsub in self._unsubs:
+            unsub()
+        self._unsubs = []
+        for timer in (self._timer, self._siren_timer):
+            if timer:
+                timer()
+        self._timer = self._siren_timer = None
+
+    async def async_reload_config(self):
+        """La configurazione è cambiata (servizi): si salvano i dati e si riascoltano i sensori."""
+        self.db.alarm = self.config.to_dict()
+        await self._save()
+        for unsub in self._unsubs:
+            unsub()
+        self._unsubs = []
+        await self.async_start()
+        self._write()
+
+    # ------------------------------------------------------------------ comandi
+
+    async def arm(self, mode: str, by: str, zones: Optional[List[str]] = None) -> Dict[str, Any]:
+        """Inserisce (tutto o alcune zone). Restituisce sensori aperti e problemi della ronda."""
+        now = time.time()
+        was_disarmed = self.engine.state == logic.DISARMED
+        try:
+            active = self.engine.arm(mode, now, zones=zones, by=by)
+        except ValueError as error:
+            raise AlarmError(str(error)) from error
+        self.last_open = logic.open_sensors(self.config, self._states(), active, mode)
+        self.patrol_problems = self._run_patrol()
+        await self._save_state()
+        self._schedule()
+        self._write()
+        self._fire_state(by)
+        what = self._mode_label(mode) if was_disarmed else self._zones_label(zones or [])
+        lines = [f"Inserito da {by}: {what}."]
+        if was_disarmed and self.config.settings.exit_delay:
+            lines.append(f"Hai {self.config.settings.exit_delay} s per uscire.")
+        if self.last_open:
+            lines.append("Aperti: " + ", ".join(self._name(e) for e in self.last_open)
+                         + " (se cambiano stato scatta l'allarme).")
+        bad = [p for p in self.patrol_problems if self._sensor_in(p["entity_id"], active)]
+        if bad:
+            lines.append("Non rispondono: " + ", ".join(self._name(p["entity_id"]) for p in bad) + ".")
+        await self._notify("Allarme inserito", " ".join(lines), tag="rfid_alarm_state")
+        return {"open_sensors": self.last_open, "problems": bad, "active_zones": active}
+
+    async def disarm(self, by: str, zones: Optional[List[str]] = None) -> bool:
+        was_triggered = self.engine.state == logic.TRIGGERED
+        all_off = self.engine.disarm(time.time(), zones=zones, by=by)
+        await self._save_state()
+        self._schedule()
+        if all_off or self.engine.state != logic.TRIGGERED:
+            await self._sirens_off()
+        self._write()
+        self._fire_state(by)
+        text = f"Disinserito da {by}." if all_off else f"{by} ha disinserito: {self._zones_label(zones or [])}."
+        if was_triggered:
+            text += " L'allarme era scattato."
+        await self._notify("Allarme disinserito" if all_off else "Zona disinserita", text, tag="rfid_alarm_state")
+        return all_off
+
+    async def code_command(self, code: str, action: str, mode: str = logic.MODE_AWAY, source: str = "") -> Dict[str, Any]:
+        """Un PIN (tastierino virtuale, web app o pannello HA) chiede di inserire o disinserire."""
+        user = self.check_code(code, action)
+        return await self.user_command(user, action, mode, source)
+
+    def check_code(self, code: str, action: str) -> AccessUser:
+        """Trova l'utente del PIN applicando il blocco dopo 5 errori, poi controlla i permessi."""
+        now = time.time()
+        code = str(code or "").strip()
+        if self.lockout.locked(now):
+            raise AlarmError("pin_locked_out", seconds_left=self.lockout.seconds_left(now))
+        user = self.db.find_user_by_credentials(pin=code) if code else None
+        if not user:
+            self.lockout.record_failure(now)
+            self.hass.bus.async_fire("rfid_access_denied", {
+                "device_id": self.rt["device_id"], "reason": "alarm_wrong_code",
+            })
+            if self.lockout.locked(now):
+                raise AlarmError("pin_locked_out", seconds_left=self.lockout.seconds_left(now))
+            raise AlarmError("alarm_wrong_code")
+        self.lockout.reset()
+        reason = logic.alarm_block_reason(user, action)
+        if reason:
+            raise AlarmError(reason)
+        return user
+
+    async def user_command(self, user: AccessUser, action: str, mode: str, source: str) -> Dict[str, Any]:
+        """Esegue il comando di un utente già verificato, limitato alle sue zone."""
+        zones = logic.user_zones(user, self.config.zone_ids())
+        full = set(zones) >= set(self.config.zone_ids())
+        by = user.user_name + (f" ({source})" if source else "")
+        user.record_access()
+        if action == logic.ACTION_DISARM:
+            all_off = await self.disarm(by, None if full else zones)
+            result = {"state": self.engine.state, "all_disarmed": all_off}
+        else:
+            if not full and self.engine.state == logic.DISARMED:
+                result = await self.arm(mode, by, zones=zones)
+            else:
+                result = await self.arm(mode, by, zones=None if full else zones)
+            result["state"] = self.engine.state
+        await self._save()
+        return result
+
+    # ------------------------------------------------------------------ eventi dei sensori
+
+    @callback
+    def _on_state(self, event: Event):
+        entity_id = event.data.get("entity_id", "")
+        old = event.data.get("old_state")
+        new = event.data.get("new_state")
+        if new is None:
+            return
+        old_value = old.state if old else "unknown"
+        if self.config.camera(entity_id):
+            if old_value in logic.OFF_STATES and new.state in logic.ON_STATES:
+                self.hass.async_create_task(self._camera_person(entity_id))
+            return
+        decision = self.engine.sensor_event(entity_id, old_value, new.state, time.time())
+        if decision.action == "ignore":
+            return
+        self.hass.async_create_task(self._after_decision(decision))
+
+    async def _after_decision(self, decision: logic.Decision):
+        name = self._name(decision.sensor)
+        if decision.action == "warn":
+            await self._notify("Allarme: sensore sparito",
+                               f"{name} non risponde più mentre l'allarme è inserito. Controlla batteria e Zigbee.",
+                               tag=f"rfid_alarm_missing_{decision.sensor}")
+            return
+        await self._save_state()
+        self._schedule()
+        self._write()
+        if decision.action == "pending":
+            await self._notify("Allarme: ingresso",
+                               f"{name} aperta. Disinserisci entro {self.config.settings.entry_delay} s.",
+                               tag="rfid_alarm_pending", time_sensitive=True)
+            return
+        verb = {"opened": "aperta", "closed": "chiusa", "motion": "movimento"}.get(decision.reason, decision.reason)
+        await self._alarm_triggered(f"{name}: {verb}", decision.sensor)
+
+    async def _camera_person(self, person_entity: str):
+        """Persona vista: foto subito, poi (se impostata) conferma IA, poi sirena."""
+        camera = self.engine.camera_applies(person_entity)
+        if not camera:
+            return
+        now = time.time()
+        # Una telecamera non deve mandare dieci notifiche in un minuto
+        if now - self._camera_busy.get(person_entity, 0) < 30:
+            return
+        self._camera_busy[person_entity] = now
+        label = camera.name or self._name(person_entity)
+        ai_entity = self.config.settings.ai_task_entity
+        await self._notify(
+            f"Persona · {label}",
+            "Allarme inserito. " + ("Verifica IA in corso…" if ai_entity else "Sirena in attivazione."),
+            camera=camera.camera_entity, tag=f"rfid_alarm_cam_{person_entity}", time_sensitive=True,
+        )
+        if not ai_entity or not camera.camera_entity:
+            await self._camera_trigger(camera, label, "")
+            return
+        verdict = await self._ask_ai(ai_entity, camera.camera_entity)
+        self.last_ai = {"camera": camera.camera_entity, "time": datetime.now().isoformat(timespec="seconds"), **verdict}
+        self._write()
+        if verdict["result"] == "no_person":
+            await self._notify(f"IA: nessuna persona · {label}",
+                               (verdict.get("description") or "Falso allarme.") + " Sirena non attivata.",
+                               camera=camera.camera_entity, tag=f"rfid_alarm_cam_{person_entity}")
+            return
+        if verdict["result"] == "error":
+            note = "IA non disponibile: ci si è fidati della telecamera."
+        else:
+            note = "IA: persona confermata. " + (verdict.get("description") or "")
+        await self._camera_trigger(camera, label, note)
+
+    async def _camera_trigger(self, camera: logic.AlarmCamera, label: str, note: str):
+        if not self.engine.camera_applies(camera.person_entity):
+            return  # disinserito nel frattempo
+        if self.engine.state != logic.TRIGGERED:
+            self.engine.trigger(camera.person_entity, time.time())
+            await self._save_state()
+            self._schedule()
+            self._write()
+        await self._alarm_triggered(f"Persona · {label}. {note}".strip(), camera.person_entity, camera.camera_entity)
+
+    async def _ask_ai(self, ai_entity: str, camera_entity: str) -> Dict[str, Any]:
+        """Chiede all'IA se nella foto c'è una persona. Mai più di ai_timeout secondi."""
+        data = {
+            "task_name": "Allarme: persona o animale",
+            "entity_id": ai_entity,
+            "instructions": AI_INSTRUCTIONS,
+            "structure": {
+                "person": {"description": "true se c'è almeno una persona", "required": True, "selector": {"boolean": {}}},
+                "description": {"description": "Scena in meno di 120 caratteri, in italiano", "selector": {"text": {}}},
+            },
+            "attachments": [{"media_content_id": f"media-source://camera/{camera_entity}", "media_content_type": "image/jpeg"}],
+        }
+        try:
+            response = await asyncio.wait_for(
+                self.hass.services.async_call("ai_task", "generate_data", data, blocking=True,
+                                              return_response=True, context=Context()),
+                timeout=self.config.settings.ai_timeout,
+            )
+            answer = (response or {}).get("data") or {}
+            if not isinstance(answer, dict) or "person" not in answer:
+                raise ValueError("risposta senza campo person")
+            person = answer["person"]
+            if isinstance(person, str):
+                person = person.strip().lower() in ("true", "yes", "si", "sì", "1")
+            return {"result": "person" if person else "no_person", "description": str(answer.get("description", ""))[:200]}
+        except Exception as error:  # timeout, servizio assente, budget finito...
+            _LOGGER.warning("Allarme: conferma IA non riuscita (%s), si usa la telecamera", error)
+            return {"result": "error", "description": ""}
+
+    async def _alarm_triggered(self, reason: str, source: str, camera_entity: str = ""):
+        """Sirene e luci prima di tutto, poi la notifica critica."""
+        _LOGGER.warning("ALLARME SCATTATO: %s", reason)
+        self.hass.bus.async_fire(EVENT_ALARM_TRIGGERED, {
+            "device_id": self.rt["device_id"], "reason": reason, "source": source,
+        })
+        await self._sirens_on()
+        if not camera_entity:
+            sensor = self.config.sensor(source)
+            camera_entity = self._camera_for_zone(sensor.zone if sensor else "")
+        await self._notify("ALLARME", reason, camera=camera_entity, critical=True, tag="rfid_alarm_triggered")
+
+    # ------------------------------------------------------------------ tempi
+
+    def _schedule(self):
+        if self._timer:
+            self._timer()
+            self._timer = None
+        due = self.engine.arming_until or self.engine.pending_until
+        if self.engine.state in (logic.ARMING, logic.PENDING) and due:
+            self._timer = async_call_later(self.hass, max(0.0, due - time.time()) + 0.05, self._tick)
+
+    @callback
+    def _tick(self, _now=None):
+        self._timer = None
+        change = self.engine.tick(time.time())
+        if change:
+            self.hass.async_create_task(self._after_tick(change))
+        else:
+            self._schedule()
+
+    async def _after_tick(self, change: str):
+        await self._save_state()
+        self._write()
+        self._fire_state("")
+        if change == "triggered":
+            sensor = self.engine.triggered_by
+            await self._alarm_triggered(f"{self._name(sensor)}: nessun disinserimento in tempo", sensor)
+
+    # ------------------------------------------------------------------ sirene e luci
+
+    async def _sirens_on(self):
+        settings = self.config.settings
+        for entity_id in settings.sirens:
+            domain = entity_id.split(".")[0]
+            service = {"siren": "turn_on", "switch": "turn_on", "light": "turn_on"}.get(domain)
+            if service:
+                await self._call(domain, service, {"entity_id": entity_id})
+        for entity_id in settings.lights:
+            await self._call(entity_id.split(".")[0], "turn_on", {"entity_id": entity_id})
+        if self._siren_timer:
+            self._siren_timer()
+        self._siren_timer = async_call_later(
+            self.hass, settings.siren_seconds, lambda _now: self.hass.async_create_task(self._sirens_off()))
+
+    async def _sirens_off(self):
+        if self._siren_timer:
+            self._siren_timer()
+            self._siren_timer = None
+        for entity_id in self.config.settings.sirens:
+            domain = entity_id.split(".")[0]
+            if domain in ("siren", "switch", "light"):
+                await self._call(domain, "turn_off", {"entity_id": entity_id})
+
+    async def silence(self, by: str):
+        """Ferma la sirena lasciando l'allarme com'è."""
+        await self._sirens_off()
+        await self._notify("Sirena fermata", f"Sirena fermata da {by}. L'allarme resta inserito.", tag="rfid_alarm_state")
+
+    async def _call(self, domain: str, service: str, data: dict):
+        try:
+            await self.hass.services.async_call(domain, service, data, blocking=False, context=Context())
+        except Exception as error:
+            _LOGGER.error("Allarme: %s.%s non riuscito: %s", domain, service, error)
+
+    # ------------------------------------------------------------------ notifiche
+
+    async def _notify(self, title: str, message: str, camera: str = "", critical: bool = False,
+                      tag: str = "", time_sensitive: bool = False):
+        """Notifica a tutti i telefoni scelti. Con la telecamera allega la foto (app Companion)."""
+        data: Dict[str, Any] = {}
+        if tag:
+            data["tag"] = tag
+        if camera:
+            data["image"] = f"/api/camera_proxy/{camera}"
+            data["entity_id"] = camera
+        if critical or time_sensitive:
+            data["actions"] = [
+                {"action": f"{NOTIFY_ACTION_DISARM}_{self.rt['entry_id']}", "title": "Disinserisci",
+                 "authenticationRequired": True, "destructive": True},
+                {"action": f"{NOTIFY_ACTION_SIREN_OFF}_{self.rt['entry_id']}", "title": "Ferma sirena",
+                 "authenticationRequired": True},
+            ]
+        if critical:
+            data["push"] = {"interruption-level": "critical", "sound": {"name": "default", "critical": 1, "volume": 1.0}}
+            data["ttl"] = 0
+            data["priority"] = "high"
+            data["channel"] = "alarm_stream"
+        elif time_sensitive:
+            data["push"] = {"interruption-level": "time-sensitive"}
+            data["ttl"] = 0
+            data["priority"] = "high"
+        for target in self.config.settings.notify:
+            service = target.split(".", 1)[1] if target.startswith("notify.") else target
+            try:
+                await self.hass.services.async_call(
+                    "notify", service, {"title": title, "message": message, "data": data},
+                    blocking=False, context=Context())
+            except Exception as error:
+                _LOGGER.error("Allarme: notifica a %s non riuscita: %s", target, error)
+
+    async def _on_notify_action(self, event: Event):
+        action = str(event.data.get("action", ""))
+        entry_id = self.rt["entry_id"]
+        if action == f"{NOTIFY_ACTION_DISARM}_{entry_id}":
+            await self.disarm("notifica sul telefono")
+        elif action == f"{NOTIFY_ACTION_SIREN_OFF}_{entry_id}":
+            await self.silence("notifica sul telefono")
+
+    # ------------------------------------------------------------------ ronda
+
+    def _run_patrol(self) -> List[Dict[str, Any]]:
+        return logic.patrol(self.config, self._seen(), self._states(), time.time())
+
+    async def _patrol_tick(self, _now=None):
+        self.patrol_problems = self._run_patrol()
+        current = {(p["entity_id"], p["problem"]) for p in self.patrol_problems}
+        new = [p for p in self.patrol_problems if (p["entity_id"], p["problem"]) not in self._reported]
+        self._reported = current
+        self._write()
+        if new:
+            text = "; ".join(
+                f"{self._name(p['entity_id'])}: " + ("non disponibile" if p["problem"] == "missing"
+                                                     else f"nessun segnale da {p['hours']} h")
+                for p in new)
+            await self._notify("Ronda sensori", text, tag="rfid_alarm_patrol")
+
+    def _seen(self) -> Dict[str, Optional[float]]:
+        """Ultimo segno di vita di ogni sensore: il più recente tra le entità del suo dispositivo.
+
+        Un sensore porta può non cambiare per giorni, ma Zigbee2MQTT aggiorna batteria e
+        qualità del segnale: se il dispositivo parla, il sensore c'è davvero.
+        """
+        registry = er.async_get(self.hass)
+        seen: Dict[str, Optional[float]] = {}
+        for sensor in self.config.sensors:
+            entities = [sensor.entity_id]
+            entry = registry.async_get(sensor.entity_id)
+            if entry and entry.device_id:
+                entities = [e.entity_id for e in er.async_entries_for_device(registry, entry.device_id)]
+            latest = None
+            for entity_id in entities:
+                state = self.hass.states.get(entity_id)
+                if state is None or state.state in logic.MISSING_STATES:
+                    continue
+                stamp = getattr(state, "last_reported", None) or state.last_updated
+                value = stamp.timestamp()
+                if entity_id.endswith("_last_seen"):
+                    try:
+                        value = datetime.fromisoformat(state.state).timestamp()
+                    except ValueError:
+                        pass
+                latest = value if latest is None else max(latest, value)
+            seen[sensor.entity_id] = latest
+        return seen
+
+    # ------------------------------------------------------------------ sensori nuovi
+
+    @callback
+    def _on_registry(self, event: Event):
+        if event.data.get("action") != "create":
+            return
+        entity_id = event.data.get("entity_id", "")
+        if not entity_id.startswith("binary_sensor."):
+            return
+        # La classe arriva con il primo stato: si guarda tra qualche secondo.
+        async_call_later(self.hass, 5, lambda _now: self.hass.async_create_task(self._check_new(entity_id)))
+
+    async def _check_new(self, entity_id: str):
+        found = [s for s in self.discover() if s["entity_id"] == entity_id]
+        if not found:
+            return
+        item = found[0]
+        self.hass.bus.async_fire(EVENT_ALARM_NEW_SENSOR, {"device_id": self.rt["device_id"], **item})
+        await self._notify("Nuovo sensore trovato",
+                           f"{item['name']} ({'contatto' if item['kind'] == 'contact' else 'movimento'}): "
+                           "aggiungilo a una zona dalla card Controllo Accessi.", tag="rfid_alarm_new")
+
+    def discover(self) -> List[Dict[str, Any]]:
+        """binary_sensor porta/finestra/movimento non ancora nell'allarme."""
+        used = {s.entity_id for s in self.config.sensors}
+        found = []
+        for state in self.hass.states.async_all("binary_sensor"):
+            if state.entity_id in used:
+                continue
+            kind = logic.suggest_kind(str(state.attributes.get("device_class", "")))
+            if not kind:
+                continue
+            found.append({
+                "entity_id": state.entity_id,
+                "name": state.attributes.get("friendly_name", state.entity_id),
+                "kind": kind,
+                "device_class": state.attributes.get("device_class"),
+                "state": state.state,
+            })
+        return sorted(found, key=lambda item: item["name"])
+
+    # ------------------------------------------------------------------ utilità
+
+    def _states(self) -> Dict[str, str]:
+        out = {}
+        for sensor in self.config.sensors:
+            state = self.hass.states.get(sensor.entity_id)
+            out[sensor.entity_id] = state.state if state else "unavailable"
+        return out
+
+    def _name(self, entity_id: str) -> str:
+        sensor = self.config.sensor(entity_id)
+        if sensor and sensor.name:
+            return sensor.name
+        camera = self.config.camera(entity_id)
+        if camera and camera.name:
+            return camera.name
+        state = self.hass.states.get(entity_id)
+        if state:
+            return state.attributes.get("friendly_name", entity_id)
+        return entity_id
+
+    def _sensor_in(self, entity_id: str, zones: List[str]) -> bool:
+        sensor = self.config.sensor(entity_id)
+        return bool(sensor and sensor.zone in zones)
+
+    def _camera_for_zone(self, zone: str) -> str:
+        for camera in self.config.cameras:
+            if camera.zone == zone and camera.camera_entity:
+                return camera.camera_entity
+        return next((c.camera_entity for c in self.config.cameras if c.camera_entity), "")
+
+    def zone_name(self, zone_id: str) -> str:
+        return next((z["name"] for z in self.config.settings.zones if z["id"] == zone_id), zone_id)
+
+    def _zones_label(self, zones: List[str]) -> str:
+        return ", ".join(self.zone_name(z) for z in zones) or "tutte le zone"
+
+    @staticmethod
+    def _mode_label(mode: str) -> str:
+        return {"away": "Fuori casa", "night": "Notte"}.get(mode, mode)
+
+    def _fire_state(self, by: str):
+        self.hass.bus.async_fire(EVENT_ALARM_STATE, {
+            "device_id": self.rt["device_id"], "state": self.engine.state,
+            "active_zones": list(self.engine.active_zones), "changed_by": by or self.engine.changed_by,
+        })
+
+    def _write(self):
+        if self.entity is not None and self.entity.hass is not None:
+            self.entity.async_write_ha_state()
+
+    async def _save_state(self):
+        self.db.alarm_state = self.engine.snapshot()
+        await self._save()
+
+    async def _save(self):
+        await self._save_cb()
+

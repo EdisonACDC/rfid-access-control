@@ -302,7 +302,7 @@ class IntegrationTest(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(await integ.async_setup(self.hass, {}))
         self.assertEqual(failing.await_count, 1)
         self.assertTrue(any(
-            "/rfid_access_control/rfid-access-control-card.js?v=1.4.1" in line for line in logs.output
+            f"/rfid_access_control/rfid-access-control-card.js?v={integ.VERSION}" in line for line in logs.output
         ))
         # L'integrazione è comunque operativa: i servizi rispondono.
         await self.set_pins()
@@ -674,7 +674,7 @@ class IntegrationTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(form["type"], "form")
         saved = await flow.async_step_init({"mqtt_topic": "zigbee2mqtt/nuovo", "tamper_delay": 5})
         self.assertEqual(saved["type"], "create_entry")
-        self.assertEqual(saved["data"], {"mqtt_topic": "zigbee2mqtt/nuovo", "tamper_delay": 5})
+        self.assertEqual(saved["data"], {"mqtt_topic": "zigbee2mqtt/nuovo", "tamper_delay": 5, "alarm_enabled": False})
 
 
 if __name__ == "__main__":

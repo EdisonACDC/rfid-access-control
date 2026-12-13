@@ -27,10 +27,12 @@
         "description": "Topic MQTT e ritardo del coperchio. Dopo il salvataggio il tastierino si ricarica.",
         "data": {
           "mqtt_topic": "Topic MQTT",
-          "tamper_delay": "Ritardo coperchio (secondi, 0-60)"
+          "tamper_delay": "Ritardo coperchio (secondi, 0-60)",
+          "alarm_enabled": "Modulo allarme"
         },
         "data_description": {
-          "tamper_delay": "Il tastierino si blocca solo se il coperchio resta aperto più a lungo di questo ritardo. L'apertura viene comunque registrata nel log."
+          "tamper_delay": "Il tastierino si blocca solo se il coperchio resta aperto più a lungo di questo ritardo. L'apertura viene comunque registrata nel log.",
+          "alarm_enabled": "Aggiunge un pannello d'allarme con zone, sensori, web app per gli ospiti, telecamere e conferma IA. Gli utenti usano il loro PIN."
         }
       }
     },
@@ -364,6 +366,207 @@
           "name": "Attesa (secondi)"
         }
       }
+    },
+    "alarm_settings": {
+      "name": "Allarme: impostazioni",
+      "description": "Ritardi, sirene, luci, telefoni da avvisare, zone della notte, conferma IA e ronda.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "exit_delay": {
+          "name": "Tempo di uscita (s)"
+        },
+        "entry_delay": {
+          "name": "Tempo di ingresso (s)"
+        },
+        "siren_seconds": {
+          "name": "Durata sirena (s)"
+        },
+        "sirens": {
+          "name": "Sirene"
+        },
+        "lights": {
+          "name": "Luci da accendere"
+        },
+        "notify": {
+          "name": "Servizi di notifica"
+        },
+        "night_zones": {
+          "name": "Zone della notte"
+        },
+        "ai_task_entity": {
+          "name": "Entità AI Task"
+        },
+        "ai_timeout": {
+          "name": "Tempo massimo IA (s)"
+        },
+        "patrol_hours": {
+          "name": "Ronda: ore di silenzio"
+        },
+        "zones": {
+          "name": "Zone"
+        }
+      }
+    },
+    "alarm_set_sensor": {
+      "name": "Allarme: aggiungi o modifica sensore",
+      "description": "Aggiunge un sensore porta/finestra o volumetrico a una zona, con le sue regole.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "entity_id": {
+          "name": "Sensore"
+        },
+        "name": {
+          "name": "Nome"
+        },
+        "zone": {
+          "name": "Zona"
+        },
+        "kind": {
+          "name": "Tipo (contact o motion)"
+        },
+        "modes": {
+          "name": "Modalità"
+        },
+        "entry_delay": {
+          "name": "Ritardo d'ingresso"
+        },
+        "trigger_on_close": {
+          "name": "Scatta anche chiudendo"
+        }
+      }
+    },
+    "alarm_remove_sensor": {
+      "name": "Allarme: togli sensore",
+      "description": "Toglie un sensore dall'allarme.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "entity_id": {
+          "name": "Sensore"
+        }
+      }
+    },
+    "alarm_set_camera": {
+      "name": "Allarme: aggiungi o modifica telecamera",
+      "description": "Una persona vista dalla telecamera fa scattare l'allarme (con conferma IA facoltativa).",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "person_entity": {
+          "name": "Sensore persona"
+        },
+        "camera_entity": {
+          "name": "Telecamera (per la foto)"
+        },
+        "name": {
+          "name": "Nome"
+        },
+        "zone": {
+          "name": "Zona"
+        },
+        "modes": {
+          "name": "Modalità"
+        }
+      }
+    },
+    "alarm_remove_camera": {
+      "name": "Allarme: togli telecamera",
+      "description": "Toglie una telecamera dall'allarme.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "person_entity": {
+          "name": "Sensore persona"
+        }
+      }
+    },
+    "alarm_discover_sensors": {
+      "name": "Allarme: trova sensori",
+      "description": "Elenca i sensori porta, finestra e movimento non ancora nell'allarme.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        }
+      }
+    },
+    "alarm_patrol": {
+      "name": "Allarme: fai la ronda",
+      "description": "Controlla subito che ogni sensore ci sia davvero e restituisce i problemi.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        }
+      }
+    },
+    "alarm_set_user": {
+      "name": "Allarme: permessi utente",
+      "description": "Cosa può fare un utente o un ospite con l'allarme, su quali zone, giorni e orari.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "user_id": {
+          "name": "Identificativo utente"
+        },
+        "alarm_arm": {
+          "name": "Può inserire"
+        },
+        "alarm_disarm": {
+          "name": "Può disinserire"
+        },
+        "alarm_zones": {
+          "name": "Zone (vuoto = tutte)"
+        },
+        "alarm_days": {
+          "name": "Giorni 0-6 (vuoto = tutti)"
+        },
+        "alarm_time_from": {
+          "name": "Dalle (HH:MM)"
+        },
+        "alarm_time_to": {
+          "name": "Alle (HH:MM)"
+        }
+      }
+    },
+    "alarm_create_link": {
+      "name": "Allarme: crea link web app",
+      "description": "Crea il link personale (si vede solo ora). Il link vecchio smette di funzionare.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "user_id": {
+          "name": "Identificativo utente"
+        }
+      }
+    },
+    "alarm_revoke_link": {
+      "name": "Allarme: revoca link web app",
+      "description": "Il link dell'utente smette subito di funzionare.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "user_id": {
+          "name": "Identificativo utente"
+        }
+      }
+    },
+    "alarm_silence": {
+      "name": "Allarme: ferma sirena",
+      "description": "Ferma le sirene e lascia l'allarme com'è.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        }
+      }
     }
   },
   "exceptions": {
@@ -477,6 +680,63 @@
     },
     "unsupported_action_domain": {
       "message": "Dominio non ammesso per un'azione: {domain}. Usa automazioni, scene, script, serrature, luci, interruttori, tapparelle, allarmi o sirene."
+    },
+    "alarm_arm_not_allowed": {
+      "message": "Questo utente non può inserire l'allarme"
+    },
+    "alarm_disarm_not_allowed": {
+      "message": "Questo utente non può disinserire l'allarme"
+    },
+    "alarm_outside_schedule": {
+      "message": "Fuori dai giorni e dagli orari di questo utente"
+    },
+    "alarm_wrong_code": {
+      "message": "PIN errato"
+    },
+    "alarm_code_required": {
+      "message": "Inserisci un PIN per comandare l'allarme"
+    },
+    "alarm_mode_invalid": {
+      "message": "Modalità sconosciuta (usa away o night)"
+    },
+    "alarm_days_invalid": {
+      "message": "I giorni devono essere numeri da 0 (lunedì) a 6 (domenica)"
+    },
+    "alarm_time_invalid": {
+      "message": "Gli orari devono essere HH:MM e tutti e due impostati, o tutti e due vuoti"
+    },
+    "alarm_not_enabled": {
+      "message": "Il modulo allarme è spento per questo tastierino: attivalo nelle opzioni dell'integrazione"
+    },
+    "alarm_entity_invalid": {
+      "message": "{entity_id} non è un'entità {domain} valida"
+    },
+    "alarm_zone_unknown": {
+      "message": "Zona sconosciuta: {zone}"
+    },
+    "alarm_kind_invalid": {
+      "message": "Il tipo di sensore deve essere contact o motion"
+    },
+    "alarm_sensor_not_found": {
+      "message": "{entity_id} non fa parte dell'allarme"
+    },
+    "alarm_camera_not_found": {
+      "message": "{entity_id} non fa parte dell'allarme"
+    },
+    "alarm_link_needs_pin": {
+      "message": "La web app richiede un PIN: dai prima un PIN a questo utente"
+    },
+    "alarm_user_disabled": {
+      "message": "Questo utente è disattivato"
+    },
+    "alarm_user_not_yet_valid": {
+      "message": "L'accesso di questo utente non è ancora iniziato"
+    },
+    "alarm_user_expired": {
+      "message": "L'accesso di questo utente è scaduto"
+    },
+    "alarm_user_uses_exhausted": {
+      "message": "Questo utente ha usato tutti gli accessi"
     }
   }
 }

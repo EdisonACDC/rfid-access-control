@@ -27,10 +27,12 @@
         "description": "MQTT-Topic und Verzögerung des Sabotagekontakts. Die Tastatur wird nach dem Speichern neu geladen.",
         "data": {
           "mqtt_topic": "MQTT-Topic",
-          "tamper_delay": "Verzögerung Sabotagekontakt (Sekunden, 0–60)"
+          "tamper_delay": "Verzögerung Sabotagekontakt (Sekunden, 0–60)",
+          "alarm_enabled": "Alarmmodul"
         },
         "data_description": {
-          "tamper_delay": "Die Tastatur sperrt nur, wenn das Gehäuse länger offen bleibt als diese Verzögerung. Das Öffnen wird immer protokolliert."
+          "tamper_delay": "Die Tastatur sperrt nur, wenn das Gehäuse länger offen bleibt als diese Verzögerung. Das Öffnen wird immer protokolliert.",
+          "alarm_enabled": "Fügt eine Alarmanlage mit Zonen, Sensoren, Gäste-Web-App, Kameras und KI-Prüfung hinzu. Benutzer verwenden ihre PIN."
         }
       }
     },
@@ -364,6 +366,207 @@
           "name": "Wartezeit (Sekunden)"
         }
       }
+    },
+    "alarm_settings": {
+      "name": "Alarm: Einstellungen",
+      "description": "Verzögerungen, Sirenen, Lichter, Telefone, Nachtzonen, KI-Prüfung und Rundgang.",
+      "fields": {
+        "device_id": {
+          "name": "Tastenfeld"
+        },
+        "exit_delay": {
+          "name": "Ausgangsverzögerung (s)"
+        },
+        "entry_delay": {
+          "name": "Eingangsverzögerung (s)"
+        },
+        "siren_seconds": {
+          "name": "Sirenendauer (s)"
+        },
+        "sirens": {
+          "name": "Sirenen"
+        },
+        "lights": {
+          "name": "Einzuschaltende Lichter"
+        },
+        "notify": {
+          "name": "Benachrichtigungsdienste"
+        },
+        "night_zones": {
+          "name": "Nachtzonen"
+        },
+        "ai_task_entity": {
+          "name": "KI-Aufgaben-Entität"
+        },
+        "ai_timeout": {
+          "name": "KI-Zeitlimit (s)"
+        },
+        "patrol_hours": {
+          "name": "Rundgang: Stunden ohne Signal"
+        },
+        "zones": {
+          "name": "Zonen"
+        }
+      }
+    },
+    "alarm_set_sensor": {
+      "name": "Alarm: Sensor hinzufügen oder ändern",
+      "description": "Fügt einen Tür-/Fenster- oder Bewegungssensor mit Regeln einer Zone hinzu.",
+      "fields": {
+        "device_id": {
+          "name": "Tastenfeld"
+        },
+        "entity_id": {
+          "name": "Sensor"
+        },
+        "name": {
+          "name": "Name"
+        },
+        "zone": {
+          "name": "Zone"
+        },
+        "kind": {
+          "name": "Typ (contact oder motion)"
+        },
+        "modes": {
+          "name": "Modi"
+        },
+        "entry_delay": {
+          "name": "Eingangsverzögerung"
+        },
+        "trigger_on_close": {
+          "name": "Auch beim Schließen auslösen"
+        }
+      }
+    },
+    "alarm_remove_sensor": {
+      "name": "Alarm: Sensor entfernen",
+      "description": "Entfernt einen Sensor aus der Alarmanlage.",
+      "fields": {
+        "device_id": {
+          "name": "Tastenfeld"
+        },
+        "entity_id": {
+          "name": "Sensor"
+        }
+      }
+    },
+    "alarm_set_camera": {
+      "name": "Alarm: Kamera hinzufügen oder ändern",
+      "description": "Eine von der Kamera erkannte Person löst aus (mit optionaler KI-Prüfung).",
+      "fields": {
+        "device_id": {
+          "name": "Tastenfeld"
+        },
+        "person_entity": {
+          "name": "Personensensor"
+        },
+        "camera_entity": {
+          "name": "Kamera (für das Foto)"
+        },
+        "name": {
+          "name": "Name"
+        },
+        "zone": {
+          "name": "Zone"
+        },
+        "modes": {
+          "name": "Modi"
+        }
+      }
+    },
+    "alarm_remove_camera": {
+      "name": "Alarm: Kamera entfernen",
+      "description": "Entfernt eine Kamera aus der Alarmanlage.",
+      "fields": {
+        "device_id": {
+          "name": "Tastenfeld"
+        },
+        "person_entity": {
+          "name": "Personensensor"
+        }
+      }
+    },
+    "alarm_discover_sensors": {
+      "name": "Alarm: Sensoren finden",
+      "description": "Listet Tür-, Fenster- und Bewegungssensoren, die noch nicht in der Alarmanlage sind.",
+      "fields": {
+        "device_id": {
+          "name": "Tastenfeld"
+        }
+      }
+    },
+    "alarm_patrol": {
+      "name": "Alarm: Rundgang",
+      "description": "Prüft sofort, ob jeder Sensor wirklich erreichbar ist.",
+      "fields": {
+        "device_id": {
+          "name": "Tastenfeld"
+        }
+      }
+    },
+    "alarm_set_user": {
+      "name": "Alarm: Benutzerrechte",
+      "description": "Was ein Benutzer oder Gast mit der Alarmanlage darf: Zonen, Tage, Zeiten.",
+      "fields": {
+        "device_id": {
+          "name": "Tastenfeld"
+        },
+        "user_id": {
+          "name": "Benutzer-ID"
+        },
+        "alarm_arm": {
+          "name": "Darf scharf schalten"
+        },
+        "alarm_disarm": {
+          "name": "Darf unscharf schalten"
+        },
+        "alarm_zones": {
+          "name": "Zonen (leer = alle)"
+        },
+        "alarm_days": {
+          "name": "Tage 0-6 (leer = alle)"
+        },
+        "alarm_time_from": {
+          "name": "Von (HH:MM)"
+        },
+        "alarm_time_to": {
+          "name": "Bis (HH:MM)"
+        }
+      }
+    },
+    "alarm_create_link": {
+      "name": "Alarm: Web-App-Link erstellen",
+      "description": "Erstellt den persönlichen Link (nur jetzt sichtbar). Ein alter Link wird ungültig.",
+      "fields": {
+        "device_id": {
+          "name": "Tastenfeld"
+        },
+        "user_id": {
+          "name": "Benutzer-ID"
+        }
+      }
+    },
+    "alarm_revoke_link": {
+      "name": "Alarm: Web-App-Link widerrufen",
+      "description": "Der Link des Benutzers funktioniert sofort nicht mehr.",
+      "fields": {
+        "device_id": {
+          "name": "Tastenfeld"
+        },
+        "user_id": {
+          "name": "Benutzer-ID"
+        }
+      }
+    },
+    "alarm_silence": {
+      "name": "Alarm: Sirene stoppen",
+      "description": "Stoppt die Sirenen, die Alarmanlage bleibt wie sie ist.",
+      "fields": {
+        "device_id": {
+          "name": "Tastenfeld"
+        }
+      }
     }
   },
   "exceptions": {
@@ -477,6 +680,63 @@
     },
     "unsupported_action_domain": {
       "message": "Bereich für eine Aktion nicht erlaubt: {domain}. Verwende Automationen, Szenen, Skripte, Schlösser, Lichter, Schalter, Abdeckungen, Alarmanlagen oder Sirenen."
+    },
+    "alarm_arm_not_allowed": {
+      "message": "Dieser Benutzer darf die Alarmanlage nicht scharf schalten"
+    },
+    "alarm_disarm_not_allowed": {
+      "message": "Dieser Benutzer darf die Alarmanlage nicht unscharf schalten"
+    },
+    "alarm_outside_schedule": {
+      "message": "Außerhalb der Tage und Zeiten dieses Benutzers"
+    },
+    "alarm_wrong_code": {
+      "message": "Falsche PIN"
+    },
+    "alarm_code_required": {
+      "message": "Gib eine PIN ein, um die Alarmanlage zu bedienen"
+    },
+    "alarm_mode_invalid": {
+      "message": "Unbekannter Modus (away oder night verwenden)"
+    },
+    "alarm_days_invalid": {
+      "message": "Tage müssen Zahlen von 0 (Montag) bis 6 (Sonntag) sein"
+    },
+    "alarm_time_invalid": {
+      "message": "Zeiten müssen HH:MM sein und beide gesetzt oder beide leer"
+    },
+    "alarm_not_enabled": {
+      "message": "Das Alarmmodul ist für dieses Tastenfeld aus: in den Optionen der Integration einschalten"
+    },
+    "alarm_entity_invalid": {
+      "message": "{entity_id} ist keine gültige {domain}-Entität"
+    },
+    "alarm_zone_unknown": {
+      "message": "Unbekannte Zone: {zone}"
+    },
+    "alarm_kind_invalid": {
+      "message": "Sensortyp muss contact oder motion sein"
+    },
+    "alarm_sensor_not_found": {
+      "message": "{entity_id} gehört nicht zur Alarmanlage"
+    },
+    "alarm_camera_not_found": {
+      "message": "{entity_id} gehört nicht zur Alarmanlage"
+    },
+    "alarm_link_needs_pin": {
+      "message": "Die Web-App braucht eine PIN: diesem Benutzer zuerst eine PIN geben"
+    },
+    "alarm_user_disabled": {
+      "message": "Dieser Benutzer ist deaktiviert"
+    },
+    "alarm_user_not_yet_valid": {
+      "message": "Der Zugang dieses Benutzers hat noch nicht begonnen"
+    },
+    "alarm_user_expired": {
+      "message": "Der Zugang dieses Benutzers ist abgelaufen"
+    },
+    "alarm_user_uses_exhausted": {
+      "message": "Dieser Benutzer hat alle Zugänge verbraucht"
     }
   }
 }
