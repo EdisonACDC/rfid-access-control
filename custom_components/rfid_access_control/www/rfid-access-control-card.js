@@ -1,6 +1,6 @@
 /*
  * RFID Access Control - card Lovelace
- * Versione 2.0.0b2
+ * Versione 2.0.0b3
  *
  * La card usa solo i servizi e gli attributi del sensore dell'integrazione.
  * I PIN non restano nella pagina: si digitano su un tastierino a schermo e
@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b2';
+const RFID_CARD_VERSION = '2.0.0b3';
 
 const RFID_CARD_CSS = `
 :host { display: block; }

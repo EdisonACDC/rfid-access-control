@@ -33,6 +33,8 @@ EVENT_ALARM_NEW_SENSOR = "rfid_alarm_new_sensor"
 PATROL_EVERY = timedelta(minutes=30)
 NOTIFY_ACTION_DISARM = "RFID_ALARM_DISARM"
 NOTIFY_ACTION_SIREN_OFF = "RFID_ALARM_SIREN_OFF"
+# Integrazioni i cui binary_sensor non sono sensori d'allarme (browser, pannelli)
+SKIP_PLATFORMS = ("browser_mod",)
 
 AI_INSTRUCTIONS = (
     "Questa è l'immagine di una telecamera di sicurezza di una casa. "
@@ -493,11 +495,23 @@ class AlarmRuntime:
                            "aggiungilo a una zona dalla card Controllo Accessi.", tag="rfid_alarm_new")
 
     def discover(self) -> List[Dict[str, Any]]:
-        """binary_sensor porta/finestra/movimento non ancora nell'allarme."""
-        used = {s.entity_id for s in self.config.sensors}
+        """binary_sensor porta/finestra/movimento non ancora nell'allarme.
+
+        Si saltano i sensori delle telecamere (movimento, persona, animale... di Reolink e simili:
+        le telecamere si aggiungono a parte) e quelli dei browser (browser_mod).
+        """
+        used = {s.entity_id for s in self.config.sensors} | {c.person_entity for c in self.config.cameras}
+        registry = er.async_get(self.hass)
+        camera_devices = {
+            entry.device_id for entry in registry.entities.values()
+            if entry.domain == "camera" and entry.device_id
+        }
         found = []
         for state in self.hass.states.async_all("binary_sensor"):
             if state.entity_id in used:
+                continue
+            entry = registry.async_get(state.entity_id)
+            if entry and (entry.platform in SKIP_PLATFORMS or (entry.device_id and entry.device_id in camera_devices)):
                 continue
             kind = logic.suggest_kind(str(state.attributes.get("device_class", "")))
             if not kind:
