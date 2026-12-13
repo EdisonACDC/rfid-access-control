@@ -452,3 +452,36 @@ async def test_web_app_zones_and_countdown(hass: HomeAssistant, mqtt_mock, hass_
     res = await client.post(api, json={"pin": "2580", "action": "arm", "zones": ["piano_terra"]})
     assert res.status == 400
     assert hass.states.get(PANEL).attributes["active_zones"] == ["esterno"]
+
+
+async def test_user_made_zones(hass: HomeAssistant, mqtt_mock) -> None:
+    """Le zone le crea l'utente: crea, rinomina, Notte, sposta sensori, elimina solo se vuota."""
+    await _setup(hass)
+    admin = await _configured(hass)
+    await _call(hass, "alarm_zone_save", {"name": "Interno", "night": False}, admin)
+    zones = hass.states.get(PANEL).attributes["zones"]
+    assert {"id": "interno", "name": "Interno"} in zones
+    assert "interno" not in hass.states.get(PANEL).attributes["night_zones"]
+    with pytest.raises(HomeAssistantError):
+        await _call(hass, "alarm_zone_save", {"name": "interno"}, admin)
+    await _call(hass, "alarm_zone_save", {"zone": "interno", "name": "Casa dentro", "night": True}, admin)
+    attrs = hass.states.get(PANEL).attributes
+    assert {"id": "interno", "name": "Casa dentro"} in attrs["zones"] and "interno" in attrs["night_zones"]
+    await _call(hass, "alarm_set_sensor", {"entity_id": KITCHEN, "zone": "interno"}, admin)
+    with pytest.raises(HomeAssistantError):
+        await _call(hass, "alarm_zone_remove", {"zone": "interno"}, admin)
+    await _call(hass, "alarm_set_user", {"user_id": "mario", "alarm_zones": ["garage", "interno"]}, admin)
+    await _call(hass, "alarm_set_sensor", {"entity_id": KITCHEN, "zone": "piano_terra"}, admin)
+    await _call(hass, "alarm_zone_remove", {"zone": "interno"}, admin)
+    assert all(z["id"] != "interno" for z in hass.states.get(PANEL).attributes["zones"])
+    mario = next(u for u in hass.states.get("sensor.rfid_users_casa").attributes["users"] if u["user_id"] == "mario")
+    assert mario["alarm_zones"] == ["garage"]
+
+
+async def test_cannot_delete_zone_while_armed(hass: HomeAssistant, mqtt_mock) -> None:
+    await _setup(hass)
+    admin = await _configured(hass)
+    await _call(hass, "alarm_zone_save", {"name": "Soffitta"}, admin)
+    await _panel(hass, "alarm_arm_away", code="4711")
+    with pytest.raises(HomeAssistantError):
+        await _call(hass, "alarm_zone_remove", {"zone": "soffitta"}, admin)

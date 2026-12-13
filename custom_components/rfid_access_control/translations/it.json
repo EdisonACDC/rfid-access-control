@@ -588,6 +588,36 @@
           "name": "PIN"
         }
       }
+    },
+    "alarm_zone_save": {
+      "name": "Allarme: crea o modifica una zona",
+      "description": "Senza zona ne crea una nuova; con la zona la rinomina o decide se la Notte la inserisce.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "zone": {
+          "name": "Zona (vuoto = nuova)"
+        },
+        "name": {
+          "name": "Nome"
+        },
+        "night": {
+          "name": "Inserita di notte"
+        }
+      }
+    },
+    "alarm_zone_remove": {
+      "name": "Allarme: elimina una zona",
+      "description": "Elimina una zona vuota (senza sensori né telecamere) con l'allarme disinserito.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "zone": {
+          "name": "Zona"
+        }
+      }
     }
   },
   "exceptions": {
@@ -761,6 +791,24 @@
     },
     "alarm_zone_not_allowed": {
       "message": "Non puoi comandare la zona {zone}"
+    },
+    "alarm_zone_name_required": {
+      "message": "Dai un nome alla zona"
+    },
+    "alarm_zone_exists": {
+      "message": "Esiste già una zona chiamata {zone}"
+    },
+    "alarm_zone_too_many": {
+      "message": "Al massimo 12 zone"
+    },
+    "alarm_zone_in_use": {
+      "message": "La zona {zone} ha ancora {count} sensori o telecamere: spostali prima"
+    },
+    "alarm_zone_armed": {
+      "message": "Disinserisci l'allarme prima di eliminare una zona"
+    },
+    "alarm_zone_last": {
+      "message": "Serve almeno una zona"
     }
   }
 }

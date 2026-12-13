@@ -588,6 +588,36 @@
           "name": "PIN"
         }
       }
+    },
+    "alarm_zone_save": {
+      "name": "Alarm: Zone erstellen oder ändern",
+      "description": "Ohne Zone wird eine neue erstellt; mit Zone umbenennen oder Nacht-Zugehörigkeit setzen.",
+      "fields": {
+        "device_id": {
+          "name": "Tastenfeld"
+        },
+        "zone": {
+          "name": "Zone (leer = neu)"
+        },
+        "name": {
+          "name": "Name"
+        },
+        "night": {
+          "name": "Nachts scharf"
+        }
+      }
+    },
+    "alarm_zone_remove": {
+      "name": "Alarm: Zone löschen",
+      "description": "Löscht eine leere Zone (ohne Sensoren oder Kameras) bei unscharfer Anlage.",
+      "fields": {
+        "device_id": {
+          "name": "Tastenfeld"
+        },
+        "zone": {
+          "name": "Zone"
+        }
+      }
     }
   },
   "exceptions": {
@@ -761,6 +791,24 @@
     },
     "alarm_zone_not_allowed": {
       "message": "Du darfst die Zone {zone} nicht steuern"
+    },
+    "alarm_zone_name_required": {
+      "message": "Gib der Zone einen Namen"
+    },
+    "alarm_zone_exists": {
+      "message": "Es gibt schon eine Zone namens {zone}"
+    },
+    "alarm_zone_too_many": {
+      "message": "Höchstens 12 Zonen"
+    },
+    "alarm_zone_in_use": {
+      "message": "Die Zone {zone} hat noch {count} Sensoren oder Kameras: zuerst verschieben"
+    },
+    "alarm_zone_armed": {
+      "message": "Vor dem Löschen einer Zone die Anlage unscharf schalten"
+    },
+    "alarm_zone_last": {
+      "message": "Mindestens eine Zone ist nötig"
     }
   }
 }

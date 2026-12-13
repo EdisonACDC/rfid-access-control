@@ -1,6 +1,6 @@
 /*
  * RFID Access Control - card Lovelace
- * Versione 2.0.0b7
+ * Versione 2.0.0b8
  *
  * La card usa solo i servizi e gli attributi del sensore dell'integrazione.
  * I PIN non restano nella pagina: si digitano su un tastierino a schermo e
@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b7';
+const RFID_CARD_VERSION = '2.0.0b8';
 
 const RFID_CARD_CSS = `
 :host { display: block; }
@@ -174,6 +174,15 @@ const RFID_I18N = {
     'home.operator_sub': 'Cover, installer, test a code',
     'home.last_access': 'Last access',
     'alarm.title': 'Alarm',
+    'alarm.zones_manage': "Your zones",
+    'alarm.zones_manage_hint': "Create the zones you want, then put each sensor in its zone. \"Night\" = armed by the Night mode.",
+    'alarm.zone_count': "{count} sensors/cameras",
+    'alarm.zone_night': "Night",
+    'alarm.zone_rename': "Rename",
+    'alarm.zone_save': "Save",
+    'alarm.zone_new_ph': "New zone, e.g. Indoor",
+    'alarm.zone_add': "Add",
+    'alarm.move_to': "Zone of this sensor",
     'alarm.zones_title': "Zones",
     'alarm.zone_on': "Armed",
     'alarm.zone_off': "Disarmed",
@@ -502,6 +511,15 @@ const RFID_I18N = {
     'home.operator_sub': 'Coperchio, installatore, prova codice',
     'home.last_access': 'Ultimi accessi',
     'alarm.title': 'Allarme',
+    'alarm.zones_manage': "Le tue zone",
+    'alarm.zones_manage_hint': "Crea le zone che vuoi, poi metti ogni sensore nella sua zona. \"Notte\" = la inserisce la modalità Notte.",
+    'alarm.zone_count': "{count} sensori/telecamere",
+    'alarm.zone_night': "Notte",
+    'alarm.zone_rename': "Rinomina",
+    'alarm.zone_save': "Salva",
+    'alarm.zone_new_ph': "Nuova zona, es. Interno",
+    'alarm.zone_add': "Aggiungi",
+    'alarm.move_to': "Zona di questo sensore",
     'alarm.zones_title': "Zone",
     'alarm.zone_on': "Inserita",
     'alarm.zone_off': "Disinserita",
@@ -830,6 +848,15 @@ const RFID_I18N = {
     'home.operator_sub': 'Gehäuse, Installateur, Code testen',
     'home.last_access': 'Letzte Zugriffe',
     'alarm.title': 'Alarmanlage',
+    'alarm.zones_manage': "Deine Zonen",
+    'alarm.zones_manage_hint': "Lege die Zonen an, die du willst, und ordne jeden Sensor zu. \"Nacht\" = vom Nachtmodus scharf geschaltet.",
+    'alarm.zone_count': "{count} Sensoren/Kameras",
+    'alarm.zone_night': "Nacht",
+    'alarm.zone_rename': "Umbenennen",
+    'alarm.zone_save': "Speichern",
+    'alarm.zone_new_ph': "Neue Zone, z. B. Innen",
+    'alarm.zone_add': "Hinzufügen",
+    'alarm.move_to': "Zone dieses Sensors",
     'alarm.zones_title': "Zonen",
     'alarm.zone_on': "Scharf",
     'alarm.zone_off': "Unscharf",
@@ -2304,7 +2331,7 @@ class RFIDAccessControlCard extends HTMLElement {
       return;
     }
     if (field === 'test-code') return;
-    if (field.startsWith('al-')) return this._alarmInput(field, e.target.value);
+    if (field.startsWith('al-')) return this._alarmInput(field, e.target.value, e.target, e.type);
     if (field === 'copy-target') {
       this._copyTarget = e.target.value;
       return this._render();
@@ -2979,7 +3006,10 @@ Object.assign(RFIDAccessControlCard.prototype, {
         return `
           <div class="zrow">
             <div class="grow" style="min-width:0">
-              <div style="font-weight:600">${rfidEsc(s.name || s.entity_id)}</div>
+              <div class="row" style="gap:8px"><div class="grow" style="font-weight:600">${rfidEsc(s.name || s.entity_id)}</div>
+                <select class="field" style="width:auto;min-height:34px;font-size:13px;padding:0 8px" data-field="al-sz" data-id="${id}" aria-label="${rfidEsc(this._t('alarm.move_to'))}">
+                  ${zones.map((zz) => `<option value="${rfidEsc(zz.id)}" ${zz.id === s.zone ? 'selected' : ''}>${rfidEsc(zz.name)}</option>`).join('')}
+                </select></div>
               <div class="chips" style="margin-top:6px">
                 <span class="tag ${s.kind === 'motion' ? 'rfid' : 'pin'}">${rfidEsc(this._t(s.kind === 'motion' ? 'alarm.rule_motion' : 'alarm.rule_contact'))}</span>
                 <button class="mini ${s.entry_delay ? 'on' : ''}" data-act="alarm-rule" data-id="${id}" data-v="entry_delay">${rfidEsc(this._t('alarm.rule_delay'))}</button>
@@ -2998,6 +3028,7 @@ Object.assign(RFIDAccessControlCard.prototype, {
       ${this._topHtml(this._t('alarm.sensors_btn'), 'home')}
       <div class="stack">
         ${this._msgHtml()}
+        ${this._zoneManagerHtml(sensors, a)}
         ${foundHtml}
         <button class="btn ${found && found.length ? 'sec' : ''}" data-act="alarm-search" ${this._busy ? 'disabled' : ''}>${rfidIcon('sensor', 20)}${rfidEsc(this._t('alarm.search'))}</button>
         <div class="card-box">
@@ -3007,6 +3038,37 @@ Object.assign(RFIDAccessControlCard.prototype, {
         </div>
         ${groups}
       </div>`;
+  },
+
+  // Le zone le crea l'utente: nome, se la Notte le inserisce, elimina se vuote.
+  _zoneManagerHtml(sensors, a) {
+    const zones = this._alarmZones();
+    const night = Array.isArray(a.night_zones) ? a.night_zones : zones.map((z) => z.id);
+    const cams = Array.isArray(a.cameras) ? a.cameras : [];
+    const rows = zones.map((z) => {
+      const n = sensors.filter((s) => s.zone === z.id).length + cams.filter((c) => c.zone === z.id).length;
+      const id = rfidEsc(z.id);
+      if (this._zoneEdit === z.id) {
+        return `<div class="zrow"><input class="field grow" data-field="al-zname" value="${rfidEsc(this._zoneDraft ?? z.name)}" maxlength="40">
+          <button class="mini on" data-act="alarm-zsave" data-id="${id}">${rfidEsc(this._t('alarm.zone_save'))}</button>
+          <button class="mini" data-act="alarm-zcancel">${rfidEsc(this._t('actions.cancel'))}</button></div>`;
+      }
+      return `<div class="zrow">
+        <div class="grow"><div style="font-weight:600">${rfidEsc(z.name)}</div><div class="hint">${rfidEsc(this._t('alarm.zone_count', { count: n }))}</div></div>
+        <button class="mini ${night.includes(z.id) ? 'on' : ''}" data-act="alarm-znight" data-id="${id}">${rfidEsc(this._t('alarm.zone_night'))}</button>
+        <button class="mini" data-act="alarm-zedit" data-id="${id}">${rfidEsc(this._t('alarm.zone_rename'))}</button>
+        ${n ? '' : `<button class="mini" style="color:#c5221f" data-act="alarm-zdel" data-id="${id}">${rfidEsc(this._t('alarm.remove'))}</button>`}
+      </div>`;
+    }).join('');
+    return `<div class="card-box">
+      <div class="label">${rfidEsc(this._t('alarm.zones_manage'))}</div>
+      <span class="hint">${rfidEsc(this._t('alarm.zones_manage_hint'))}</span>
+      ${rows}
+      <div class="row" style="gap:8px;margin-top:6px">
+        <input class="field grow" data-field="al-znew" value="${rfidEsc(this._zoneNew || '')}" placeholder="${rfidEsc(this._t('alarm.zone_new_ph'))}" maxlength="40">
+        <button class="btn small" data-act="alarm-zadd">${rfidIcon('plus', 18)}${rfidEsc(this._t('alarm.zone_add'))}</button>
+      </div>
+    </div>`;
   },
 
   // Permessi di un utente e link della web app ----------------------------
@@ -3076,7 +3138,15 @@ Object.assign(RFIDAccessControlCard.prototype, {
       </div>`;
   },
 
-  _alarmInput(field, value) {
+  _alarmInput(field, value, el, type) {
+    if (field === 'al-znew') { this._zoneNew = value; return; }
+    if (field === 'al-zname') { this._zoneDraft = value; return; }
+    if (field === 'al-sz') {
+      if (type !== 'change') return;
+      const id = el && el.dataset ? el.dataset.id : '';
+      this._alarmRun(() => this._call('alarm_set_sensor', { entity_id: id, zone: value }));
+      return;
+    }
     const d = this._alarmDraft;
     if (!d) return;
     if (field === 'al-from') d.from = value;
@@ -3117,6 +3187,36 @@ Object.assign(RFIDAccessControlCard.prototype, {
           await this._hass.callService('alarm_control_panel', v === 'night' ? 'alarm_arm_night' : 'alarm_arm_away',
             { entity_id: this._alarmEntityId() });
         });
+      case 'alarm-zadd': {
+        const name = (this._zoneNew || '').trim();
+        if (!name) return undefined;
+        return this._alarmRun(async () => {
+          await this._call('alarm_zone_save', { name });
+          this._zoneNew = '';
+          this._setMsg(this._t('alarm.saved'), 'ok');
+        });
+      }
+      case 'alarm-zedit':
+        this._zoneEdit = id;
+        this._zoneDraft = null;
+        return this._render();
+      case 'alarm-zcancel':
+        this._zoneEdit = null;
+        return this._render();
+      case 'alarm-zsave': {
+        const name = (this._zoneDraft ?? '').trim();
+        return this._alarmRun(async () => {
+          if (name) await this._call('alarm_zone_save', { zone: id, name });
+          this._zoneEdit = null;
+        });
+      }
+      case 'alarm-znight': {
+        const st = this._alarmState();
+        const night = (st && st.attributes.night_zones) || [];
+        return this._alarmRun(() => this._call('alarm_zone_save', { zone: id, night: !night.includes(id) }));
+      }
+      case 'alarm-zdel':
+        return this._alarmRun(() => this._call('alarm_zone_remove', { zone: id }));
       case 'alarm-zone': {
         if (el.dataset.on) {
           this._alarmTarget = `zone:${v}`;

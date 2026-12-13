@@ -588,6 +588,36 @@
           "name": "PIN"
         }
       }
+    },
+    "alarm_zone_save": {
+      "name": "Alarm: create or change a zone",
+      "description": "Without zone it creates a new zone; with zone it renames it or sets whether Night arms it.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "zone": {
+          "name": "Zone (empty = new)"
+        },
+        "name": {
+          "name": "Name"
+        },
+        "night": {
+          "name": "Armed at night"
+        }
+      }
+    },
+    "alarm_zone_remove": {
+      "name": "Alarm: delete a zone",
+      "description": "Deletes an empty zone (no sensors or cameras) with the alarm disarmed.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "zone": {
+          "name": "Zone"
+        }
+      }
     }
   },
   "exceptions": {
@@ -761,6 +791,24 @@
     },
     "alarm_zone_not_allowed": {
       "message": "You cannot control the zone {zone}"
+    },
+    "alarm_zone_name_required": {
+      "message": "Give the zone a name"
+    },
+    "alarm_zone_exists": {
+      "message": "A zone called {zone} already exists"
+    },
+    "alarm_zone_too_many": {
+      "message": "At most 12 zones"
+    },
+    "alarm_zone_in_use": {
+      "message": "The zone {zone} still has {count} sensors or cameras: move them first"
+    },
+    "alarm_zone_armed": {
+      "message": "Disarm the alarm before deleting a zone"
+    },
+    "alarm_zone_last": {
+      "message": "At least one zone is needed"
     }
   }
 }

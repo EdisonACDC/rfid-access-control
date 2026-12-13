@@ -95,6 +95,7 @@ class RFIDAlarmPanel(AlarmControlPanelEntity):
             "active_zones": list(engine.active_zones),
             "triggered_by": engine.triggered_by,
             "zones": cfg.settings.zones,
+            "night_zones": cfg.settings.night_zones,
             "open_sensors": rt.last_open,
             "patrol_problems": rt.patrol_problems,
             "sensors": [
