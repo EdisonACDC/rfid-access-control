@@ -136,6 +136,16 @@ class AccessUser:
     valid_until: str = ""
     max_uses: int = 0
     uses: int = 0
+    # Modulo allarme (2.0): cosa può fare l'utente, su quali zone, in quali giorni e orari.
+    alarm_arm: bool = False
+    alarm_disarm: bool = False
+    alarm_zones: List[str] = field(default_factory=list)
+    alarm_days: List[int] = field(default_factory=list)
+    alarm_time_from: str = ""
+    alarm_time_to: str = ""
+    # Web app: si salva solo l'impronta del link personale, mai il link.
+    web_token_hash: str = ""
+    notify_on_use: bool = False
 
     def __post_init__(self):
         """Post initialization."""
@@ -183,6 +193,14 @@ class AccessUser:
             valid_until=data.get("valid_until", ""),
             max_uses=int(data.get("max_uses", 0) or 0),
             uses=int(data.get("uses", 0) or 0),
+            alarm_arm=bool(data.get("alarm_arm", False)),
+            alarm_disarm=bool(data.get("alarm_disarm", False)),
+            alarm_zones=[str(z) for z in data.get("alarm_zones", []) or []],
+            alarm_days=[int(d) for d in data.get("alarm_days", []) or []],
+            alarm_time_from=str(data.get("alarm_time_from", "") or ""),
+            alarm_time_to=str(data.get("alarm_time_to", "") or ""),
+            web_token_hash=str(data.get("web_token_hash", "") or ""),
+            notify_on_use=bool(data.get("notify_on_use", False)),
         )
 
     def validate_credentials(self, pin: str = "", rfid: str = "", now: datetime | None = None) -> bool:
@@ -270,6 +288,9 @@ class AccessDatabase:
         self.operator_pin: str = ""
         # Azioni globali del tasto SOS (non legate a un utente).
         self.sos_actions: List[AccessAction] = []
+        # Modulo allarme: configurazione e ultimo stato (dict, vedi alarm.py). Vuoti = modulo mai usato.
+        self.alarm: Dict[str, Any] = {}
+        self.alarm_state: Dict[str, Any] = {}
 
     def pins_configured(self) -> bool:
         """True when both admin and operator PINs are set."""
@@ -348,6 +369,10 @@ class AccessDatabase:
         # Il campo SOS c'è solo se usato: senza azioni SOS il file resta com'era nella 1.2.4.
         if self.sos_actions:
             data["_sos_actions"] = [a.to_dict() for a in self.sos_actions]
+        if self.alarm:
+            data["_alarm"] = self.alarm
+        if self.alarm_state:
+            data["_alarm_state"] = self.alarm_state
         return data
 
     def from_dict(self, data: Dict[str, Any]):
@@ -359,6 +384,8 @@ class AccessDatabase:
         self.admin_pin = self._clean_pin(data.get("_admin_pin", ""))
         self.operator_pin = self._clean_pin(data.get("_operator_pin", ""))
         self.sos_actions = [AccessAction.from_dict(a) for a in data.get("_sos_actions", [])]
+        self.alarm = data.get("_alarm", {}) or {}
+        self.alarm_state = data.get("_alarm_state", {}) or {}
         if "users" in data and isinstance(data["users"], dict):
             users = data["users"]
         else:

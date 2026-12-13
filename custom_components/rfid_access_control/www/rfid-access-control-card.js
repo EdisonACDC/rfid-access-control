@@ -1,6 +1,6 @@
 /*
  * RFID Access Control - card Lovelace
- * Versione 1.4.1
+ * Versione 2.0.0b1
  *
  * La card usa solo i servizi e gli attributi del sensore dell'integrazione.
  * I PIN non restano nella pagina: si digitano su un tastierino a schermo e
@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '1.4.1';
+const RFID_CARD_VERSION = '2.0.0b1';
 
 const RFID_CARD_CSS = `
 :host { display: block; }
@@ -173,6 +173,80 @@ const RFID_I18N = {
     'home.operator': 'Operator menu',
     'home.operator_sub': 'Cover, installer, test a code',
     'home.last_access': 'Last access',
+    'alarm.title': 'Alarm',
+    'alarm.disarmed': 'Disarmed',
+    'alarm.armed_away': 'Away',
+    'alarm.armed_night': 'Night',
+    'alarm.arming': 'Leaving…',
+    'alarm.pending': 'Disarm now',
+    'alarm.triggered': 'ALARM',
+    'alarm.by': 'by {name}',
+    'alarm.zones_on': 'Active zones: {zones}',
+    'alarm.all_ready': 'All {count} sensors respond.',
+    'alarm.problems': '{count} sensors do not respond',
+    'alarm.mode_away': 'Away',
+    'alarm.mode_night': 'Night',
+    'alarm.mode_off': 'Disarm',
+    'alarm.sensors_btn': 'Sensors and zones',
+    'alarm.sensors_sub': 'Patrol, rules, new sensors',
+    'alarm.pin_title_arm': 'Arm: {mode}',
+    'alarm.pin_title_disarm': 'Disarm',
+    'alarm.pin_sub': 'Your user PIN. It is checked in Home Assistant.',
+    'alarm.done_arm': 'Armed.',
+    'alarm.done_disarm': 'Disarmed.',
+    'alarm.open_warning': 'Open: {names}. If they change state, the alarm goes off.',
+    'alarm.new_found': 'New sensors found',
+    'alarm.add_to': 'Add to {zone}',
+    'alarm.search': 'Search for new sensors',
+    'alarm.none_found': 'No new door, window or motion sensors.',
+    'alarm.patrol': 'Patrol now',
+    'alarm.patrol_title': 'Sensor patrol',
+    'alarm.patrol_text': 'Every Zigbee sensor must show signs of life. A silent or missing sensor is reported, also when arming.',
+    'alarm.patrol_ok': 'All sensors respond.',
+    'alarm.seen_ago': '{time} ago',
+    'alarm.missing': 'not available',
+    'alarm.silent': 'silent for {hours} h',
+    'alarm.rule_contact': 'Contact',
+    'alarm.rule_motion': 'Motion',
+    'alarm.rule_delay': 'Entry delay',
+    'alarm.rule_close': 'Also when closing',
+    'alarm.rule_night': 'Also at night',
+    'alarm.remove': 'Remove',
+    'alarm.no_sensors': 'No sensors in this zone yet.',
+    'alarm.saved': 'Saved.',
+    'alarm.user_title': 'Alarm: {name}',
+    'alarm.can_arm': 'Arm',
+    'alarm.can_disarm': 'Disarm',
+    'alarm.what': 'What this user can do',
+    'alarm.zones': 'Zones (none selected = all)',
+    'alarm.days': 'Days (none selected = every day)',
+    'alarm.from': 'From',
+    'alarm.to': 'To',
+    'alarm.hours_hint': 'Leave both empty for any time.',
+    'alarm.save': 'Save permissions',
+    'alarm.link': 'Web app (no keypad needed)',
+    'alarm.link_text': "A personal link plus the user's PIN. The link is shown only once: send it now.",
+    'alarm.link_active': 'Link active',
+    'alarm.link_none': 'No link',
+    'alarm.link_create': 'Create link',
+    'alarm.link_new': 'New link (old one stops)',
+    'alarm.link_revoke': 'Revoke',
+    'alarm.link_copy': 'Copy',
+    'alarm.link_share': 'Share',
+    'alarm.link_copied': 'Link copied.',
+    'alarm.link_revoked': 'Link revoked.',
+    'alarm.link_needs_pin': 'Give this user a PIN first.',
+    'alarm.share_text': 'Your link to arm and disarm the alarm (you also need your PIN):',
+    'tag.alarm': 'Alarm',
+    'tag.alarm_zones': 'Alarm: {zones}',
+    'tag.web': 'Web app',
+    'day.0': 'Mon',
+    'day.1': 'Tue',
+    'day.2': 'Wed',
+    'day.3': 'Thu',
+    'day.4': 'Fri',
+    'day.5': 'Sat',
+    'day.6': 'Sun',
     'tamper.title': 'Cover alarm',
     'tamper.reactivate': 'To re-enable it',
     'tamper.step1': 'Close the cover',
@@ -414,6 +488,80 @@ const RFID_I18N = {
     'home.operator': 'Menu operatore',
     'home.operator_sub': 'Coperchio, installatore, prova codice',
     'home.last_access': 'Ultimi accessi',
+    'alarm.title': 'Allarme',
+    'alarm.disarmed': 'Disinserito',
+    'alarm.armed_away': 'Fuori casa',
+    'alarm.armed_night': 'Notte',
+    'alarm.arming': 'Uscita in corso…',
+    'alarm.pending': 'Disinserisci adesso',
+    'alarm.triggered': 'ALLARME',
+    'alarm.by': 'da {name}',
+    'alarm.zones_on': 'Zone attive: {zones}',
+    'alarm.all_ready': 'Tutti i {count} sensori rispondono.',
+    'alarm.problems': '{count} sensori non rispondono',
+    'alarm.mode_away': 'Fuori casa',
+    'alarm.mode_night': 'Notte',
+    'alarm.mode_off': 'Disinserisci',
+    'alarm.sensors_btn': 'Sensori e zone',
+    'alarm.sensors_sub': 'Ronda, regole, nuovi sensori',
+    'alarm.pin_title_arm': 'Inserisci: {mode}',
+    'alarm.pin_title_disarm': 'Disinserisci',
+    'alarm.pin_sub': 'Il PIN del tuo utente. Viene controllato in Home Assistant.',
+    'alarm.done_arm': 'Inserito.',
+    'alarm.done_disarm': 'Disinserito.',
+    'alarm.open_warning': "Aperti: {names}. Se cambiano stato scatta l'allarme.",
+    'alarm.new_found': 'Nuovi sensori trovati',
+    'alarm.add_to': 'Aggiungi a {zone}',
+    'alarm.search': 'Cerca nuovi sensori',
+    'alarm.none_found': 'Nessun nuovo sensore porta, finestra o movimento.',
+    'alarm.patrol': 'Fai la ronda',
+    'alarm.patrol_title': 'Ronda dei sensori',
+    'alarm.patrol_text': "Ogni sensore Zigbee deve dare segni di vita. Un sensore muto o sparito viene segnalato, anche all'inserimento.",
+    'alarm.patrol_ok': 'Tutti i sensori rispondono.',
+    'alarm.seen_ago': '{time} fa',
+    'alarm.missing': 'non disponibile',
+    'alarm.silent': 'muto da {hours} h',
+    'alarm.rule_contact': 'Contatto',
+    'alarm.rule_motion': 'Movimento',
+    'alarm.rule_delay': 'Ritardo ingresso',
+    'alarm.rule_close': 'Scatta anche chiudendo',
+    'alarm.rule_night': 'Anche di notte',
+    'alarm.remove': 'Togli',
+    'alarm.no_sensors': 'Ancora nessun sensore in questa zona.',
+    'alarm.saved': 'Salvato.',
+    'alarm.user_title': 'Allarme: {name}',
+    'alarm.can_arm': 'Inserire',
+    'alarm.can_disarm': 'Disinserire',
+    'alarm.what': 'Cosa può fare',
+    'alarm.zones': 'Zone (nessuna scelta = tutte)',
+    'alarm.days': 'Giorni (nessuno scelto = tutti)',
+    'alarm.from': 'Dalle',
+    'alarm.to': 'Alle',
+    'alarm.hours_hint': 'Lascia vuoti per qualsiasi ora.',
+    'alarm.save': 'Salva permessi',
+    'alarm.link': 'Web app (senza tastierino)',
+    'alarm.link_text': "Un link personale più il PIN dell'utente. Il link si vede una volta sola: invialo subito.",
+    'alarm.link_active': 'Link attivo',
+    'alarm.link_none': 'Nessun link',
+    'alarm.link_create': 'Crea link',
+    'alarm.link_new': 'Nuovo link (il vecchio smette)',
+    'alarm.link_revoke': 'Revoca',
+    'alarm.link_copy': 'Copia',
+    'alarm.link_share': 'Condividi',
+    'alarm.link_copied': 'Link copiato.',
+    'alarm.link_revoked': 'Link revocato.',
+    'alarm.link_needs_pin': 'Prima dai un PIN a questo utente.',
+    'alarm.share_text': "Il tuo link per inserire e disinserire l'allarme (serve anche il tuo PIN):",
+    'tag.alarm': 'Allarme',
+    'tag.alarm_zones': 'Allarme: {zones}',
+    'tag.web': 'Web app',
+    'day.0': 'Lun',
+    'day.1': 'Mar',
+    'day.2': 'Mer',
+    'day.3': 'Gio',
+    'day.4': 'Ven',
+    'day.5': 'Sab',
+    'day.6': 'Dom',
     'tamper.title': 'Allarme coperchio',
     'tamper.reactivate': 'Per riattivarlo',
     'tamper.step1': 'Chiudi il coperchio',
@@ -655,6 +803,80 @@ const RFID_I18N = {
     'home.operator': 'Bediener-Menü',
     'home.operator_sub': 'Gehäuse, Installateur, Code testen',
     'home.last_access': 'Letzte Zugriffe',
+    'alarm.title': 'Alarmanlage',
+    'alarm.disarmed': 'Unscharf',
+    'alarm.armed_away': 'Abwesend',
+    'alarm.armed_night': 'Nacht',
+    'alarm.arming': 'Ausgang läuft…',
+    'alarm.pending': 'Jetzt unscharf schalten',
+    'alarm.triggered': 'ALARM',
+    'alarm.by': 'von {name}',
+    'alarm.zones_on': 'Aktive Zonen: {zones}',
+    'alarm.all_ready': 'Alle {count} Sensoren antworten.',
+    'alarm.problems': '{count} Sensoren antworten nicht',
+    'alarm.mode_away': 'Abwesend',
+    'alarm.mode_night': 'Nacht',
+    'alarm.mode_off': 'Unscharf',
+    'alarm.sensors_btn': 'Sensoren und Zonen',
+    'alarm.sensors_sub': 'Rundgang, Regeln, neue Sensoren',
+    'alarm.pin_title_arm': 'Scharf: {mode}',
+    'alarm.pin_title_disarm': 'Unscharf schalten',
+    'alarm.pin_sub': 'Die PIN deines Benutzers. Sie wird in Home Assistant geprüft.',
+    'alarm.done_arm': 'Scharf geschaltet.',
+    'alarm.done_disarm': 'Unscharf geschaltet.',
+    'alarm.open_warning': 'Offen: {names}. Ändern sie ihren Zustand, wird Alarm ausgelöst.',
+    'alarm.new_found': 'Neue Sensoren gefunden',
+    'alarm.add_to': 'Zu {zone} hinzufügen',
+    'alarm.search': 'Neue Sensoren suchen',
+    'alarm.none_found': 'Keine neuen Tür-, Fenster- oder Bewegungssensoren.',
+    'alarm.patrol': 'Rundgang jetzt',
+    'alarm.patrol_title': 'Sensor-Rundgang',
+    'alarm.patrol_text': 'Jeder Zigbee-Sensor muss Lebenszeichen geben. Stumme oder fehlende Sensoren werden gemeldet, auch beim Scharfschalten.',
+    'alarm.patrol_ok': 'Alle Sensoren antworten.',
+    'alarm.seen_ago': 'vor {time}',
+    'alarm.missing': 'nicht verfügbar',
+    'alarm.silent': 'seit {hours} h still',
+    'alarm.rule_contact': 'Kontakt',
+    'alarm.rule_motion': 'Bewegung',
+    'alarm.rule_delay': 'Eingangsverzögerung',
+    'alarm.rule_close': 'Auch beim Schließen',
+    'alarm.rule_night': 'Auch nachts',
+    'alarm.remove': 'Entfernen',
+    'alarm.no_sensors': 'Noch keine Sensoren in dieser Zone.',
+    'alarm.saved': 'Gespeichert.',
+    'alarm.user_title': 'Alarm: {name}',
+    'alarm.can_arm': 'Scharf',
+    'alarm.can_disarm': 'Unscharf',
+    'alarm.what': 'Was dieser Benutzer darf',
+    'alarm.zones': 'Zonen (keine gewählt = alle)',
+    'alarm.days': 'Tage (keiner gewählt = jeden Tag)',
+    'alarm.from': 'Von',
+    'alarm.to': 'Bis',
+    'alarm.hours_hint': 'Beide leer lassen für jede Uhrzeit.',
+    'alarm.save': 'Rechte speichern',
+    'alarm.link': 'Web-App (ohne Tastenfeld)',
+    'alarm.link_text': 'Ein persönlicher Link plus die PIN des Benutzers. Der Link wird nur einmal angezeigt: jetzt senden.',
+    'alarm.link_active': 'Link aktiv',
+    'alarm.link_none': 'Kein Link',
+    'alarm.link_create': 'Link erstellen',
+    'alarm.link_new': 'Neuer Link (alter wird ungültig)',
+    'alarm.link_revoke': 'Widerrufen',
+    'alarm.link_copy': 'Kopieren',
+    'alarm.link_share': 'Teilen',
+    'alarm.link_copied': 'Link kopiert.',
+    'alarm.link_revoked': 'Link widerrufen.',
+    'alarm.link_needs_pin': 'Gib diesem Benutzer zuerst eine PIN.',
+    'alarm.share_text': 'Dein Link zum Scharf- und Unscharfschalten (du brauchst auch deine PIN):',
+    'tag.alarm': 'Alarm',
+    'tag.alarm_zones': 'Alarm: {zones}',
+    'tag.web': 'Web-App',
+    'day.0': 'Mo',
+    'day.1': 'Di',
+    'day.2': 'Mi',
+    'day.3': 'Do',
+    'day.4': 'Fr',
+    'day.5': 'Sa',
+    'day.6': 'So',
     'tamper.title': 'Gehäusealarm',
     'tamper.reactivate': 'Zum Wiedereinschalten',
     'tamper.step1': 'Gehäuse schließen',
@@ -941,6 +1163,8 @@ const RFID_ICON = {
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   star: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+  sensor: '<path d="M5 12a7 7 0 0 1 14 0"/><path d="M8.5 12a3.5 3.5 0 0 1 7 0"/><circle cx="12" cy="16" r="2"/>',
   eyeoff: '<path d="M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3 3.6M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6"/>',
 };
 
@@ -1055,7 +1279,7 @@ class RFIDAccessControlCard extends HTMLElement {
 
     // Lingua cambiata nel profilo: si ridisegna tutto. Altrimenti solo le schermate di stato.
     if (langChanged) this._render();
-    else if (changed && (this._view === 'home' || this._view === 'tamper')) this._render();
+    else if (changed && ['home', 'tamper', 'alarmsensors'].includes(this._view)) this._render();
     else if (!this.shadowRoot.innerHTML) this._render();
   }
 
@@ -1105,7 +1329,10 @@ class RFIDAccessControlCard extends HTMLElement {
 
   _statusSnapshot() {
     const a = this._attrs();
-    return [a.tamper_active, a.keypad_locked_by_tamper, a.installer_active, a.locked_out, a.setup_required, a.users?.length].join('|');
+    const al = this._alarmState();
+    const alarm = al ? [al.state, (al.attributes.active_zones || []).join(','), JSON.stringify(al.attributes.patrol_problems || []),
+      (al.attributes.sensors || []).length].join('/') : '';
+    return [a.tamper_active, a.keypad_locked_by_tamper, a.installer_active, a.locked_out, a.setup_required, a.users?.length, alarm].join('|');
   }
 
   _status() {
@@ -1401,12 +1628,18 @@ class RFIDAccessControlCard extends HTMLElement {
       body = this._addKeypadHtml();
     } else if (this._view === 'operator') {
       body = this._operatorHtml();
+    } else if (this._view === 'alarmpin') {
+      body = this._alarmPinHtml();
+    } else if (this._view === 'alarmsensors') {
+      body = this._alarmSensorsHtml();
+    } else if (this._view === 'alarmuser') {
+      body = this._alarmUserHtml();
     } else {
       body = this._homeHtml();
     }
     this._renderedLang = this._lang();
     this.shadowRoot.innerHTML = `
-      <style>${RFID_CARD_CSS}</style>
+      <style>${RFID_CARD_CSS}${RFID_ALARM_TAG_CSS}</style>
       <div class="wrap">
         ${body}
         <div class="foot">${rfidEsc(this._t('footer', { version: RFID_CARD_VERSION }))}</div>
@@ -1432,6 +1665,7 @@ class RFIDAccessControlCard extends HTMLElement {
       <div class="top"><h1>${rfidEsc(this._title())}</h1></div>
       ${this._keypadSwitchHtml()}
       <div class="stack">
+        ${this._alarmHomeHtml()}
         <div class="state ${st.kind}">
           <div class="dot">${rfidIcon(st.icon, 24)}</div>
           <div class="grow"><strong>${rfidEsc(st.title)}</strong><span class="sub">${rfidEsc(st.text)}</span></div>
@@ -1529,6 +1763,7 @@ class RFIDAccessControlCard extends HTMLElement {
       tags.push(`<span class="tag temp">${rfidEsc(until + uses)}</span>`);
     }
     if (!enabled) tags.push(`<span class="tag off">${rfidEsc(this._t('tag.off'))}</span>`);
+    tags.push(...this._alarmUserTags(u));
     const switchLabel = `${this._t(enabled ? 'users.switch_on' : 'users.switch_off')}: ${u.user_name}`;
     return `
       <div class="user ${enabled ? '' : 'off'}">
@@ -2013,6 +2248,7 @@ class RFIDAccessControlCard extends HTMLElement {
       return;
     }
     if (field === 'test-code') return;
+    if (field.startsWith('al-')) return this._alarmInput(field, e.target.value);
     if (field === 'copy-target') {
       this._copyTarget = e.target.value;
       return this._render();
@@ -2046,6 +2282,7 @@ class RFIDAccessControlCard extends HTMLElement {
   }
 
   _onKey(e) {
+    if (this._view === 'alarmpin') return this._alarmKey(e);
     if (this._view !== 'pin') return;
     if (/^\d$/.test(e.key)) {
       e.preventDefault();
@@ -2068,6 +2305,7 @@ class RFIDAccessControlCard extends HTMLElement {
   }
 
   _act(name, el) {
+    if (name.startsWith('alarm-')) return this._alarmAct(name, el);
     switch (name) {
       case 'go':
         return this._go(el.dataset.v);
@@ -2405,6 +2643,434 @@ class RFIDAccessControlCard extends HTMLElement {
 }
 
 // ---------------------------------------------------------------- editor visuale
+
+// ---------------------------------------------------------------- modulo allarme (2.0)
+// Le schermate dell'allarme: blocco nella Home, tastierino virtuale, sensori e zone,
+// permessi per utente e link della web app. Il PIN si controlla sempre in Home Assistant.
+const RFID_ALARM_TAG_CSS = `
+.tag.alarm { background: rgba(197,34,31,.12); color: #b3261e; border: 0; cursor: pointer; font-family: inherit; }
+.tag.web { background: rgba(0,105,92,.14); color: #00695c; }
+.modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mode { min-height: 64px; border-radius: 12px; border: 1px solid var(--divider-color, #d5dbe2); background: var(--card-background-color, #fff);
+  color: var(--primary-text-color, #1b1f24); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.mode.on { border: 2px solid var(--primary-color, #1557b0); background: rgba(21,87,176,.12); }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.linkbox { word-break: break-all; font-size: 13px; padding: 10px 12px; border-radius: 12px; background: var(--secondary-background-color, #f4f6f8); }
+.zrow { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--divider-color, #eef1f4); }
+.zrow:last-child { border-bottom: 0; }
+.mini { min-height: 32px; padding: 0 10px; border-radius: 999px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  border: 1px solid var(--divider-color, #d5dbe2); background: var(--card-background-color, #fff); color: inherit; }
+.mini.on { background: var(--primary-color, #1557b0); border-color: var(--primary-color, #1557b0); color: #fff; }
+`;
+
+Object.assign(RFIDAccessControlCard.prototype, {
+  _alarmEntityId() {
+    return this._attrs().alarm_entity || '';
+  },
+
+  _alarmState() {
+    const id = this._alarmEntityId();
+    return (id && this._hass && this._hass.states[id]) || null;
+  },
+
+  _alarmZones() {
+    const st = this._alarmState();
+    const zones = st && st.attributes.zones;
+    return Array.isArray(zones) ? zones : [];
+  },
+
+  _zoneName(id) {
+    const z = this._alarmZones().find((x) => x.id === id);
+    return z ? z.name : id;
+  },
+
+  _alarmHomeHtml() {
+    const st = this._alarmState();
+    if (!st) return '';
+    const a = st.attributes;
+    const state = st.state;
+    const kind = { disarmed: 'ok', armed_away: 'warn', armed_night: 'warn', arming: 'warn', pending: 'alarm', triggered: 'alarm' }[state] || 'warn';
+    const icon = { disarmed: 'check', armed_away: 'home', armed_night: 'moon', arming: 'home', pending: 'alert', triggered: 'alert' }[state] || 'shield';
+    const title = this._t(`alarm.${state}`) === `alarm.${state}` ? state : this._t(`alarm.${state}`);
+    const problems = Array.isArray(a.patrol_problems) ? a.patrol_problems : [];
+    const sensors = Array.isArray(a.sensors) ? a.sensors : [];
+    let text = '';
+    if (state === 'disarmed') {
+      text = problems.length ? this._t('alarm.problems', { count: problems.length }) : this._t('alarm.all_ready', { count: sensors.length });
+    } else {
+      const zones = (a.active_zones || []).map((z) => this._zoneName(z)).join(', ');
+      text = [a.changed_by ? this._t('alarm.by', { name: a.changed_by }) : '', zones ? this._t('alarm.zones_on', { zones }) : ''].filter(Boolean).join(' · ');
+    }
+    const armed = state !== 'disarmed';
+    const modes = [
+      { act: 'away', icon: 'home', label: this._t('alarm.mode_away'), on: state === 'armed_away' || (state === 'arming' && a.mode === 'away') },
+      { act: 'night', icon: 'moon', label: this._t('alarm.mode_night'), on: state === 'armed_night' || (state === 'arming' && a.mode === 'night') },
+      { act: 'off', icon: 'unlock', label: this._t('alarm.mode_off'), on: false },
+    ].filter((m) => (armed ? m.act === 'off' || m.on : m.act !== 'off'));
+    return `
+      <div class="label">${rfidEsc(this._t('alarm.title'))}</div>
+      <div class="state ${kind}">
+        <div class="dot">${rfidIcon(icon, 24)}</div>
+        <div class="grow"><strong>${rfidEsc(title)}</strong><span class="sub">${rfidEsc(text)}</span></div>
+      </div>
+      <div class="modes" style="grid-template-columns:repeat(${modes.length},minmax(0,1fr))">
+        ${modes.map((m) => `<button class="mode ${m.on ? 'on' : ''}" data-act="alarm-mode" data-v="${m.act}">${rfidIcon(m.icon, 20)}${rfidEsc(m.label)}</button>`).join('')}
+      </div>
+      <button class="btn sec" data-act="alarm-sensors">${rfidIcon('sensor', 22)}<span class="btn-line">${rfidEsc(this._t('alarm.sensors_btn'))}<small>${rfidEsc(this._t('alarm.sensors_sub'))}</small></span></button>
+      <div style="height:6px"></div>`;
+  },
+
+  // Tastierino virtuale ---------------------------------------------------
+  _alarmPinHtml() {
+    const target = this._alarmTarget || 'away';
+    const title = target === 'off' ? this._t('alarm.pin_title_disarm')
+      : this._t('alarm.pin_title_arm', { mode: this._t(target === 'night' ? 'alarm.mode_night' : 'alarm.mode_away') });
+    const n = this._pin.length;
+    const dots = Math.max(4, Math.min(8, n));
+    const dotHtml = Array.from({ length: dots }, (_, i) => `<span class="${i < n ? 'on' : ''}"></span>`).join('');
+    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map((k) => {
+      if (k === '') return '<span></span>';
+      if (k === 'del') return `<button class="key fn" data-act="alarm-del" aria-label="${rfidEsc(this._t('pin.delete_aria'))}" ${this._busy ? 'disabled' : ''}>⌫</button>`;
+      return `<button class="key" data-act="alarm-key" data-v="${k}" aria-label="${k}" ${this._busy ? 'disabled' : ''}>${k}</button>`;
+    }).join('');
+    return `
+      ${this._topHtml(title, 'home')}
+      <div class="center">
+        <div class="sub">${rfidEsc(this._t('alarm.pin_sub'))}</div>
+        <div class="dots" aria-label="${rfidEsc(this._t('pin.digits_aria', { count: n }))}">${dotHtml}</div>
+        ${this._pinError ? `<div class="msg err" role="alert">${rfidEsc(this._pinError)}</div>` : ''}
+        <div class="keys">${keys}</div>
+        <button class="btn" data-act="alarm-submit" ${n >= 4 && !this._busy ? '' : 'disabled'} style="max-width:300px;width:100%">${rfidEsc(title)}</button>
+      </div>`;
+  },
+
+  _alarmKey(e) {
+    if (/^\d$/.test(e.key)) {
+      e.preventDefault();
+      if (this._pin.length < 8) this._pin += e.key;
+      this._pinError = '';
+      this._render();
+    } else if (e.key === 'Backspace') {
+      e.preventDefault();
+      this._pin = this._pin.slice(0, -1);
+      this._render();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      this._alarmSubmit();
+    }
+  },
+
+  async _alarmSubmit() {
+    const code = this._pin;
+    if (code.length < 4 || this._busy) return;
+    this._busy = true;
+    const target = this._alarmTarget || 'away';
+    const service = target === 'off' ? 'alarm_disarm' : target === 'night' ? 'alarm_arm_night' : 'alarm_arm_away';
+    try {
+      await this._hass.callService('alarm_control_panel', service, { entity_id: this._alarmEntityId(), code });
+      this._pin = '';
+      this._busy = false;
+      const st = this._alarmState();
+      const open = (st && st.attributes.open_sensors) || [];
+      let text = this._t(target === 'off' ? 'alarm.done_disarm' : 'alarm.done_arm');
+      if (target !== 'off' && open.length) {
+        const names = open.map((id) => ((st.attributes.sensors || []).find((x) => x.entity_id === id) || { name: id }).name);
+        text += ' ' + this._t('alarm.open_warning', { names: names.join(', ') });
+      }
+      this._setMsg(text, 'ok');
+      this._view = 'home';
+      this._render();
+    } catch (err) {
+      this._busy = false;
+      this._pin = '';
+      this._pinError = (err && err.message) || this._t('pin.op_failed');
+      this._render();
+    }
+  },
+
+  // Sensori e zone (dopo il PIN admin) -------------------------------------
+  _alarmSensorsHtml() {
+    const st = this._alarmState();
+    if (!st) return `${this._topHtml(this._t('alarm.sensors_btn'), 'home')}`;
+    const a = st.attributes;
+    const sensors = Array.isArray(a.sensors) ? a.sensors : [];
+    const problems = {};
+    (a.patrol_problems || []).forEach((p) => { problems[p.entity_id] = p; });
+    const found = this._alarmFound;
+    const zones = this._alarmZones();
+    const pick = this._alarmZonePick || (zones[1] || zones[0] || { id: '' }).id;
+    const foundHtml = found === undefined || found === null ? '' : (found.length ? `
+      <div class="state warn">
+        <div class="dot">${rfidIcon('plus', 24)}</div>
+        <div class="grow"><strong>${rfidEsc(this._t('alarm.new_found'))}</strong>
+          <span class="sub">${found.map((f) => rfidEsc(f.name)).join(', ')}</span></div>
+      </div>
+      <div class="chips">${zones.map((z) => `<button class="chip ${z.id === pick ? 'on' : ''}" data-act="alarm-zonepick" data-v="${rfidEsc(z.id)}">${rfidEsc(z.name)}</button>`).join('')}</div>
+      ${found.map((f) => `<button class="btn small" data-act="alarm-add" data-id="${rfidEsc(f.entity_id)}" style="width:100%">${rfidIcon('plus', 18)}${rfidEsc(f.name)} → ${rfidEsc(this._zoneName(pick))}</button>`).join('')}`
+      : `<p class="sub">${rfidEsc(this._t('alarm.none_found'))}</p>`);
+    const groups = zones.map((z) => {
+      const items = sensors.filter((s) => s.zone === z.id);
+      const rows = items.map((s) => {
+        const p = problems[s.entity_id];
+        const seen = p ? (p.problem === 'missing' ? this._t('alarm.missing') : this._t('alarm.silent', { hours: p.hours }))
+          : (s.last_seen ? this._t('alarm.seen_ago', { time: rfidAgo(s.last_seen) }) : '');
+        const night = (s.modes || []).includes('night');
+        const id = rfidEsc(s.entity_id);
+        return `
+          <div class="zrow">
+            <div class="grow" style="min-width:0">
+              <div style="font-weight:600">${rfidEsc(s.name || s.entity_id)}</div>
+              <div class="chips" style="margin-top:6px">
+                <span class="tag ${s.kind === 'motion' ? 'rfid' : 'pin'}">${rfidEsc(this._t(s.kind === 'motion' ? 'alarm.rule_motion' : 'alarm.rule_contact'))}</span>
+                <button class="mini ${s.entry_delay ? 'on' : ''}" data-act="alarm-rule" data-id="${id}" data-v="entry_delay">${rfidEsc(this._t('alarm.rule_delay'))}</button>
+                ${s.kind === 'contact' ? `<button class="mini ${s.trigger_on_close ? 'on' : ''}" data-act="alarm-rule" data-id="${id}" data-v="trigger_on_close">${rfidEsc(this._t('alarm.rule_close'))}</button>` : ''}
+                <button class="mini ${night ? 'on' : ''}" data-act="alarm-rule" data-id="${id}" data-v="night">${rfidEsc(this._t('alarm.rule_night'))}</button>
+                <button class="mini" data-act="alarm-remove" data-id="${id}">${rfidEsc(this._t('alarm.remove'))}</button>
+              </div>
+            </div>
+            <span class="hint" style="color:${p ? '#c5221f' : 'inherit'};white-space:nowrap">${rfidEsc(seen)}</span>
+          </div>`;
+      }).join('');
+      return `<div class="card-box"><div class="label" style="margin-bottom:4px">${rfidEsc(z.name)}</div>${rows || `<p class="sub">${rfidEsc(this._t('alarm.no_sensors'))}</p>`}</div>`;
+    }).join('');
+    const bad = Object.keys(problems).length;
+    return `
+      ${this._topHtml(this._t('alarm.sensors_btn'), 'home')}
+      <div class="stack">
+        ${this._msgHtml()}
+        ${foundHtml}
+        <button class="btn ${found && found.length ? 'sec' : ''}" data-act="alarm-search" ${this._busy ? 'disabled' : ''}>${rfidIcon('sensor', 20)}${rfidEsc(this._t('alarm.search'))}</button>
+        <div class="card-box">
+          <div class="row"><span class="label grow">${rfidEsc(this._t('alarm.patrol_title'))}</span>
+            <button class="btn small sec" data-act="alarm-patrol" ${this._busy ? 'disabled' : ''}>${rfidEsc(this._t('alarm.patrol'))}</button></div>
+          <span class="sub">${rfidEsc(bad ? this._t('alarm.problems', { count: bad }) : this._t('alarm.patrol_text'))}</span>
+        </div>
+        ${groups}
+      </div>`;
+  },
+
+  // Permessi di un utente e link della web app ----------------------------
+  _alarmUserTags(u) {
+    if (!this._alarmState()) return [];
+    const tags = [];
+    if (u.alarm_arm || u.alarm_disarm) {
+      const zones = (u.alarm_zones || []).map((z) => this._zoneName(z));
+      const label = zones.length ? this._t('tag.alarm_zones', { zones: zones.join(', ') }) : this._t('tag.alarm');
+      tags.push(`<button class="tag alarm" data-act="alarm-user" data-id="${rfidEsc(u.user_id)}">${rfidEsc(label)}</button>`);
+    } else {
+      tags.push(`<button class="tag off" style="border:0;cursor:pointer;font-family:inherit" data-act="alarm-user" data-id="${rfidEsc(u.user_id)}">+ ${rfidEsc(this._t('tag.alarm'))}</button>`);
+    }
+    if (u.has_web_link) tags.push(`<span class="tag web">${rfidEsc(this._t('tag.web'))}</span>`);
+    return tags;
+  },
+
+  _alarmOpenUser(id) {
+    const u = this._users().find((x) => x.user_id === id);
+    if (!u) return;
+    this._alarmDraft = {
+      userId: u.user_id, name: u.user_name, hasPin: !!u.has_pin, hasLink: !!u.has_web_link,
+      arm: !!u.alarm_arm, disarm: !!u.alarm_disarm, zones: [...(u.alarm_zones || [])], days: [...(u.alarm_days || [])],
+      from: u.alarm_time_from || '', to: u.alarm_time_to || '', link: '',
+    };
+    this._go('alarmuser');
+  },
+
+  _alarmUserHtml() {
+    const d = this._alarmDraft;
+    if (!d) return this._topHtml(this._t('alarm.title'), 'users');
+    const zones = this._alarmZones();
+    const chip = (act, v, on, label) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-v="${rfidEsc(String(v))}">${rfidEsc(label)}</button>`;
+    const linkState = d.link ? '' : `<span class="tag ${d.hasLink ? 'web' : 'off'}">${rfidEsc(this._t(d.hasLink ? 'alarm.link_active' : 'alarm.link_none'))}</span>`;
+    return `
+      ${this._topHtml(this._t('alarm.user_title', { name: d.name }), 'users')}
+      <div class="stack">
+        ${this._msgHtml()}
+        <div class="label">${rfidEsc(this._t('alarm.what'))}</div>
+        <div class="modes" style="grid-template-columns:1fr 1fr">
+          <button class="mode ${d.arm ? 'on' : ''}" data-act="alarm-perm" data-v="arm">${rfidIcon('home', 20)}${rfidEsc(this._t('alarm.can_arm'))}</button>
+          <button class="mode ${d.disarm ? 'on' : ''}" data-act="alarm-perm" data-v="disarm">${rfidIcon('unlock', 20)}${rfidEsc(this._t('alarm.can_disarm'))}</button>
+        </div>
+        <div class="label">${rfidEsc(this._t('alarm.zones'))}</div>
+        <div class="chips">${zones.map((z) => chip('alarm-uzone', z.id, d.zones.includes(z.id), z.name)).join('')}</div>
+        <div class="label">${rfidEsc(this._t('alarm.days'))}</div>
+        <div class="chips">${[0, 1, 2, 3, 4, 5, 6].map((n) => chip('alarm-uday', n, d.days.includes(n), this._t(`day.${n}`))).join('')}</div>
+        <div class="row">
+          <label class="grow"><span class="label">${rfidEsc(this._t('alarm.from'))}</span><input class="field" type="time" data-field="al-from" value="${rfidEsc(d.from)}"></label>
+          <label class="grow"><span class="label">${rfidEsc(this._t('alarm.to'))}</span><input class="field" type="time" data-field="al-to" value="${rfidEsc(d.to)}"></label>
+        </div>
+        <span class="hint">${rfidEsc(this._t('alarm.hours_hint'))}</span>
+        <button class="btn" data-act="alarm-usave" ${this._busy ? 'disabled' : ''}>${rfidEsc(this._t('alarm.save'))}</button>
+        <div class="card-box">
+          <div class="row"><span class="label grow">${rfidEsc(this._t('alarm.link'))}</span>${linkState}</div>
+          <span class="sub">${rfidEsc(d.hasPin ? this._t('alarm.link_text') : this._t('alarm.link_needs_pin'))}</span>
+          ${d.link ? `<div class="linkbox">${rfidEsc(d.link)}</div>
+            <div class="row" style="flex-wrap:wrap">
+              <button class="btn small" data-act="alarm-lshare">${rfidEsc(this._t('alarm.link_share'))}</button>
+              <button class="btn small sec" data-act="alarm-lcopy">${rfidEsc(this._t('alarm.link_copy'))}</button>
+            </div>` : ''}
+          ${d.hasPin ? `<div class="row" style="flex-wrap:wrap">
+            <button class="btn small ${d.hasLink ? 'sec' : ''}" data-act="alarm-lcreate" ${this._busy ? 'disabled' : ''}>${rfidEsc(this._t(d.hasLink ? 'alarm.link_new' : 'alarm.link_create'))}</button>
+            ${d.hasLink ? `<button class="btn small danger" data-act="alarm-lrevoke" ${this._busy ? 'disabled' : ''}>${rfidEsc(this._t('alarm.link_revoke'))}</button>` : ''}
+          </div>` : ''}
+        </div>
+      </div>`;
+  },
+
+  _alarmInput(field, value) {
+    const d = this._alarmDraft;
+    if (!d) return;
+    if (field === 'al-from') d.from = value;
+    if (field === 'al-to') d.to = value;
+  },
+
+  async _alarmRun(fn) {
+    if (this._busy) return;
+    this._busy = true;
+    this._render();
+    try {
+      await fn();
+    } catch (err) {
+      this._setMsg((err && err.message) || this._t('pin.op_failed'), 'err');
+    } finally {
+      this._busy = false;
+      this._render();
+    }
+  },
+
+  _alarmSensor(id) {
+    const st = this._alarmState();
+    return ((st && st.attributes.sensors) || []).find((s) => s.entity_id === id);
+  },
+
+  _alarmAct(name, el) {
+    const v = el.dataset.v;
+    const id = el.dataset.id;
+    switch (name) {
+      case 'alarm-mode':
+        this._alarmTarget = v;
+        this._pin = '';
+        return this._go('alarmpin');
+      case 'alarm-key':
+        if (this._pin.length < 8) this._pin += v;
+        this._pinError = '';
+        return this._render();
+      case 'alarm-del':
+        this._pin = this._pin.slice(0, -1);
+        return this._render();
+      case 'alarm-submit':
+        return this._alarmSubmit();
+      case 'alarm-sensors':
+        this._alarmFound = null;
+        if (this._unlocked) return this._go('alarmsensors');
+        return this._startPin('admin', 'alarmsensors');
+      case 'alarm-zonepick':
+        this._alarmZonePick = v;
+        return this._render();
+      case 'alarm-search':
+        return this._alarmRun(async () => {
+          const r = await this._resp('alarm_discover_sensors');
+          this._alarmFound = r.sensors || [];
+        });
+      case 'alarm-patrol':
+        return this._alarmRun(async () => {
+          const r = await this._resp('alarm_patrol');
+          const n = (r.problems || []).length;
+          this._setMsg(n ? this._t('alarm.problems', { count: n }) : this._t('alarm.patrol_ok'), n ? 'err' : 'ok');
+        });
+      case 'alarm-add': {
+        const zones = this._alarmZones();
+        const zone = this._alarmZonePick || (zones[1] || zones[0] || { id: '' }).id;
+        return this._alarmRun(async () => {
+          await this._call('alarm_set_sensor', { entity_id: id, zone });
+          this._alarmFound = (this._alarmFound || []).filter((f) => f.entity_id !== id);
+          this._setMsg(this._t('alarm.saved'), 'ok');
+        });
+      }
+      case 'alarm-rule': {
+        const s = this._alarmSensor(id);
+        if (!s) return undefined;
+        const data = { entity_id: id };
+        if (v === 'night') {
+          const modes = new Set(s.modes || []);
+          if (modes.has('night')) modes.delete('night'); else modes.add('night');
+          if (!modes.size) modes.add('away');
+          data.modes = [...modes];
+        } else {
+          data[v] = !s[v];
+        }
+        return this._alarmRun(() => this._call('alarm_set_sensor', data));
+      }
+      case 'alarm-remove':
+        return this._alarmRun(() => this._call('alarm_remove_sensor', { entity_id: id }));
+      case 'alarm-user':
+        return this._alarmOpenUser(id);
+      case 'alarm-perm':
+        this._alarmDraft[v] = !this._alarmDraft[v];
+        return this._render();
+      case 'alarm-uzone':
+      case 'alarm-uday': {
+        const key = name === 'alarm-uzone' ? 'zones' : 'days';
+        const val = key === 'days' ? Number(v) : v;
+        const list = this._alarmDraft[key];
+        this._alarmDraft[key] = list.includes(val) ? list.filter((x) => x !== val) : [...list, val];
+        return this._render();
+      }
+      case 'alarm-usave': {
+        const d = this._alarmDraft;
+        return this._alarmRun(async () => {
+          await this._call('alarm_set_user', {
+            user_id: d.userId, alarm_arm: d.arm, alarm_disarm: d.disarm, alarm_zones: d.zones,
+            alarm_days: d.days, alarm_time_from: d.from || '', alarm_time_to: d.to || '',
+          });
+          this._setMsg(this._t('alarm.saved'), 'ok');
+        });
+      }
+      case 'alarm-lcreate': {
+        const d = this._alarmDraft;
+        return this._alarmRun(async () => {
+          const r = await this._resp('alarm_create_link', { user_id: d.userId });
+          d.link = String(r.url || '');
+          d.hasLink = true;
+        });
+      }
+      case 'alarm-lrevoke': {
+        const d = this._alarmDraft;
+        return this._alarmRun(async () => {
+          await this._call('alarm_revoke_link', { user_id: d.userId });
+          d.link = '';
+          d.hasLink = false;
+          this._setMsg(this._t('alarm.link_revoked'), 'ok');
+        });
+      }
+      case 'alarm-lcopy': {
+        const link = this._alarmDraft && this._alarmDraft.link;
+        if (link && navigator.clipboard) {
+          navigator.clipboard.writeText(link).then(() => { this._setMsg(this._t('alarm.link_copied'), 'ok'); this._render(); });
+        }
+        return undefined;
+      }
+      case 'alarm-lshare': {
+        const link = this._alarmDraft && this._alarmDraft.link;
+        if (!link) return undefined;
+        const text = `${this._t('alarm.share_text')} ${link}`;
+        if (navigator.share) return navigator.share({ text }).catch(() => undefined);
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+        return undefined;
+      }
+      default:
+        return undefined;
+    }
+  },
+});
+
+function rfidAgo(seconds) {
+  const diff = Math.max(0, Date.now() / 1000 - Number(seconds || 0));
+  if (diff < 90) return `${Math.round(diff)} s`;
+  if (diff < 5400) return `${Math.round(diff / 60)} min`;
+  return `${Math.round(diff / 3600)} h`;
+}
+
 class RFIDAccessControlCardEditor extends HTMLElement {
   constructor() {
     super();

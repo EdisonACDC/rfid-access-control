@@ -78,6 +78,14 @@ class RFIDAccessControlUsersSensor(SensorEntity):
                 "max_uses": user.max_uses,
                 "uses": user.uses,
                 "access_status": user.access_block_reason() or "active",
+                # Modulo allarme: permessi e se ha un link della web app (mai il link).
+                "alarm_arm": user.alarm_arm,
+                "alarm_disarm": user.alarm_disarm,
+                "alarm_zones": user.alarm_zones,
+                "alarm_days": user.alarm_days,
+                "alarm_time_from": user.alarm_time_from,
+                "alarm_time_to": user.alarm_time_to,
+                "has_web_link": bool(user.web_token_hash),
                 "actions": [
                     {
                         "action_name": a.action_name,
@@ -102,6 +110,7 @@ class RFIDAccessControlUsersSensor(SensorEntity):
                 for a in self._db.sos_actions
             ],
             "device_id": self._device_id,
+            "alarm_entity": self._alarm_entity(data),
             # Topic MQTT del tastierino: serve alla card per segnare i tastierini già aggiunti.
             "mqtt_topic": self._entry.options.get(CONF_MQTT_TOPIC, self._entry.data.get(CONF_MQTT_TOPIC, "")),
             "tamper_active": data.get("tamper_active", False),
@@ -117,6 +126,12 @@ class RFIDAccessControlUsersSensor(SensorEntity):
             "locked_out": bool(keypad_lockout and keypad_lockout.locked(now)),
             "lockout_seconds_left": keypad_lockout.seconds_left(now) if keypad_lockout else 0,
         }
+
+    @staticmethod
+    def _alarm_entity(data):
+        runtime = data.get("alarm")
+        entity = getattr(runtime, "entity", None) if runtime else None
+        return getattr(entity, "entity_id", None)
 
     def update_state(self):
         """Force state update after user changes."""

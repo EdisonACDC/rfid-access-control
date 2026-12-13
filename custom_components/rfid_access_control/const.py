@@ -21,7 +21,10 @@ CONF_TAMPER_DELAY = "tamper_delay"
 DEFAULT_TAMPER_DELAY = 3
 
 # Versione dell'integrazione: serve anche per il numero di versione della risorsa Lovelace
-VERSION = "1.4.1"
+VERSION = "2.0.0b1"
+
+# Modulo allarme (2.0): opzione del tastierino, spenta di base
+CONF_ALARM = "alarm_enabled"
 
 # User attributes
 ATTR_USER_ID = "user_id"
@@ -53,6 +56,19 @@ SERVICE_ADD_SOS_ACTION = "add_sos_action"
 SERVICE_REMOVE_SOS_ACTION = "remove_sos_action"
 SERVICE_COPY_USER = "copy_user"
 SERVICE_DISCOVER_KEYPADS = "discover_keypads"
+
+# Modulo allarme
+SERVICE_ALARM_SETTINGS = "alarm_settings"
+SERVICE_ALARM_SET_SENSOR = "alarm_set_sensor"
+SERVICE_ALARM_REMOVE_SENSOR = "alarm_remove_sensor"
+SERVICE_ALARM_SET_CAMERA = "alarm_set_camera"
+SERVICE_ALARM_REMOVE_CAMERA = "alarm_remove_camera"
+SERVICE_ALARM_DISCOVER = "alarm_discover_sensors"
+SERVICE_ALARM_PATROL = "alarm_patrol"
+SERVICE_ALARM_SET_USER = "alarm_set_user"
+SERVICE_ALARM_CREATE_LINK = "alarm_create_link"
+SERVICE_ALARM_REVOKE_LINK = "alarm_revoke_link"
+SERVICE_ALARM_SILENCE = "alarm_silence"
 
 # Elenco dispositivi Zigbee2MQTT (retained): da qui si trovano i tastierini da aggiungere
 ZIGBEE_DEVICES_TOPIC = "zigbee2mqtt/bridge/devices"
@@ -137,4 +153,15 @@ ADMIN_SERVICES = (
     "test_access_code",
     "discover_keypads",
     "read_card",
+    "alarm_settings",
+    "alarm_set_sensor",
+    "alarm_remove_sensor",
+    "alarm_set_camera",
+    "alarm_remove_camera",
+    "alarm_discover_sensors",
+    "alarm_patrol",
+    "alarm_set_user",
+    "alarm_create_link",
+    "alarm_revoke_link",
+    "alarm_silence",
 )

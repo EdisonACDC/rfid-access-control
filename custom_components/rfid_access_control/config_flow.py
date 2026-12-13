@@ -8,7 +8,7 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
 
-from .const import DOMAIN, CONF_DEVICE_ID, CONF_MQTT_TOPIC, CONF_TAMPER_DELAY, DEFAULT_TAMPER_DELAY
+from .const import DOMAIN, CONF_ALARM, CONF_DEVICE_ID, CONF_MQTT_TOPIC, CONF_TAMPER_DELAY, DEFAULT_TAMPER_DELAY
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -82,6 +82,7 @@ class RFIDAccessControlOptionsFlow(config_entries.OptionsFlow):
             self.config_entry.data.get(CONF_MQTT_TOPIC, ""),
         )
         current_delay = self.config_entry.options.get(CONF_TAMPER_DELAY, DEFAULT_TAMPER_DELAY)
+        current_alarm = bool(self.config_entry.options.get(CONF_ALARM, False))
 
         if user_input is not None:
             mqtt_topic = user_input.get(CONF_MQTT_TOPIC, "").strip()
@@ -92,7 +93,11 @@ class RFIDAccessControlOptionsFlow(config_entries.OptionsFlow):
                 errors[CONF_MQTT_TOPIC] = "invalid_mqtt_topic"
             else:
                 return self.async_create_entry(
-                    title="", data={CONF_MQTT_TOPIC: mqtt_topic, CONF_TAMPER_DELAY: delay},
+                    title="", data={
+                        CONF_MQTT_TOPIC: mqtt_topic,
+                        CONF_TAMPER_DELAY: delay,
+                        CONF_ALARM: bool(user_input.get(CONF_ALARM, False)),
+                    },
                 )
 
         schema = vol.Schema({
@@ -100,6 +105,7 @@ class RFIDAccessControlOptionsFlow(config_entries.OptionsFlow):
             vol.Required(CONF_TAMPER_DELAY, default=current_delay): vol.All(
                 vol.Coerce(int), vol.Range(min=0, max=60),
             ),
+            vol.Optional(CONF_ALARM, default=current_alarm): bool,
         })
 
         return self.async_show_form(

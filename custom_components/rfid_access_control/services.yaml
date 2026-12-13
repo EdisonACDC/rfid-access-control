@@ -573,3 +573,325 @@ read_card:
           min: 1
           max: 60
           unit_of_measurement: s
+
+alarm_settings:
+  name: "Alarm: settings"
+  description: "Delays, sirens, lights, phones to notify, night zones, AI check and patrol."
+  fields:
+    device_id:
+      name: Keypad
+      description: Keypad device_id (required only when more than one keypad is configured)
+      required: false
+      selector:
+        text:
+    exit_delay:
+      name: "Exit delay (s)"
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 300
+    entry_delay:
+      name: "Entry delay (s)"
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 300
+    siren_seconds:
+      name: "Siren duration (s)"
+      required: false
+      selector:
+        number:
+          min: 10
+          max: 900
+    sirens:
+      name: "Sirens"
+      required: false
+      selector:
+        entity:
+          domain: ["siren", "switch", "light"]
+          multiple: true
+    lights:
+      name: "Lights to turn on"
+      required: false
+      selector:
+        entity:
+          domain: ["light", "switch"]
+          multiple: true
+    notify:
+      name: "Notify services"
+      required: false
+      selector:
+        text:
+          multiple: true
+    night_zones:
+      name: "Night zones"
+      required: false
+      selector:
+        text:
+          multiple: true
+    ai_task_entity:
+      name: "AI task entity"
+      required: false
+      selector:
+        entity:
+          domain: "ai_task"
+    ai_timeout:
+      name: "AI timeout (s)"
+      required: false
+      selector:
+        number:
+          min: 2
+          max: 30
+    patrol_hours:
+      name: "Patrol: hours of silence"
+      required: false
+      selector:
+        number:
+          min: 0.5
+          max: 48
+          step: 0.5
+    zones:
+      name: "Zones"
+      required: false
+      selector:
+        object:
+
+alarm_set_sensor:
+  name: "Alarm: add or change sensor"
+  description: "Adds a door/window or motion sensor to a zone, with its rules."
+  fields:
+    device_id:
+      name: Keypad
+      description: Keypad device_id (required only when more than one keypad is configured)
+      required: false
+      selector:
+        text:
+    entity_id:
+      name: "Sensor"
+      required: true
+      selector:
+        entity:
+          domain: "binary_sensor"
+    name:
+      name: "Name"
+      required: false
+      selector:
+        text:
+    zone:
+      name: "Zone"
+      required: false
+      selector:
+        text:
+    kind:
+      name: "Type (contact or motion)"
+      required: false
+      selector:
+        select:
+          options: ["contact", "motion"]
+    modes:
+      name: "Modes"
+      required: false
+      selector:
+        select:
+          options: ["away", "night"]
+          multiple: true
+    entry_delay:
+      name: "Entry delay"
+      required: false
+      selector:
+        boolean:
+    trigger_on_close:
+      name: "Trigger also when closing"
+      required: false
+      selector:
+        boolean:
+
+alarm_remove_sensor:
+  name: "Alarm: remove sensor"
+  description: "Removes a sensor from the alarm."
+  fields:
+    device_id:
+      name: Keypad
+      description: Keypad device_id (required only when more than one keypad is configured)
+      required: false
+      selector:
+        text:
+    entity_id:
+      name: "Sensor"
+      required: true
+      selector:
+        entity:
+          domain: "binary_sensor"
+
+alarm_set_camera:
+  name: "Alarm: add or change camera"
+  description: "A person seen by the camera triggers the alarm (with optional AI check)."
+  fields:
+    device_id:
+      name: Keypad
+      description: Keypad device_id (required only when more than one keypad is configured)
+      required: false
+      selector:
+        text:
+    person_entity:
+      name: "Person sensor"
+      required: true
+      selector:
+        entity:
+          domain: "binary_sensor"
+    camera_entity:
+      name: "Camera (for the photo)"
+      required: false
+      selector:
+        entity:
+          domain: "camera"
+    name:
+      name: "Name"
+      required: false
+      selector:
+        text:
+    zone:
+      name: "Zone"
+      required: false
+      selector:
+        text:
+    modes:
+      name: "Modes"
+      required: false
+      selector:
+        select:
+          options: ["away", "night"]
+          multiple: true
+
+alarm_remove_camera:
+  name: "Alarm: remove camera"
+  description: "Removes a camera from the alarm."
+  fields:
+    device_id:
+      name: Keypad
+      description: Keypad device_id (required only when more than one keypad is configured)
+      required: false
+      selector:
+        text:
+    person_entity:
+      name: "Person sensor"
+      required: true
+      selector:
+        entity:
+          domain: "binary_sensor"
+
+alarm_discover_sensors:
+  name: "Alarm: find sensors"
+  description: "Lists door, window and motion sensors not yet in the alarm."
+  fields:
+    device_id:
+      name: Keypad
+      description: Keypad device_id (required only when more than one keypad is configured)
+      required: false
+      selector:
+        text:
+
+alarm_patrol:
+  name: "Alarm: run patrol"
+  description: "Checks now that every sensor is really there and returns the problems."
+  fields:
+    device_id:
+      name: Keypad
+      description: Keypad device_id (required only when more than one keypad is configured)
+      required: false
+      selector:
+        text:
+
+alarm_set_user:
+  name: "Alarm: user permissions"
+  description: "What a user or guest can do with the alarm, on which zones, days and hours."
+  fields:
+    device_id:
+      name: Keypad
+      description: Keypad device_id (required only when more than one keypad is configured)
+      required: false
+      selector:
+        text:
+    user_id:
+      name: "User ID"
+      required: true
+      selector:
+        text:
+    alarm_arm:
+      name: "Can arm"
+      required: false
+      selector:
+        boolean:
+    alarm_disarm:
+      name: "Can disarm"
+      required: false
+      selector:
+        boolean:
+    alarm_zones:
+      name: "Zones (empty = all)"
+      required: false
+      selector:
+        text:
+          multiple: true
+    alarm_days:
+      name: "Days 0-6 (empty = all)"
+      required: false
+      selector:
+        select:
+          options: ["0", "1", "2", "3", "4", "5", "6"]
+          multiple: true
+    alarm_time_from:
+      name: "From (HH:MM)"
+      required: false
+      selector:
+        text:
+    alarm_time_to:
+      name: "To (HH:MM)"
+      required: false
+      selector:
+        text:
+
+alarm_create_link:
+  name: "Alarm: create web app link"
+  description: "Creates the personal link (shown only now). An old link stops working."
+  fields:
+    device_id:
+      name: Keypad
+      description: Keypad device_id (required only when more than one keypad is configured)
+      required: false
+      selector:
+        text:
+    user_id:
+      name: "User ID"
+      required: true
+      selector:
+        text:
+
+alarm_revoke_link:
+  name: "Alarm: revoke web app link"
+  description: "The user's link stops working immediately."
+  fields:
+    device_id:
+      name: Keypad
+      description: Keypad device_id (required only when more than one keypad is configured)
+      required: false
+      selector:
+        text:
+    user_id:
+      name: "User ID"
+      required: true
+      selector:
+        text:
+
+alarm_silence:
+  name: "Alarm: stop siren"
+  description: "Stops the sirens and leaves the alarm as it is."
+  fields:
+    device_id:
+      name: Keypad
+      description: Keypad device_id (required only when more than one keypad is configured)
+      required: false
+      selector:
+        text:

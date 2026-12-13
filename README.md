@@ -176,6 +176,25 @@ Management services (users, actions, PIN changes, `get_user_pin`, `copy_user`, `
 
 With several keypads, pass `device_id`; the card does it for you.
 
+## 🚨 Alarm module (2.0 beta)
+
+From 2.0 RFID Access Control can also be an **alarm system**, with the same users and PINs. It is **optional**: turn it on per keypad in *Settings → Devices & services → RFID Access Control → Configure → Alarm module*. When off, the integration works exactly like 1.4.
+
+**Works without a keypad too.** Add a "keypad" with an MQTT topic that does not exist yet (e.g. `zigbee2mqtt/keypad_home`): users, alarm and web app work right away, the real keypad can come later.
+
+- **Alarm panel** `alarm_control_panel.allarme_<keypad>` with **Away** and **Night**, exit and entry delay.
+- **Zones** (default Garage, Ground floor, Outdoor). Night arms only the chosen zones; motion sensors are Away-only by default.
+- **Sensors found automatically**: every door, window or motion `binary_sensor` (e.g. Sonoff Zigbee) shows up in the card as a new sensor and is added to a zone with one tap.
+- **Trigger also when closing**: a window left open when arming does nothing, but if it **changes state** while armed the alarm goes off.
+- **Sensor patrol** every 30 minutes and on arming: every Zigbee sensor must show signs of life (battery and signal of its device count). Missing or silent sensors are reported.
+- **Virtual keypad in the card** and **per-user permissions**: arm, disarm, zones, days and hours. A guest limited to the garage disarms only the garage.
+- **Web app for guests and family** (until you have a keypad): a **personal link** plus **the user's PIN**, lockout after 5 wrong PINs, one-tap revoke, no Home Assistant account needed. It uses your external URL (e.g. Nabu Casa), so it is always HTTPS.
+- **Cameras with person detection** (e.g. Reolink): the **photo arrives immediately**. With an **AI Task** entity (Google Gemini, OpenAI or local Ollama) the siren starts **only if the AI confirms a person**; if the AI does not answer within a few seconds the siren starts anyway. Doors and windows never depend on the AI.
+- **Notifications**: arm/disarm, entry, and a **critical** alarm notification on iPhone with *Disarm* / *Stop siren* buttons (Face ID required).
+- After a Home Assistant restart the alarm stays as it was.
+
+Services: `alarm_settings`, `alarm_set_sensor`, `alarm_remove_sensor`, `alarm_set_camera`, `alarm_remove_camera`, `alarm_discover_sensors`, `alarm_patrol`, `alarm_set_user`, `alarm_create_link`, `alarm_revoke_link`, `alarm_silence`. Arm and disarm use the standard `alarm_control_panel` services with `code`; without a PIN only automations and Home Assistant admins can use them.
+
 ## ❓ FAQ
 
 **Do I need an automation to read the keypad?** No. Since 1.3 the integration listens to the MQTT topic itself. An old "validate access" automation is no longer needed and can be removed.

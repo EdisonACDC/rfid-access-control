@@ -176,6 +176,50 @@ I servizi di gestione (utenti, azioni, cambio PIN, `get_user_pin`, `copy_user`, 
 
 Con più tastierini si passa `device_id`; la card lo fa da sola.
 
+## 🚨 Modulo allarme (2.0 beta)
+
+Dalla 2.0 RFID Access Control può fare anche da **sistema d'allarme**, con gli stessi utenti e gli stessi PIN. È **facoltativo**: si accende per ogni tastierino in *Impostazioni → Dispositivi e servizi → RFID Access Control → Configura → Modulo allarme*. Spento, l'integrazione resta identica alla 1.4.
+
+**Serve anche senza tastierino.** Puoi aggiungere un "tastierino" con un topic MQTT che ancora non esiste (es. `zigbee2mqtt/tastierino_casa`): utenti, allarme e web app funzionano subito e il tastierino vero si aggiunge quando arriva.
+
+Cosa fa:
+
+- **Pannello d'allarme** `alarm_control_panel.allarme_<tastierino>` con le modalità **Fuori casa** e **Notte**, tempo di uscita e tempo di ingresso.
+- **Zone** (predefinite: Garage, Piano terra, Esterno). La modalità Notte inserisce solo le zone scelte; i volumetrici di base valgono solo per Fuori casa.
+- **Sensori trovati da soli**: ogni `binary_sensor` porta, finestra o movimento (per esempio Sonoff Zigbee) compare nella card come "nuovo sensore" e si aggiunge a una zona con un tocco.
+- **Scatta anche chiudendo**: una finestra rimasta aperta all'inserimento non fa scattare nulla, ma se ad allarme inserito **cambia stato** (si chiude o si riapre) l'allarme scatta.
+- **Ronda dei sensori**: ogni 30 minuti e a ogni inserimento controlla che ogni sensore Zigbee abbia dato segni di vita (anche batteria e segnale del suo dispositivo). Un sensore sparito o muto da troppe ore viene segnalato.
+- **Tastierino virtuale nella card** e **permessi per utente**: chi può inserire, chi può disinserire, quali zone, quali giorni e orari. Un ospite limitato al garage disinserisce solo il garage, il resto della casa resta inserito.
+- **Web app per ospiti e famiglia** (finché non c'è il tastierino): ogni utente riceve un **link personale** da aprire sul telefono. Il link da solo non basta: serve anche **il suo PIN**. Blocco dopo 5 errori, revoca con un tocco, nessun account di Home Assistant per l'ospite. Passa dall'indirizzo esterno (per esempio Nabu Casa), quindi è sempre in HTTPS.
+- **Telecamere con persona** (per esempio Reolink): appena la telecamera vede una persona arriva **subito la foto** sul telefono. Se imposti un'entità **AI Task** (Google Gemini, OpenAI o Ollama in locale) l'IA guarda la foto e la sirena parte **solo se conferma una persona**; se l'IA non risponde entro qualche secondo la sirena parte lo stesso. Porte e finestre non passano mai dall'IA.
+- **Notifiche**: inserimento e disinserimento ("Disinserito da Mario (web app)"), ingresso, allarme con notifica **critica** su iPhone e pulsanti *Disinserisci* / *Ferma sirena* (chiedono Face ID).
+- Dopo un riavvio di Home Assistant l'allarme resta com'era.
+
+Configurazione rapida (si fa tutto anche dalla card):
+
+```yaml
+action: rfid_access_control.alarm_settings
+data:
+  exit_delay: 60
+  entry_delay: 30
+  sirens: [siren.sirena_garage]
+  notify: [notify.mobile_app_iphone_di_adrian]
+  ai_task_entity: ai_task.google_ai_task   # facoltativo
+```
+
+| Servizio | Descrizione |
+|----------|-------------|
+| `alarm_settings` | Ritardi, sirene, luci, telefoni, zone della notte, IA, ronda |
+| `alarm_set_sensor` / `alarm_remove_sensor` | Aggiunge o modifica un sensore (zona, tipo, ritardo, scatta chiudendo, notte) |
+| `alarm_set_camera` / `alarm_remove_camera` | Telecamera con sensore persona |
+| `alarm_discover_sensors` | Sensori porta/finestra/movimento non ancora nell'allarme |
+| `alarm_patrol` | Fa la ronda subito |
+| `alarm_set_user` | Permessi d'allarme di un utente: inserire, disinserire, zone, giorni, orari |
+| `alarm_create_link` / `alarm_revoke_link` | Link personale della web app (si vede solo alla creazione) |
+| `alarm_silence` | Ferma le sirene |
+
+Inserimento e disinserimento usano i servizi standard (`alarm_control_panel.alarm_arm_away` con `code`). Senza PIN li possono usare solo le automazioni e gli amministratori di Home Assistant.
+
 ## ❓ Domande frequenti
 
 **Serve un'automazione per leggere il tastierino?** No. Dalla 1.3 l'integrazione ascolta da sola il topic MQTT. Una vecchia automazione "valida accesso" non serve più e si può eliminare.
