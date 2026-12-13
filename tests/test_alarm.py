@@ -195,6 +195,72 @@ class RestoreTest(unittest.TestCase):
         self.assertEqual(again.state, alarm.DISARMED)
 
 
+class RestartTest(unittest.TestCase):
+    def snap_after(self, change):
+        engine = armed_engine()
+        engine.remember(KITCHEN, "off")
+        engine.remember(FRONT_DOOR, "off")
+        change(engine)
+        return engine.snapshot()
+
+    def test_door_opened_while_home_assistant_was_off(self):
+        saved = self.snap_after(lambda e: None)
+        again = alarm.AlarmEngine(make_config())
+        again.restore(saved, now=500)
+        self.assertEqual(again.state, alarm.ARMED_AWAY)
+        decisions = again.restart_check({KITCHEN: "on", FRONT_DOOR: "off"}, now=500)
+        self.assertEqual([(d.action, d.sensor) for d in decisions], [("trigger", KITCHEN)])
+        self.assertEqual(again.state, alarm.TRIGGERED)
+
+    def test_front_door_gets_entry_delay_after_restart(self):
+        again = alarm.AlarmEngine(make_config())
+        again.restore(self.snap_after(lambda e: None), now=500)
+        decisions = again.restart_check({KITCHEN: "off", FRONT_DOOR: "on"}, now=500)
+        self.assertEqual(decisions[0].action, "pending")
+
+    def test_nothing_changed_and_missing_sensor(self):
+        again = alarm.AlarmEngine(make_config())
+        again.restore(self.snap_after(lambda e: None), now=500)
+        self.assertEqual(again.restart_check({KITCHEN: "off", FRONT_DOOR: "unavailable"}, now=500), [])
+        self.assertEqual(again.state, alarm.ARMED_AWAY)
+
+    def test_pending_continues_or_becomes_alarm(self):
+        saved = self.snap_after(lambda e: e.sensor_event(FRONT_DOOR, "off", "on", 200))
+        again = alarm.AlarmEngine(make_config())
+        again.restore(saved, now=205)
+        self.assertEqual(again.state, alarm.PENDING)
+        self.assertFalse(again.restored_alarm)
+        again.restore(saved, now=400)
+        self.assertEqual(again.state, alarm.TRIGGERED)
+        self.assertTrue(again.restored_alarm)
+
+    def test_triggered_and_silenced_survive(self):
+        def fire(e):
+            e.sensor_event(KITCHEN, "off", "on", 200)
+            e.silenced = True
+        again = alarm.AlarmEngine(make_config())
+        again.restore(self.snap_after(fire), now=300)
+        self.assertEqual(again.state, alarm.TRIGGERED)
+        self.assertTrue(again.restored_alarm)
+        self.assertTrue(again.silenced)
+        self.assertEqual(again.triggered_at, 200)
+
+    def test_disarm_clears_flags(self):
+        engine = armed_engine()
+        engine.sensor_event(KITCHEN, "off", "on", 200)
+        engine.silenced = True
+        engine.disarm(210)
+        self.assertFalse(engine.silenced)
+        self.assertEqual(engine.triggered_at, 0)
+
+    def test_remember(self):
+        engine = alarm.AlarmEngine(make_config())
+        self.assertTrue(engine.remember(KITCHEN, "on"))
+        self.assertFalse(engine.remember(KITCHEN, "on"))
+        self.assertFalse(engine.remember(KITCHEN, "unavailable"))
+        self.assertEqual(engine.contacts[KITCHEN], "on")
+
+
 def guest(**kw):
     base = dict(user_id="mario", user_name="Mario", pin="2580", rfid="", alarm_arm=True, alarm_disarm=True,
                 alarm_zones=["garage"], alarm_days=[1], alarm_time_from="09:00", alarm_time_to="12:00")

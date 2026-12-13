@@ -6,7 +6,10 @@ from unittest.mock import patch
 import pytest
 from homeassistant.core import Context, HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
+from datetime import timedelta
+
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed, async_mock_service
 
 DOMAIN = "rfid_access_control"
 TOPIC = "zigbee2mqtt/tastierino_casa"
@@ -303,3 +306,71 @@ async def test_patrol(hass: HomeAssistant, mqtt_mock) -> None:
     hass.states.async_set(KITCHEN, "unavailable")
     result = await _call(hass, "alarm_patrol", {}, admin, response=True)
     assert result["problems"] == [{"entity_id": KITCHEN, "problem": "missing", "hours": None}]
+
+
+async def _restart(hass, entry, change=None):
+    """Simula un riavvio: si scarica l'integrazione, si cambia lo stato, si ricarica."""
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    if change:
+        change()
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=60))
+    await hass.async_block_till_done()
+
+
+async def test_restart_window_opened_while_off(hass: HomeAssistant, mqtt_mock) -> None:
+    entry = await _setup(hass)
+    sirens = async_mock_service(hass, "siren", "turn_on")
+    notes = async_mock_service(hass, "notify", "telefono")
+    await _configured(hass)
+    await _panel(hass, "alarm_arm_away", code="4711")
+    await _restart(hass, entry, lambda: hass.states.async_set(KITCHEN, "on", {"device_class": "window"}))
+    assert hass.states.get(PANEL).state == "triggered"
+    assert sirens
+    assert any(c.data["title"] == "ALLARME" for c in notes)
+
+
+async def test_restart_nothing_changed_sends_reminder(hass: HomeAssistant, mqtt_mock) -> None:
+    entry = await _setup(hass)
+    sirens = async_mock_service(hass, "siren", "turn_on")
+    notes = async_mock_service(hass, "notify", "telefono")
+    await _configured(hass)
+    await _panel(hass, "alarm_arm_night", code="4711")
+    await _restart(hass, entry, lambda: hass.states.async_set(GARAGE, "unavailable"))
+    assert hass.states.get(PANEL).state == "armed_night"
+    assert not sirens
+    reminder = [c for c in notes if c.data["title"] == "Allarme ancora inserito"]
+    assert reminder and "Portone garage" in reminder[-1].data["message"]
+
+
+async def test_restart_during_alarm_resounds(hass: HomeAssistant, mqtt_mock) -> None:
+    entry = await _setup(hass)
+    sirens = async_mock_service(hass, "siren", "turn_on")
+    async_mock_service(hass, "notify", "telefono")
+    await _configured(hass)
+    await _panel(hass, "alarm_arm_away", code="4711")
+    hass.states.async_set(KITCHEN, "on", {"device_class": "window"})
+    await hass.async_block_till_done()
+    assert hass.states.get(PANEL).state == "triggered"
+    count = len(sirens)
+    await _restart(hass, entry)
+    assert hass.states.get(PANEL).state == "triggered"
+    assert len(sirens) > count
+
+
+async def test_restart_after_silence_keeps_quiet(hass: HomeAssistant, mqtt_mock) -> None:
+    entry = await _setup(hass)
+    sirens = async_mock_service(hass, "siren", "turn_on")
+    async_mock_service(hass, "siren", "turn_off")
+    async_mock_service(hass, "notify", "telefono")
+    admin = await _configured(hass)
+    await _panel(hass, "alarm_arm_away", code="4711")
+    hass.states.async_set(KITCHEN, "on", {"device_class": "window"})
+    await hass.async_block_till_done()
+    await _call(hass, "alarm_silence", {}, admin)
+    count = len(sirens)
+    await _restart(hass, entry)
+    assert hass.states.get(PANEL).state == "triggered"
+    assert len(sirens) == count

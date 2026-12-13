@@ -303,6 +303,16 @@ check('barra rossa per Fuori casa, arancione per Notte, conto alla rovescia in u
   assert.ok(/abar-num[^>]*>4[12]</.test(html), 'manca il conto alla rovescia');
 });
 
+check('un sensore non disponibile si vede subito, senza aspettare la ronda', () => {
+  const card = alarmCard('it');
+  const a = card._hass.states['alarm_control_panel.allarme_porta'].attributes;
+  a.patrol_problems = [];
+  a.sensors[0].state = 'unavailable';
+  assert.ok(card._homeHtml().includes('1 sensori non rispondono'));
+  a.sensors[0].state = 'off';
+  assert.ok(card._homeHtml().includes('Tutti i 1 sensori rispondono'));
+});
+
 Promise.all(pending).then(() => {
   if (failures.length) {
     console.error(`${failures.length} test falliti:`);
