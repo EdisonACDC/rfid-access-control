@@ -274,12 +274,13 @@ class AlarmRuntime:
         return result
 
     async def user_command(self, user: AccessUser, action: str, mode: str, source: str,
-                           zones: Optional[List[str]] = None) -> Dict[str, Any]:
+                           zones: Optional[List[str]] = None, record: bool = True) -> Dict[str, Any]:
         """Esegue il comando di un utente già verificato, solo sulle sue zone (o su quelle scelte)."""
         allowed = logic.user_zones(user, self.config.zone_ids())
         chosen = self.pick_zones(allowed, zones)
         by = user.user_name + (f" ({source})" if source else "")
-        user.record_access()
+        if record:
+            user.record_access()
         if not zones and action == logic.ACTION_ARM and set(allowed) >= set(self.config.zone_ids()):
             # Utente con tutte le zone che non ne sceglie: la modalità decide (Notte = zone della notte)
             if self.engine.state == logic.DISARMED:

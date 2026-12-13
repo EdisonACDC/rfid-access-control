@@ -645,6 +645,21 @@
           "name": "Tastenfeld"
         }
       }
+    },
+    "keypad_press": {
+      "name": "Virtuelles Tastenfeld: Code und Taste",
+      "description": "Wie Code eingeben und Taste drücken am Zigbee-Tastenfeld: führt die Aktionen aus und schaltet mit dem Alarmmodul scharf/unscharf.",
+      "fields": {
+        "device_id": {
+          "name": "Tastenfeld"
+        },
+        "code": {
+          "name": "Code (PIN oder Karte)"
+        },
+        "keypad_action": {
+          "name": "Taste"
+        }
+      }
     }
   },
   "exceptions": {

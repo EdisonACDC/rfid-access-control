@@ -623,3 +623,59 @@ async def test_discover_cameras(hass: HomeAssistant, mqtt_mock) -> None:
     assert found["cameras"] == []
     cams = hass.states.get(PANEL).attributes["cameras"]
     assert any(c["name"] == "Cortile" and c["zone"] == "esterno" for c in cams)
+
+
+async def test_virtual_keypad_like_zigbee(hass: HomeAssistant, mqtt_mock) -> None:
+    """Tastierino virtuale: codice + tasto esegue le azioni e comanda l'allarme."""
+    await _setup(hass)
+    gate = async_mock_service(hass, "switch", "turn_on")
+    async_mock_service(hass, "notify", "telefono")
+    admin = await _configured(hass)
+    await _call(hass, "add_action", {"user_id": "adrian", "action_name": "Apri cancello", "action_entity": "switch.cancello",
+                                     "action_service": "switch.turn_on", "keypad_action": "any"}, admin)
+    user = await hass.auth.async_create_user("Fely HA", group_ids=["system-users"])
+    ctx = Context(user_id=user.id)
+
+    async def press(code, key):
+        return await hass.services.async_call(DOMAIN, "keypad_press", {"code": code, "keypad_action": key},
+                                              blocking=True, context=ctx, return_response=True)
+
+    r = await press("4711", "any")
+    assert r["granted"] and r["user_name"] == "Adrian" and r["actions"] == 1
+    assert gate and gate[-1].data["entity_id"] == "switch.cancello"
+    r = await press("4711", "arm_all_zones")
+    await hass.async_block_till_done()
+    assert r["granted"] and hass.states.get(PANEL).state == "armed_away"
+    r = await press("4711", "disarm")
+    await hass.async_block_till_done()
+    assert hass.states.get(PANEL).state == "disarmed"
+    r = await press("0001", "any")
+    assert r["granted"] is False and r["reason"] == "unknown_code"
+    sensor = hass.states.get("sensor.rfid_users_casa")
+    adrian = next(u for u in sensor.attributes["users"] if u["user_id"] == "adrian")
+    assert adrian["access_count"] == 3  # ogni pressione conta una volta sola
+
+
+async def test_web_app_runs_actions(hass: HomeAssistant, mqtt_mock, hass_client_no_auth) -> None:
+    await _setup(hass)
+    gate = async_mock_service(hass, "switch", "turn_on")
+    async_mock_service(hass, "notify", "telefono")
+    admin = await _configured(hass)
+    await _call(hass, "add_action", {"user_id": "mario", "action_name": "Apri cancello", "action_entity": "switch.cancello",
+                                     "action_service": "switch.turn_on", "keypad_action": "any"}, admin)
+    link = await _call(hass, "alarm_create_link", {"user_id": "mario"}, admin, response=True)
+    api = f"/api/{DOMAIN}/app/" + link["path"].rsplit("/", 1)[1]
+    client = await hass_client_no_auth()
+    status = await (await client.get(api)).json()
+    assert status["actions"] == ["Apri cancello"] and status["actions_blocked"] == ""
+    assert (await client.post(api, json={"pin": "1111", "action": "run", "name": "Apri cancello"})).status == 403
+    assert (await client.post(api, json={"pin": "2580", "action": "run", "name": "Altro"})).status == 400
+    res = await client.post(api, json={"pin": "2580", "action": "run", "name": "Apri cancello"})
+    body = await res.json()
+    assert res.status == 200 and body["ok"] and body["message"] == "Fatto: Apri cancello."
+    assert gate and gate[-1].data["entity_id"] == "switch.cancello"
+    # Fuori dai suoi giorni e orari l'azione non parte
+    await _call(hass, "alarm_set_user", {"user_id": "mario", "alarm_days": [], "alarm_time_from": "00:00",
+                                         "alarm_time_to": "00:01"}, admin)
+    status = await (await client.get(api)).json()
+    assert status["actions_blocked"]

@@ -1,6 +1,6 @@
 /*
  * RFID Access Control - card Lovelace
- * Versione 2.0.0b11
+ * Versione 2.0.0b12
  *
  * La card usa solo i servizi e gli attributi del sensore dell'integrazione.
  * I PIN non restano nella pagina: si digitano su un tastierino a schermo e
@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b11';
+const RFID_CARD_VERSION = '2.0.0b12';
 
 const RFID_CARD_CSS = `
 :host { display: block; }
@@ -174,6 +174,15 @@ const RFID_I18N = {
     'home.operator_sub': 'Cover, installer, test a code',
     'home.last_access': 'Last access',
     'alarm.title': 'Alarm',
+    'vk.title': "Virtual keypad",
+    'vk.sub': "Your code and a key, like on the keypad",
+    'vk.hint': "Type your code, then press a key: it runs your actions like the real keypad.",
+    'vk.ok': "Hello {name}: {count} actions done",
+    'vk.alarm': "alarm: {state}",
+    'vk.alarm_no': "no alarm permission",
+    'vk.wrong': "Unknown code",
+    'vk.locked': "Too many wrong codes: try again in {seconds} s",
+    'vk.tamper': "Keypad locked (cover open)",
     'alarm.cameras': "Cameras ({count})",
     'alarm.cam_none': "No camera in the alarm yet.",
     'alarm.cam_found': "New cameras found: choose the zone, then tap",
@@ -522,6 +531,15 @@ const RFID_I18N = {
     'home.operator_sub': 'Coperchio, installatore, prova codice',
     'home.last_access': 'Ultimi accessi',
     'alarm.title': 'Allarme',
+    'vk.title': "Tastierino virtuale",
+    'vk.sub': "Codice e tasto, come sul tastierino",
+    'vk.hint': "Digita il tuo codice, poi premi un tasto: esegue le tue azioni come il tastierino vero.",
+    'vk.ok': "Ciao {name}: {count} azioni eseguite",
+    'vk.alarm': "allarme: {state}",
+    'vk.alarm_no': "nessun permesso sull'allarme",
+    'vk.wrong': "Codice sconosciuto",
+    'vk.locked': "Troppi codici errati: riprova tra {seconds} s",
+    'vk.tamper': "Tastierino bloccato (coperchio aperto)",
     'alarm.cameras': "Telecamere ({count})",
     'alarm.cam_none': "Ancora nessuna telecamera nell'allarme.",
     'alarm.cam_found': "Nuove telecamere trovate: scegli la zona, poi tocca",
@@ -870,6 +888,15 @@ const RFID_I18N = {
     'home.operator_sub': 'Gehäuse, Installateur, Code testen',
     'home.last_access': 'Letzte Zugriffe',
     'alarm.title': 'Alarmanlage',
+    'vk.title': "Virtuelles Tastenfeld",
+    'vk.sub': "Code und Taste, wie am Tastenfeld",
+    'vk.hint': "Code eingeben, dann eine Taste drücken: führt deine Aktionen aus wie das echte Tastenfeld.",
+    'vk.ok': "Hallo {name}: {count} Aktionen ausgeführt",
+    'vk.alarm': "Alarm: {state}",
+    'vk.alarm_no': "keine Alarmberechtigung",
+    'vk.wrong': "Unbekannter Code",
+    'vk.locked': "Zu viele falsche Codes: erneut in {seconds} s",
+    'vk.tamper': "Tastenfeld gesperrt (Deckel offen)",
     'alarm.cameras': "Kameras ({count})",
     'alarm.cam_none': "Noch keine Kamera in der Alarmanlage.",
     'alarm.cam_found': "Neue Kameras gefunden: Zone wählen, dann tippen",
@@ -1339,7 +1366,7 @@ class RFIDAccessControlCard extends HTMLElement {
     // Tastiera del PC: si ascolta la finestra, non la card. Dopo ogni cifra la card si ridisegna e
     // il pulsante che aveva il fuoco sparisce: ascoltando solo la card le cifre successive si perdevano.
     this._winKey = (e) => {
-      if (this._view !== 'pin' && this._view !== 'alarmpin') return;
+      if (this._view !== 'pin' && this._view !== 'alarmpin' && this._view !== 'vkeypad') return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
       const target = e.composedPath ? e.composedPath()[0] : e.target;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
@@ -1752,6 +1779,8 @@ class RFIDAccessControlCard extends HTMLElement {
       body = this._alarmUserHtml();
     } else if (this._view === 'alarmlog') {
       body = this._alarmLogHtml();
+    } else if (this._view === 'vkeypad') {
+      body = this._vkHtml();
     } else {
       body = this._homeHtml();
     }
@@ -1797,6 +1826,7 @@ class RFIDAccessControlCard extends HTMLElement {
         ${st.kind === 'alarm' ? `<button class="btn warn" data-act="go" data-v="tamper">${rfidEsc(this._t('home.view_alarm'))}</button>` : ''}
         <div class="stat" style="max-width:100%"><b>${active}</b><span class="sub">${rfidEsc(this._t('home.stat', { total: users.length }))}</span></div>
         ${this._msgHtml()}
+        <button class="btn sec" data-act="go" data-v="vkeypad">${rfidIcon('key', 22)}<span class="btn-line">${rfidEsc(this._t('vk.title'))}<small>${rfidEsc(this._t('vk.sub'))}</small></span></button>
         <button class="btn" data-act="manage">${rfidIcon('key', 22)}<span class="btn-line">${rfidEsc(this._t('home.manage'))}<small>${rfidEsc(this._t('home.manage_sub'))}</small></span></button>
         <button class="btn sec" data-act="operator-enter">${rfidIcon('tool', 22)}<span class="btn-line">${rfidEsc(this._t('home.operator'))}<small>${rfidEsc(this._t('home.operator_sub'))}</small></span></button>
         ${last.length ? `
@@ -2407,6 +2437,7 @@ class RFIDAccessControlCard extends HTMLElement {
 
   _onKey(e) {
     if (this._view === 'alarmpin') return this._alarmKey(e);
+    if (this._view === 'vkeypad') return this._vkKey(e);
     if (this._view !== 'pin') return;
     if (/^\d$/.test(e.key)) {
       e.preventDefault();
@@ -2922,6 +2953,69 @@ Object.assign(RFIDAccessControlCard.prototype, {
     return `${this._topHtml(this._t('alarm.events'), 'home')}<div class="stack">${st ? this._alarmEventsHtml(st, 0) : ''}</div>`;
   },
 
+  // Tastierino virtuale: codice + tasto, come il tastierino Zigbee (azioni dell'utente e allarme).
+  _vkHtml() {
+    const n = this._pin.length;
+    const dots = Array.from({ length: Math.max(4, Math.min(8, n)) }, (_, i) => `<span class="${i < n ? 'on' : ''}"></span>`).join('');
+    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map((k) => {
+      if (k === '') return '<span></span>';
+      if (k === 'del') return `<button class="key fn" data-act="alarm-vkdel" ${this._busy ? 'disabled' : ''}>⌫</button>`;
+      return `<button class="key" data-act="alarm-vkkey" data-v="${k}" ${this._busy ? 'disabled' : ''}>${k}</button>`;
+    }).join('');
+    const ready = n >= 4 && !this._busy;
+    const fn = RFID_KEYPAD.map((k) => `<button class="kp" data-act="alarm-vkpress" data-v="${k.value}" ${ready ? '' : 'disabled'}>${rfidIcon(k.icon, 24)}<span>${rfidEsc(this._t(k.labelKey))}</span></button>`).join('');
+    return `
+      ${this._topHtml(this._t('vk.title'), 'home')}
+      <div class="center">
+        <div class="sub">${rfidEsc(this._t('vk.hint'))}</div>
+        <div class="dots">${dots}</div>
+        ${this._msg ? this._msgHtml() : ''}
+        <div class="keys">${keys}</div>
+        <div class="kp-row" style="width:100%">${fn}</div>
+      </div>`;
+  },
+
+  _vkKey(e) {
+    if (/^\d$/.test(e.key)) {
+      e.preventDefault();
+      if (this._pin.length < 8) this._pin += e.key;
+      this._msg = null;
+      this._render();
+    } else if (e.key === 'Backspace') {
+      e.preventDefault();
+      this._pin = this._pin.slice(0, -1);
+      this._render();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      this._vkPress('any');
+    }
+  },
+
+  async _vkPress(key) {
+    const code = this._pin;
+    if (code.length < 4 || this._busy) return;
+    this._busy = true;
+    this._pin = '';
+    this._render();
+    try {
+      const r = await this._resp('keypad_press', { code, keypad_action: key });
+      if (r.granted) {
+        const parts = [this._t('vk.ok', { name: r.user_name || '', count: r.actions || 0 })];
+        if (r.alarm && !['not_allowed', 'error'].includes(r.alarm)) parts.push(this._t('vk.alarm', { state: this._t(`alarm.${r.alarm}`) }));
+        if (r.alarm === 'not_allowed') parts.push(this._t('vk.alarm_no'));
+        this._setMsg(parts.join(' · '), 'ok');
+      } else {
+        const key2 = { locked_out: 'vk.locked', tamper_lock: 'vk.tamper' }[r.reason] || 'vk.wrong';
+        this._setMsg(this._t(key2, { seconds: r.seconds_left || 60 }), 'err');
+      }
+    } catch (err) {
+      this._setMsg((err && err.message) || this._t('pin.op_failed'), 'err');
+    } finally {
+      this._busy = false;
+      this._render();
+    }
+  },
+
   // Una riga per zona: si inserisce (senza PIN) o si disinserisce (con il PIN) solo quella zona.
   _alarmZonesHtml(st) {
     const zones = this._alarmZones();
@@ -3333,6 +3427,15 @@ Object.assign(RFIDAccessControlCard.prototype, {
       }
       case 'alarm-cdel':
         return this._alarmRun(() => this._call('alarm_remove_camera', { person_entity: id }));
+      case 'alarm-vkkey':
+        if (this._pin.length < 8) this._pin += v;
+        this._msg = null;
+        return this._render();
+      case 'alarm-vkdel':
+        this._pin = this._pin.slice(0, -1);
+        return this._render();
+      case 'alarm-vkpress':
+        return this._vkPress(v);
       case 'alarm-zadd': {
         const name = (this._zoneNew || '').trim();
         if (!name) return undefined;

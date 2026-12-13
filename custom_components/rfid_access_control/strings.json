@@ -645,6 +645,21 @@
           "name": "Keypad"
         }
       }
+    },
+    "keypad_press": {
+      "name": "Virtual keypad: code and key",
+      "description": "Like typing the code and pressing a key on the Zigbee keypad: runs the user's actions and, with the alarm module, arms or disarms.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "code": {
+          "name": "Code (PIN or card)"
+        },
+        "keypad_action": {
+          "name": "Key"
+        }
+      }
     }
   },
   "exceptions": {

@@ -60,6 +60,7 @@ from .const import (
     SERVICE_ALARM_ZONE_REMOVE,
     SERVICE_ALARM_STOP_SIREN,
     SERVICE_ALARM_DISCOVER_CAMERAS,
+    SERVICE_KEYPAD_PRESS,
     ZIGBEE_DEVICES_TOPIC,
     DISCOVERY_TIMEOUT_SECONDS,
     DEFAULT_CARD_TIMEOUT,
@@ -135,6 +136,7 @@ RESPONSE_SERVICES = {
     SERVICE_ALARM_PATROL,
     SERVICE_ALARM_CREATE_LINK,
     SERVICE_ALARM_DISCOVER_CAMERAS,
+    SERVICE_KEYPAD_PRESS,
 }
 
 
@@ -196,8 +198,12 @@ def _code_hint(code: str) -> str:
     return code[-4:] if _looks_like_rfid(code) else "***"
 
 
-async def _execute_user_actions(hass: HomeAssistant, rt: dict, user: AccessUser, keypad_action: str = ""):
-    """Record the access and run the actions of the user."""
+async def _execute_user_actions(hass: HomeAssistant, rt: dict, user: AccessUser, keypad_action: str = "",
+                                source: str = "keypad", only: str = "") -> int:
+    """Record the access and run the actions of the user. Returns how many actions ran.
+
+    only: nome di una sola azione da eseguire (web app); vuoto = quelle del tasto premuto.
+    """
     user.record_access()
     await _save(hass, rt)
     _update_sensor(rt)
@@ -207,13 +213,83 @@ async def _execute_user_actions(hass: HomeAssistant, rt: dict, user: AccessUser,
         ATTR_USER_NAME: user.user_name,
         "keypad_action": keypad_action,
         ATTR_DEVICE_ID: rt["device_id"],
+        "source": source,
     })
 
-    executed = await _run_actions(hass, user.actions, keypad_action)
+    actions = [a for a in user.actions if a.action_name == only] if only else user.actions
+    executed = await _run_actions(hass, actions, "" if only else keypad_action)
     _LOGGER.info(
-        "Access GRANTED: %s | keypad=%s | actions executed=%s/%s",
-        user.user_name, keypad_action, executed, len(user.actions),
+        "Access GRANTED: %s | %s | keypad=%s | actions executed=%s/%s",
+        user.user_name, source, keypad_action, executed, len(actions),
     )
+    return executed
+
+
+# Tasti del tastierino → comandi del modulo allarme (se l'utente ha il permesso)
+KEYPAD_ALARM = {
+    "disarm": ("disarm", "away"),
+    "arm_all_zones": ("arm", "away"),
+    "arm_night_zones": ("arm", "night"),
+}
+
+
+async def _alarm_from_keypad(rt: dict, user: AccessUser, keypad_action: str, source: str) -> dict:
+    """Il tasto Lucchetto aperto/chiuso o Notte comanda anche l'allarme, come un tastierino d'allarme."""
+    runtime = rt.get("alarm")
+    command = KEYPAD_ALARM.get(keypad_action)
+    if runtime is None or command is None:
+        return {}
+    action, mode = command
+    from .alarm_runtime import AlarmError
+
+    reason = alarm_logic.alarm_block_reason(user, action)
+    if reason:
+        return {"alarm": "not_allowed", "reason": reason}
+    try:
+        await runtime.user_command(user, action, mode, source=source, record=False)
+    except AlarmError as error:
+        return {"alarm": "error", "reason": error.key}
+    return {"alarm": runtime.engine.state}
+
+
+async def _handle_code(hass: HomeAssistant, rt: dict, code: str, action_type: str, source: str = "keypad") -> dict:
+    """Un codice dal tastierino Zigbee o dal tastierino virtuale: stesso controllo, stesse azioni."""
+    lockout: PinLockout = rt["lockouts"]["keypad"]
+    now = time.time()
+    if lockout.locked(now):
+        _fire_denied(hass, rt, "locked_out", seconds_left=lockout.seconds_left(now))
+        return {"granted": False, "reason": "locked_out", "seconds_left": lockout.seconds_left(now)}
+
+    if rt["keypad_locked_by_tamper"] and not installer_active(rt["installer_until"], now):
+        # Con tamper aperto solo il PIN operatore + Arma Tutto riabilita il tastierino.
+        if action_type == "arm_all_zones":
+            result = verify_pin(lockout, rt["db"].operator_pin, code, now)
+            if result["valid"]:
+                rt["keypad_locked_by_tamper"] = False
+                _update_sensor(rt)
+                hass.bus.async_fire("rfid_tamper_unlocked", {"device_id": rt["device_id"]})
+                _LOGGER.info("Tamper lock rimosso dal PIN operatore su '%s'", rt["device_id"])
+                return {"granted": True, "reason": "tamper_unlocked"}
+            if result["locked_out"]:
+                _fire_denied(hass, rt, "locked_out", seconds_left=result["seconds_left"])
+                return {"granted": False, "reason": "locked_out", "seconds_left": result["seconds_left"]}
+        _fire_denied(hass, rt, "tamper_lock", keypad_action=action_type)
+        return {"granted": False, "reason": "tamper_lock"}
+
+    user = _find_user(rt, code)
+    if not user:
+        lockout.record_failure(now)
+        _fire_denied(hass, rt, "unknown_code", code_type="rfid" if _looks_like_rfid(code) else "pin",
+                     code_hint=_code_hint(code), keypad_action=action_type)
+        if lockout.locked(now):
+            _fire_denied(hass, rt, "locked_out", seconds_left=lockout.seconds_left(now))
+            return {"granted": False, "reason": "locked_out", "seconds_left": lockout.seconds_left(now)}
+        return {"granted": False, "reason": "unknown_code"}
+    lockout.reset()
+    executed = await _execute_user_actions(hass, rt, user, keypad_action=action_type, source=source)
+    result = {"granted": True, "user_name": user.user_name, "actions": executed}
+    result.update(await _alarm_from_keypad(rt, user, action_type, source))
+    return result
 
 
 async def _handle_emergency(hass: HomeAssistant, rt: dict, code: str):
@@ -261,7 +337,6 @@ async def _run_actions(hass: HomeAssistant, actions: list, keypad_action: str = 
 
 async def _mqtt_validate(hass: HomeAssistant, rt: dict, code: str, action_type: str):
     """Handle a code typed on the keypad."""
-    lockout: PinLockout = rt["lockouts"]["keypad"]
     now = time.time()
 
     # Antirimbalzo: lo stesso codice dallo stesso tastierino entro pochi secondi
@@ -286,36 +361,7 @@ async def _mqtt_validate(hass: HomeAssistant, rt: dict, code: str, action_type: 
         _LOGGER.info("Tessera letta su '%s' per la card (nessun accesso eseguito)", rt["device_id"])
         return
 
-    if lockout.locked(now):
-        _fire_denied(hass, rt, "locked_out", seconds_left=lockout.seconds_left(now))
-        return
-
-    if rt["keypad_locked_by_tamper"] and not installer_active(rt["installer_until"], now):
-        # Con tamper aperto solo il PIN operatore + Arma Tutto riabilita il tastierino.
-        if action_type == "arm_all_zones":
-            result = verify_pin(lockout, rt["db"].operator_pin, code, now)
-            if result["valid"]:
-                rt["keypad_locked_by_tamper"] = False
-                _update_sensor(rt)
-                hass.bus.async_fire("rfid_tamper_unlocked", {"device_id": rt["device_id"]})
-                _LOGGER.info("Tamper lock rimosso dal PIN operatore su '%s'", rt["device_id"])
-                return
-            if result["locked_out"]:
-                _fire_denied(hass, rt, "locked_out", seconds_left=result["seconds_left"])
-                return
-        _fire_denied(hass, rt, "tamper_lock", keypad_action=action_type)
-        return
-
-    user = _find_user(rt, code)
-    if user:
-        lockout.reset()
-        await _execute_user_actions(hass, rt, user, keypad_action=action_type)
-    else:
-        lockout.record_failure(now)
-        _fire_denied(hass, rt, "unknown_code", code_type="rfid" if _looks_like_rfid(code) else "pin",
-                     code_hint=_code_hint(code), keypad_action=action_type)
-        if lockout.locked(now):
-            _fire_denied(hass, rt, "locked_out", seconds_left=lockout.seconds_left(now))
+    await _handle_code(hass, rt, code, action_type, source="keypad")
 
 
 def _verified(rt: dict, lockout_name: str, expected: str, given: str) -> dict:
@@ -513,6 +559,7 @@ SERVICE_FIELDS = {
     SERVICE_ALARM_ZONE_REMOVE: ("device_id", "zone"),
     SERVICE_ALARM_STOP_SIREN: ("device_id", "code"),
     SERVICE_ALARM_DISCOVER_CAMERAS: ("device_id",),
+    SERVICE_KEYPAD_PRESS: ("device_id", "code", "keypad_action"),
 }
 
 
@@ -559,6 +606,7 @@ def _register_services(hass: HomeAssistant):
         SERVICE_ALARM_ZONE_REMOVE: _svc_alarm_zone_remove,
         SERVICE_ALARM_STOP_SIREN: _svc_alarm_stop_siren,
         SERVICE_ALARM_DISCOVER_CAMERAS: _svc_alarm_discover_cameras,
+        SERVICE_KEYPAD_PRESS: _svc_keypad_press,
     }
 
     def _register(service_name: str, func):
@@ -1206,6 +1254,19 @@ async def _svc_alarm_remove_camera(hass, rt, call):
 
 async def _svc_alarm_discover(hass, rt, call):
     return {"sensors": _alarm(rt).discover()}
+
+
+async def _svc_keypad_press(hass, rt, call):
+    """Tastierino virtuale: come digitare il codice e premere un tasto sul tastierino Zigbee."""
+    code = str(call.data.get("code", "") or "").strip()
+    keypad_action = str(call.data.get("keypad_action", "") or "any")
+    error = check_keypad_action(keypad_action)
+    if error:
+        raise _err(error)
+    if not code:
+        raise _err("code_required")
+    result = await _handle_code(hass, rt, code, keypad_action, source="tastierino virtuale")
+    return {"granted": False, "reason": "", "user_name": "", "actions": 0, "alarm": "", "seconds_left": 0, **result}
 
 
 async def _svc_alarm_discover_cameras(hass, rt, call):

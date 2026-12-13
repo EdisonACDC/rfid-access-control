@@ -386,6 +386,22 @@ check('Sensori e zone: elenco telecamere e telecamere trovate da aggiungere', ()
   assert.ok(html.includes('data-field="al-cz" data-id="binary_sensor.ingresso_persona"'));
 });
 
+check('tastierino virtuale: codice + tasto chiama keypad_press e mostra il risultato', () => {
+  const card = alarmCard('it');
+  card._render = function () {};
+  card._view = 'vkeypad';
+  card._pin = '';
+  assert.ok(card._vkHtml().includes('data-act="alarm-vkpress" data-v="disarm"'));
+  for (const d of '4711') card._alarmAct('alarm-vkkey', { dataset: { v: d } });
+  const calls = [];
+  card._resp = async (svc, data) => { calls.push([svc, data]); return { granted: true, user_name: 'Adrian', actions: 1, alarm: 'arming' }; };
+  return card._vkPress('arm_all_zones').then(() => {
+    assert.strictEqual(JSON.stringify(calls[0]), JSON.stringify(['keypad_press', { code: '4711', keypad_action: 'arm_all_zones' }]));
+    assert.ok(card._msg.text.includes('Ciao Adrian: 1 azioni eseguite'));
+    assert.strictEqual(card._pin, '');
+  });
+});
+
 Promise.all(pending).then(() => {
   if (failures.length) {
     console.error(`${failures.length} test falliti:`);
