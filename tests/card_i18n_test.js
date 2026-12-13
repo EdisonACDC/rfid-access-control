@@ -56,9 +56,14 @@ const { RFIDAccessControlCard, RFID_I18N, rfidT, rfidPickLanguage } = sandbox.__
 const failures = [];
 let passed = 0;
 
+const pending = [];
 function check(name, fn) {
   try {
-    fn();
+    const result = fn();
+    if (result && typeof result.then === 'function') {
+      pending.push(Promise.resolve(result).then(() => { passed += 1; }, (error) => { failures.push(`${name}: ${error.message}`); }));
+      return;
+    }
     passed += 1;
   } catch (error) {
     failures.push(`${name}: ${error.message}`);
@@ -242,9 +247,25 @@ check('dopo il primo PIN i tasti di "Ripeti il PIN" restano attivi', () => {
   assert.ok(!/data-v="1"[^>]*disabled/.test(card.__html), 'tasti ancora disattivati');
 });
 
-if (failures.length) {
-  console.error(`${failures.length} test falliti:`);
-  failures.forEach((line) => console.error(' - ' + line));
-  process.exit(1);
-}
-console.log(`card i18n: ${passed} test OK`);
+check('dopo il PIN admin i pulsanti di "Sensori e zone" sono attivi', () => {
+  const card = alarmCard('it');
+  card._render = function () { this.__html = this._view === 'alarmsensors' ? this._alarmSensorsHtml() : ''; };
+  card._view = 'pin';
+  card._pinPurpose = 'admin';
+  card._pinTarget = 'alarmsensors';
+  card._pin = '8264';
+  card._resp = async () => ({ valid: true });
+  return card._submitPin().then(() => {
+    assert.strictEqual(card._view, 'alarmsensors');
+    assert.ok(!/data-act="alarm-search"[^>]*disabled/.test(card.__html), 'Cerca nuovi sensori disattivato');
+  });
+});
+
+Promise.all(pending).then(() => {
+  if (failures.length) {
+    console.error(`${failures.length} test falliti:`);
+    failures.forEach((line) => console.error(' - ' + line));
+    process.exit(1);
+  }
+  console.log(`card i18n: ${passed} test OK`);
+});
