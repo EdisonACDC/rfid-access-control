@@ -1,6 +1,6 @@
 /*
  * RFID Access Control - card Lovelace
- * Versione 2.0.0b12
+ * Versione 2.0.0b13
  *
  * La card usa solo i servizi e gli attributi del sensore dell'integrazione.
  * I PIN non restano nella pagina: si digitano su un tastierino a schermo e
@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b12';
+const RFID_CARD_VERSION = '2.0.0b13';
 
 const RFID_CARD_CSS = `
 :host { display: block; }
@@ -174,6 +174,7 @@ const RFID_I18N = {
     'home.operator_sub': 'Cover, installer, test a code',
     'home.last_access': 'Last access',
     'alarm.title': 'Alarm',
+    'alarm.disclaimer': "Not a certified alarm system: provided as is, with no liability for missed interventions or false alarms.",
     'vk.title': "Virtual keypad",
     'vk.sub': "Your code and a key, like on the keypad",
     'vk.hint': "Type your code, then press a key: it runs your actions like the real keypad.",
@@ -531,6 +532,7 @@ const RFID_I18N = {
     'home.operator_sub': 'Coperchio, installatore, prova codice',
     'home.last_access': 'Ultimi accessi',
     'alarm.title': 'Allarme',
+    'alarm.disclaimer': "Allarme non certificato: fornito così com'è, senza responsabilità per mancati interventi o falsi allarmi.",
     'vk.title': "Tastierino virtuale",
     'vk.sub': "Codice e tasto, come sul tastierino",
     'vk.hint': "Digita il tuo codice, poi premi un tasto: esegue le tue azioni come il tastierino vero.",
@@ -888,6 +890,7 @@ const RFID_I18N = {
     'home.operator_sub': 'Gehäuse, Installateur, Code testen',
     'home.last_access': 'Letzte Zugriffe',
     'alarm.title': 'Alarmanlage',
+    'alarm.disclaimer': "Keine zertifizierte Alarmanlage: ohne Gewähr, keine Haftung für ausgebliebene Auslösungen oder Fehlalarme.",
     'vk.title': "Virtuelles Tastenfeld",
     'vk.sub': "Code und Taste, wie am Tastenfeld",
     'vk.hint': "Code eingeben, dann eine Taste drücken: führt deine Aktionen aus wie das echte Tastenfeld.",
@@ -3202,6 +3205,7 @@ Object.assign(RFIDAccessControlCard.prototype, {
           <span class="sub">${rfidEsc(bad ? this._t('alarm.problems', { count: bad }) : this._t('alarm.patrol_text'))}</span>
         </div>
         ${groups}
+        <p class="hint" style="text-align:center">${rfidEsc(this._t('alarm.disclaimer'))}</p>
       </div>`;
   },
 

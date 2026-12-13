@@ -8,7 +8,7 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
 
-from .const import DOMAIN, CONF_ALARM, CONF_DEVICE_ID, CONF_MQTT_TOPIC, CONF_TAMPER_DELAY, DEFAULT_TAMPER_DELAY
+from .const import DOMAIN, CONF_ALARM, CONF_ALARM_ACCEPT, CONF_DEVICE_ID, CONF_MQTT_TOPIC, CONF_TAMPER_DELAY, DEFAULT_TAMPER_DELAY
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -83,22 +83,29 @@ class RFIDAccessControlOptionsFlow(config_entries.OptionsFlow):
         )
         current_delay = self.config_entry.options.get(CONF_TAMPER_DELAY, DEFAULT_TAMPER_DELAY)
         current_alarm = bool(self.config_entry.options.get(CONF_ALARM, False))
+        accepted = bool(self.config_entry.options.get(CONF_ALARM_ACCEPT, False)) or current_alarm
 
         if user_input is not None:
             mqtt_topic = user_input.get(CONF_MQTT_TOPIC, "").strip()
             delay = int(user_input.get(CONF_TAMPER_DELAY, DEFAULT_TAMPER_DELAY))
+            alarm_on = bool(user_input.get(CONF_ALARM, False))
+            accept = accepted or bool(user_input.get(CONF_ALARM_ACCEPT, False))
             if not mqtt_topic:
                 errors[CONF_MQTT_TOPIC] = "no_mqtt_topic"
             elif "/" not in mqtt_topic:
                 errors[CONF_MQTT_TOPIC] = "invalid_mqtt_topic"
+            elif alarm_on and not accept:
+                # Il modulo allarme si accende solo dopo aver accettato l'esclusione di responsabilità
+                errors[CONF_ALARM_ACCEPT] = "alarm_accept_required"
             else:
-                return self.async_create_entry(
-                    title="", data={
-                        CONF_MQTT_TOPIC: mqtt_topic,
-                        CONF_TAMPER_DELAY: delay,
-                        CONF_ALARM: bool(user_input.get(CONF_ALARM, False)),
-                    },
-                )
+                data = {
+                    CONF_MQTT_TOPIC: mqtt_topic,
+                    CONF_TAMPER_DELAY: delay,
+                    CONF_ALARM: alarm_on,
+                }
+                if alarm_on or accept:
+                    data[CONF_ALARM_ACCEPT] = accept
+                return self.async_create_entry(title="", data=data)
 
         schema = vol.Schema({
             vol.Required(CONF_MQTT_TOPIC, default=current_topic): str,
@@ -106,6 +113,7 @@ class RFIDAccessControlOptionsFlow(config_entries.OptionsFlow):
                 vol.Coerce(int), vol.Range(min=0, max=60),
             ),
             vol.Optional(CONF_ALARM, default=current_alarm): bool,
+            vol.Optional(CONF_ALARM_ACCEPT, default=accepted): bool,
         })
 
         return self.async_show_form(

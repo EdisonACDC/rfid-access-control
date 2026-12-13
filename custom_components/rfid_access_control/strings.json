@@ -28,17 +28,20 @@
         "data": {
           "mqtt_topic": "MQTT topic",
           "tamper_delay": "Cover delay (seconds, 0-60)",
-          "alarm_enabled": "Alarm module"
+          "alarm_enabled": "Alarm module",
+          "alarm_accept": "I have read and accept: this is not a certified alarm"
         },
         "data_description": {
           "tamper_delay": "The keypad locks only if the cover stays open longer than this delay. The opening is always logged.",
-          "alarm_enabled": "Adds an alarm panel with zones, sensors, guest web app, cameras and AI check. Users keep their PIN."
+          "alarm_enabled": "Adds an alarm panel with zones, sensors, guest web app, cameras and AI check. Users keep their PIN.",
+          "alarm_accept": "The alarm module is not a certified alarm system and depends on Home Assistant, network, Zigbee, internet and notification services. It is provided as is, without warranty: the author is not liable for missed interventions, missed notifications, false alarms or damage. Details in the README."
         }
       }
     },
     "error": {
       "no_mqtt_topic": "Enter the MQTT topic of the keypad",
-      "invalid_mqtt_topic": "The MQTT topic must contain at least one slash (e.g. zigbee2mqtt/name)"
+      "invalid_mqtt_topic": "The MQTT topic must contain at least one slash (e.g. zigbee2mqtt/name)",
+      "alarm_accept_required": "To turn on the alarm module you must accept the disclaimer."
     }
   },
   "services": {

@@ -28,17 +28,20 @@
         "data": {
           "mqtt_topic": "MQTT-Topic",
           "tamper_delay": "Verzögerung Sabotagekontakt (Sekunden, 0–60)",
-          "alarm_enabled": "Alarmmodul"
+          "alarm_enabled": "Alarmmodul",
+          "alarm_accept": "Gelesen und akzeptiert: keine zertifizierte Alarmanlage"
         },
         "data_description": {
           "tamper_delay": "Die Tastatur sperrt nur, wenn das Gehäuse länger offen bleibt als diese Verzögerung. Das Öffnen wird immer protokolliert.",
-          "alarm_enabled": "Fügt eine Alarmanlage mit Zonen, Sensoren, Gäste-Web-App, Kameras und KI-Prüfung hinzu. Benutzer verwenden ihre PIN."
+          "alarm_enabled": "Fügt eine Alarmanlage mit Zonen, Sensoren, Gäste-Web-App, Kameras und KI-Prüfung hinzu. Benutzer verwenden ihre PIN.",
+          "alarm_accept": "Das Alarmmodul ist keine zertifizierte Alarmanlage und hängt von Home Assistant, Netzwerk, Zigbee, Internet und Benachrichtigungsdiensten ab. Es wird ohne Gewähr bereitgestellt: der Autor haftet nicht für ausgebliebene Auslösungen oder Benachrichtigungen, Fehlalarme oder Schäden. Details in der README."
         }
       }
     },
     "error": {
       "no_mqtt_topic": "Bitte das MQTT-Topic der Tastatur eingeben",
-      "invalid_mqtt_topic": "Das MQTT-Topic muss mindestens einen Schrägstrich enthalten (z. B. zigbee2mqtt/name)"
+      "invalid_mqtt_topic": "Das MQTT-Topic muss mindestens einen Schrägstrich enthalten (z. B. zigbee2mqtt/name)",
+      "alarm_accept_required": "Um das Alarmmodul einzuschalten, musst du den Haftungsausschluss akzeptieren."
     }
   },
   "services": {
