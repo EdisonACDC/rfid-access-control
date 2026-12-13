@@ -44,6 +44,8 @@ MESSAGES = {
     "not_yet_valid": "Il tuo accesso non è ancora valido.",
     "uses_exhausted": "Hai usato tutti gli accessi.",
     "alarm_mode_invalid": "Modalità non valida.",
+    "alarm_zone_not_allowed": "Non puoi comandare questa zona.",
+    "alarm_zone_unknown": "Zona sconosciuta.",
 }
 
 DAY_NAMES = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"]
@@ -92,7 +94,8 @@ def link_status(rt: dict, user: AccessUser) -> Dict[str, Any]:
     engine = runtime.engine
     zones = logic.user_zones(user, runtime.config.zone_ids())
     full = set(zones) >= set(runtime.config.zone_ids())
-    mine_armed = engine.is_armed() and any(z in engine.active_zones for z in zones) or engine.state == logic.ARMING
+    armed_zones = set(engine.active_zones) if engine.state != logic.DISARMED else set()
+    mine_armed = engine.state == logic.ARMING or any(z in armed_zones for z in zones)
     block_arm = logic.alarm_block_reason(user, logic.ACTION_ARM)
     block_disarm = logic.alarm_block_reason(user, logic.ACTION_DISARM)
     reason = block_arm if block_arm == block_disarm else ""
@@ -100,13 +103,21 @@ def link_status(rt: dict, user: AccessUser) -> Dict[str, Any]:
         "name": user.user_name,
         "window": describe_window(user),
         "zones": [runtime.zone_name(z) for z in zones],
+        # Una riga per zona: la pagina mostra quale è inserita e permette di sceglierle
+        "zone_list": [{"id": z, "name": runtime.zone_name(z), "armed": z in armed_zones} for z in zones],
         "full": full,
         "state": engine.state,
+        "mode": engine.mode,
         "armed": bool(mine_armed),
         "can_arm": not block_arm,
         "can_disarm": not block_disarm,
         "blocked": MESSAGES.get(reason, "") if reason else "",
         "modes": ["away", "night"] if full else ["away"],
+        # Conto alla rovescia: il telefono può avere l'ora sbagliata, quindi si manda anche l'ora del server
+        "server_now": round(time.time(), 2),
+        "exit_until": round(engine.arming_until, 2) if engine.state == logic.ARMING else None,
+        "entry_until": round(engine.pending_until, 2) if engine.state == logic.PENDING else None,
+        "exit_total": runtime.config.settings.exit_delay,
     }
 
 
@@ -186,6 +197,9 @@ class AlarmAppApi(HomeAssistantView):
             return self.json({"ok": False, "error": "Richiesta non valida."}, status_code=400)
         action = body.get("action")
         mode = body.get("mode", "away")
+        zones = body.get("zones") or []
+        if not isinstance(zones, list) or not all(isinstance(z, str) for z in zones):
+            return self.json({"ok": False, "error": "Richiesta non valida."}, status_code=400)
         pin = str(body.get("pin", "") or "")
         if action not in (logic.ACTION_ARM, logic.ACTION_DISARM) or mode not in logic.MODES:
             return self.json({"ok": False, "error": "Richiesta non valida."}, status_code=400)
@@ -211,7 +225,7 @@ class AlarmAppApi(HomeAssistantView):
         if reason:
             return self.json({"ok": False, "error": MESSAGES.get(reason, reason)}, status_code=403)
         try:
-            await runtime.user_command(user, action, mode, source="web app")
+            await runtime.user_command(user, action, mode, source="web app", zones=zones)
         except AlarmError as err:
             return self.json({"ok": False, "error": MESSAGES.get(err.key, err.key)}, status_code=400)
         status = link_status(rt, user)

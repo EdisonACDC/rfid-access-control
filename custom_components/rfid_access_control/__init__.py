@@ -55,6 +55,7 @@ from .const import (
     SERVICE_ALARM_CREATE_LINK,
     SERVICE_ALARM_REVOKE_LINK,
     SERVICE_ALARM_SILENCE,
+    SERVICE_ALARM_ZONES,
     ZIGBEE_DEVICES_TOPIC,
     DISCOVERY_TIMEOUT_SECONDS,
     DEFAULT_CARD_TIMEOUT,
@@ -501,6 +502,7 @@ SERVICE_FIELDS = {
     SERVICE_ALARM_CREATE_LINK: ("device_id", "user_id"),
     SERVICE_ALARM_REVOKE_LINK: ("device_id", "user_id"),
     SERVICE_ALARM_SILENCE: ("device_id",),
+    SERVICE_ALARM_ZONES: ("device_id", "action", "mode", "zones", "code"),
 }
 
 
@@ -542,6 +544,7 @@ def _register_services(hass: HomeAssistant):
         SERVICE_ALARM_CREATE_LINK: _svc_alarm_create_link,
         SERVICE_ALARM_REVOKE_LINK: _svc_alarm_revoke_link,
         SERVICE_ALARM_SILENCE: _svc_alarm_silence,
+        SERVICE_ALARM_ZONES: _svc_alarm_zones,
     }
 
     def _register(service_name: str, func):
@@ -1272,6 +1275,38 @@ async def _svc_alarm_revoke_link(hass, rt, call):
     user.web_token_hash = ""
     await _save(hass, rt)
     _update_sensor(rt)
+
+
+async def _svc_alarm_zones(hass, rt, call):
+    """Card: inserisce (senza PIN) o disinserisce (con il PIN) le zone scelte.
+
+    Disinserire senza PIN è permesso solo alle automazioni e agli amministratori di Home Assistant.
+    """
+    from .alarm_runtime import AlarmError
+
+    runtime = _alarm(rt)
+    action = str(call.data.get("action", "") or "")
+    mode = str(call.data.get("mode", "") or alarm_logic.MODE_AWAY)
+    if action not in (alarm_logic.ACTION_ARM, alarm_logic.ACTION_DISARM) or mode not in alarm_logic.MODES:
+        raise _err("alarm_mode_invalid")
+    zones = call.data.get("zones") or []
+    if isinstance(zones, str):
+        zones = [z.strip() for z in zones.split(",") if z.strip()]
+    code = str(call.data.get("code", "") or "").strip()
+    try:
+        if code:
+            user = runtime.check_code(code, action)
+            await runtime.user_command(user, action, mode, source="", zones=list(zones))
+            return
+        user_id = getattr(call.context, "user_id", None)
+        ha_user = await hass.auth.async_get_user(user_id) if user_id else None
+        if action == alarm_logic.ACTION_DISARM and ha_user is not None and not ha_user.is_admin:
+            raise AlarmError("alarm_code_required")
+        chosen = runtime.pick_zones(runtime.config.zone_ids(), list(zones))
+        await runtime.zones_command(action, mode, (ha_user.name if ha_user else "") or "automazione", chosen)
+    except AlarmError as error:
+        key = f"alarm_user_{error.key}" if error.key in ("disabled", "not_yet_valid", "expired", "uses_exhausted") else error.key
+        raise _err(key, **error.placeholders) from error
 
 
 async def _svc_alarm_silence(hass, rt, call):

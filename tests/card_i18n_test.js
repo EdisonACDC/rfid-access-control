@@ -313,6 +313,24 @@ check('un sensore non disponibile si vede subito, senza aspettare la ronda', () 
   assert.ok(card._homeHtml().includes('Tutti i 1 sensori rispondono'));
 });
 
+check('righe delle zone: Inserisci senza PIN, Disinserisci chiede il PIN', () => {
+  const card = alarmCard('it', 'armed_away');
+  const html = card._homeHtml();
+  assert.ok(html.includes('data-act="alarm-zone" data-v="piano_terra" data-on="1"'), 'piano terra inserito');
+  assert.ok(html.includes('data-act="alarm-zone" data-v="garage" data-on=""'), 'garage disinserito');
+  const calls = [];
+  card._call = async (svc, data) => { calls.push([svc, data]); };
+  card._render = function () {};
+  card._alarmAct('alarm-zone', { dataset: { v: 'garage', on: '' } });
+  assert.strictEqual(card._view !== 'alarmpin', true);
+  card._alarmAct('alarm-zone', { dataset: { v: 'piano_terra', on: '1' } });
+  assert.strictEqual(card._view, 'alarmpin');
+  assert.ok(card._alarmPinHtml().includes('Disinserisci: Piano terra'));
+  return Promise.resolve().then(() => {
+    assert.strictEqual(JSON.stringify(calls[0]), JSON.stringify(['alarm_zones', { action: 'arm', mode: 'away', zones: ['garage'] }]));
+  });
+});
+
 Promise.all(pending).then(() => {
   if (failures.length) {
     console.error(`${failures.length} test falliti:`);

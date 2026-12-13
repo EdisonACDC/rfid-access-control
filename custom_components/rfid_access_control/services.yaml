@@ -895,3 +895,38 @@ alarm_silence:
       required: false
       selector:
         text:
+
+alarm_zones:
+  name: "Alarm: arm or disarm zones"
+  description: "Arms the chosen zones (no PIN) or disarms them (PIN of a user, or a Home Assistant admin)."
+  fields:
+    device_id:
+      name: Keypad
+      description: Keypad device_id (required only when more than one keypad is configured)
+      required: false
+      selector:
+        text:
+    action:
+      name: "Action (arm or disarm)"
+      required: true
+      selector:
+        select:
+          options: ["arm", "disarm"]
+    mode:
+      name: "Mode (away or night)"
+      required: false
+      selector:
+        select:
+          options: ["away", "night"]
+    zones:
+      name: "Zones (empty = all yours)"
+      required: false
+      selector:
+        text:
+          multiple: true
+    code:
+      name: PIN
+      required: false
+      selector:
+        text:
+          type: password

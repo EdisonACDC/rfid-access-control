@@ -14,25 +14,42 @@
 *{box-sizing:border-box}
 html,body{margin:0;background:#eef1f4}
 body{font-family:Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;color:#1b1f24;-webkit-tap-highlight-color:transparent}
+button{font:inherit;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .wrap{max-width:480px;margin:0 auto;min-height:100vh;background:#fff;padding:20px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
 h1{font-size:22px;font-weight:700;margin:6px 0 0}
 .sub{color:#5b6470;font-size:14px;line-height:1.4}
-.state{border-radius:16px;padding:16px;display:flex;gap:14px;align-items:center}
-.state.ok{background:rgba(30,142,62,.12)}.state.warn{background:rgba(227,116,0,.14)}.state.alarm{background:rgba(197,34,31,.13)}.state.info{background:rgba(21,87,176,.10)}
-.dot{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;font-size:22px;font-weight:700}
-.ok .dot{background:#1e8e3e}.warn .dot{background:#e37400}.alarm .dot{background:#c5221f}.info .dot{background:#1557b0}
-.state strong{display:block;font-size:17px;margin-bottom:2px}
+.abar{border-radius:16px;padding:14px 16px;color:#fff;display:flex;flex-direction:column;gap:4px}
+.abar.away,.abar.alarm{background:#c5221f}.abar.night{background:#e37400}.abar.ok{background:#1e8e3e}.abar.info{background:#1557b0}
+.abar.blink{animation:blink 1s steps(2,start) infinite}
+@keyframes blink{to{background:#7a1411}}
+.abar-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.abar-row b{font-size:17px;letter-spacing:.02em;text-transform:uppercase}
+.abar-num{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.abar-sub{font-size:13px;opacity:.92}
+.abar-track{height:6px;border-radius:3px;background:rgba(255,255,255,.3);overflow:hidden;margin-top:4px}
+.abar-track i{display:block;height:100%;background:#fff}
+.label{font-size:13px;font-weight:600;color:#5b6470}
+.zones{border:1px solid #e0e0e0;border-radius:16px;padding:4px 14px}
+.zrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #eef1f4}
+.zrow:last-child{border-bottom:0}
+.zrow .n{flex:1;min-width:0}
+.zrow .n b{display:block;font-size:16px}
+.zrow .n span{font-size:13px}
+.on{color:#c5221f}.off{color:#1a7a35}
+.zbtn{min-height:44px;min-width:118px;border-radius:12px;border:1px solid #d5dbe2;background:#fff;color:#1b1f24;font-size:14px;font-weight:600;cursor:pointer}
+.zbtn.arm{border-color:#c5221f;color:#c5221f}
+.zbtn.disarm{border-color:#1e8e3e;color:#1a7a35}
+.zbtn:disabled{opacity:.4;cursor:default}
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.mode{min-height:52px;border-radius:12px;border:1px solid #d5dbe2;background:#fff;color:#1b1f24;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.mode{min-height:48px;border-radius:12px;border:1px solid #d5dbe2;background:#fff;color:#1b1f24;font-size:15px;font-weight:600;cursor:pointer}
 .mode.on{border:2px solid #1557b0;background:rgba(21,87,176,.12)}
 .dots{display:flex;gap:14px;justify-content:center;min-height:20px}
 .dots span{width:14px;height:14px;border-radius:50%;border:2px solid #9aa4b0}
 .dots span.on{background:#1557b0;border-color:#1557b0}
 .keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;max-width:320px;margin:0 auto}
-.key{min-height:64px;border-radius:16px;border:1px solid #e3e7ec;background:#f7f9fb;color:#1b1f24;font:inherit;font-size:26px;font-weight:500;cursor:pointer;touch-action:manipulation}
+.key{min-height:62px;border-radius:16px;border:1px solid #e3e7ec;background:#f7f9fb;color:#1b1f24;font-size:26px;font-weight:500;cursor:pointer}
 .key.fn{font-size:15px;font-weight:600}
-.key:disabled{opacity:.4;cursor:default}
-.btn{min-height:56px;width:100%;border:0;border-radius:14px;font:inherit;font-size:17px;font-weight:600;cursor:pointer;background:#1557b0;color:#fff}
+.btn{min-height:56px;width:100%;border:0;border-radius:14px;font-size:17px;font-weight:600;cursor:pointer;background:#c5221f;color:#fff}
 .btn.green{background:#1e8e3e}
 .btn:disabled{opacity:.45;cursor:default}
 .msg{border-radius:12px;padding:10px 12px;font-size:15px}
@@ -46,18 +63,23 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
 <div class="wrap">
   <h1 id="title">Allarme</h1>
   <div class="sub" id="window"></div>
-  <div class="state info" id="state"><div class="dot" id="icon">…</div><div><strong id="stitle">Caricamento…</strong><span class="sub" id="stext"></span></div></div>
+  <div class="abar info" id="bar"><div class="abar-row"><b id="btitle">Caricamento…</b><span class="abar-num" id="bnum" hidden></span></div>
+    <div class="abar-sub" id="bsub"></div><div class="abar-track" id="btrack" hidden><i id="bfill"></i></div></div>
+  <div id="pinbox" hidden>
+    <div class="dots" id="dots"></div>
+    <div style="height:12px"></div>
+    <div class="keys" id="keys"></div>
+  </div>
+  <div class="msg" id="msg" hidden></div>
   <div class="modes" id="modes" hidden>
     <button type="button" class="mode on" data-mode="away">Fuori casa</button>
     <button type="button" class="mode" data-mode="night">Notte</button>
   </div>
-  <div id="pad" hidden>
-    <div class="dots" id="dots"></div>
-    <div style="height:14px"></div>
-    <div class="keys" id="keys"></div>
+  <div id="zonebox" hidden>
+    <div class="label" style="margin-bottom:6px">Zone</div>
+    <div class="zones" id="zones"></div>
   </div>
   <button type="button" class="btn" id="go" hidden disabled></button>
-  <div class="msg" id="msg" hidden></div>
   <div class="hint" id="hint"></div>
   <div class="foot">RFID Access Control · Modulo allarme</div>
 </div>
@@ -66,74 +88,128 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
   "use strict";
   var token = location.pathname.split("/").filter(Boolean).pop() || "";
   var api = "/api/rfid_access_control/app/" + encodeURIComponent(token);
-  var pin = "", mode = "away", data = null, busy = false;
+  var pin = "", mode = "away", data = null, busy = false, skew = 0, timer = null;
   var $ = function (id) { return document.getElementById(id); };
+  var MODE = { away: "Fuori casa", night: "Notte" };
 
-  function setState(kind, icon, title, text) {
-    $("state").className = "state " + kind;
-    $("icon").textContent = icon;
-    $("stitle").textContent = title;
-    $("stext").textContent = text || "";
-  }
   function message(text, ok) {
     var el = $("msg");
     el.hidden = !text;
     el.className = "msg " + (ok ? "ok" : "err");
     el.textContent = text || "";
   }
+  function serverNow() { return Date.now() / 1000 + skew; }
+  function left(until) { return Math.max(0, Math.ceil(Number(until || 0) - serverNow())); }
+  function bar(kind, title, sub, until, total) {
+    $("bar").className = "abar " + kind;
+    $("btitle").textContent = title;
+    $("bsub").textContent = sub || "";
+    $("bnum").hidden = !until;
+    $("btrack").hidden = !(until && total);
+    if (until) $("bnum").textContent = left(until);
+    if (until && total) $("bfill").style.width = Math.min(100, (left(until) / total) * 100) + "%";
+  }
+  function tick() {
+    if (!data) return;
+    if (data.state === "arming" && data.exit_until) {
+      $("bnum").textContent = left(data.exit_until);
+      if (data.exit_total) $("bfill").style.width = Math.min(100, (left(data.exit_until) / data.exit_total) * 100) + "%";
+      if (left(data.exit_until) === 0) load();
+    } else if (data.state === "pending" && data.entry_until) {
+      $("bnum").textContent = left(data.entry_until);
+      if (left(data.entry_until) === 0) load();
+    }
+  }
   function dots() {
     var el = $("dots");
     el.textContent = "";
-    for (var i = 0; i < 8; i++) {
-      if (i >= 4 && i >= pin.length) break;
+    for (var i = 0; i < Math.max(4, pin.length); i++) {
       var s = document.createElement("span");
       if (i < pin.length) s.className = "on";
       el.appendChild(s);
     }
-    $("go").disabled = busy || pin.length < 4 || !canAct();
+    var ready = pin.length >= 4 && !busy;
+    $("go").disabled = !ready || !(data && (data.armed ? data.can_disarm : data.can_arm));
+    Array.prototype.forEach.call(document.querySelectorAll(".zbtn"), function (b) {
+      var arm = b.getAttribute("data-action") === "arm";
+      b.disabled = !ready || !(arm ? data.can_arm : data.can_disarm);
+    });
   }
-  function canAct() { return data && (data.armed ? data.can_disarm : data.can_arm); }
+  function renderBar() {
+    var zonesOn = data.zone_list.filter(function (z) { return z.armed; }).map(function (z) { return z.name; });
+    var m = MODE[data.mode] || "Fuori casa";
+    if (data.blocked) return bar("info", data.blocked, "");
+    if (data.state === "triggered") return bar("alarm blink", "Allarme scattato", "Digita il PIN per disinserire.");
+    if (data.state === "pending") return bar("alarm", "Disinserisci adesso", "Digita il PIN prima che parta la sirena.", data.entry_until);
+    if (data.state === "arming") return bar(data.mode === "night" ? "night" : "away", "Inserimento: " + m,
+      "Esci e chiudi la porta: si attiva quando il conto arriva a 0.", data.exit_until, data.exit_total);
+    if (zonesOn.length) return bar(data.mode === "night" ? "night" : "away", "Allarme attivo · " + m, "Zone attive: " + zonesOn.join(", "));
+    return bar("ok", data.full ? "Allarme disinserito" : "Le tue zone sono disinserite", "");
+  }
   function render() {
     if (!data) return;
     $("title").textContent = "Ciao " + data.name;
-    var zones = data.full ? "tutta la casa" : data.zones.join(", ");
-    $("window").textContent = "Accesso: " + data.window + " · " + zones;
-    if (data.state === "triggered") setState("alarm", "!", "Allarme scattato", "Digita il PIN per disinserire.");
-    else if (data.state === "pending") setState("alarm", "⏱", "Disinserisci adesso", "La sirena parte tra pochi secondi.");
-    else if (data.state === "arming") setState("warn", "⏱", "Inserimento in corso", "Esci e chiudi la porta.");
-    else if (data.armed) setState("warn", "⌂", data.full ? "Allarme inserito" : zones + " inserito", "");
-    else setState("ok", "✓", data.full ? "Allarme disinserito" : zones + " disinserito", "");
-    if (data.blocked) setState("info", "⏱", data.blocked, "");
-    $("modes").hidden = data.armed || data.modes.length < 2 || !!data.blocked;
-    $("pad").hidden = !!data.blocked;
-    $("go").hidden = !!data.blocked;
-    $("go").textContent = data.armed ? "Disinserisci" : "Inserisci";
+    $("window").textContent = "Accesso: " + data.window;
+    renderBar();
+    var blocked = !!data.blocked;
+    $("pinbox").hidden = blocked;
+    var many = data.zone_list.length > 1;
+    $("zonebox").hidden = blocked || !many;
+    var rows = $("zones");
+    rows.textContent = "";
+    data.zone_list.forEach(function (z) {
+      var row = document.createElement("div");
+      row.className = "zrow";
+      var n = document.createElement("div");
+      n.className = "n";
+      var b = document.createElement("b"); b.textContent = z.name;
+      var st = document.createElement("span");
+      st.className = z.armed ? "on" : "off";
+      st.textContent = z.armed ? (data.state === "arming" ? "In uscita…" : "Inserita") : "Disinserita";
+      n.appendChild(b); n.appendChild(st);
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "zbtn " + (z.armed ? "disarm" : "arm");
+      btn.setAttribute("data-action", z.armed ? "disarm" : "arm");
+      btn.textContent = z.armed ? "Disinserisci" : "Inserisci";
+      btn.addEventListener("click", function () { send(z.armed ? "disarm" : "arm", [z.id]); });
+      row.appendChild(n); row.appendChild(btn);
+      rows.appendChild(row);
+    });
+    $("modes").hidden = blocked || data.armed || data.modes.length < 2;
+    $("go").hidden = blocked;
+    $("go").textContent = data.armed ? (many ? "Disinserisci tutte le mie zone" : "Disinserisci")
+      : (many ? "Inserisci tutte le mie zone" : "Inserisci");
     $("go").className = "btn" + (data.armed ? " green" : "");
-    $("hint").textContent = data.blocked ? "" : (data.armed
-      ? "Digita il tuo PIN e premi Disinserisci."
-      : "Quando esci, digita il tuo PIN e premi Inserisci.");
+    $("hint").textContent = blocked ? "" : "Digita il tuo PIN, poi scegli cosa fare.";
     dots();
+    if (timer) clearInterval(timer);
+    timer = (data.state === "arming" || data.state === "pending") ? setInterval(tick, 250) : null;
+  }
+  function accept(j) {
+    if (j.server_now) skew = j.server_now - Date.now() / 1000;
+    data = j;
+    render();
   }
   function load() {
     fetch(api, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
-      if (!j.ok) { setState("alarm", "✕", j.error || "Link non valido", "Chiedi un nuovo link."); $("pad").hidden = true; $("go").hidden = true; return; }
-      data = j; render();
-    }).catch(function () { setState("info", "…", "Nessuna connessione", "Riprovo tra poco."); setTimeout(load, 5000); });
+      if (!j.ok) { bar("alarm", j.error || "Link non valido", "Chiedi un nuovo link."); $("pinbox").hidden = true; $("go").hidden = true; $("zonebox").hidden = true; return; }
+      accept(j);
+    }).catch(function () { bar("info", "Nessuna connessione", "Riprovo tra poco."); setTimeout(load, 5000); });
   }
-  function send() {
+  function send(action, zones) {
     if (busy || pin.length < 4) return;
     busy = true; dots(); message("");
     fetch(api, {
       method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pin: pin, action: data.armed ? "disarm" : "arm", mode: mode })
+      body: JSON.stringify({ pin: pin, action: action, mode: mode, zones: zones || [] })
     }).then(function (r) { return r.json(); }).then(function (j) {
       pin = ""; busy = false;
-      if (j.ok) { data = j; message(j.message || "Fatto.", true); render(); }
+      if (j.ok) { message(j.message || "Fatto.", true); accept(j); }
       else { message(j.error || "Errore.", false); dots(); }
     }).catch(function () { busy = false; pin = ""; message("Nessuna connessione: riprova.", false); dots(); });
   }
-  var keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "⌫"];
-  keys.forEach(function (k) {
+  ["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "⌫"].forEach(function (k) {
     var b = document.createElement("button");
     b.type = "button"; b.className = "key" + (k === "C" || k === "⌫" ? " fn" : "");
     b.textContent = k === "C" ? "Cancella" : k;
@@ -146,13 +222,19 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
     });
     $("keys").appendChild(b);
   });
+  document.addEventListener("keydown", function (e) {
+    if (busy || !data || data.blocked || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^\d$/.test(e.key) && pin.length < 8) { pin += e.key; message(""); dots(); }
+    else if (e.key === "Backspace") { pin = pin.slice(0, -1); dots(); }
+    else if (e.key === "Enter") { send(data.armed ? "disarm" : "arm", []); }
+  });
   Array.prototype.forEach.call(document.querySelectorAll(".mode"), function (b) {
     b.addEventListener("click", function () {
       mode = b.getAttribute("data-mode");
       Array.prototype.forEach.call(document.querySelectorAll(".mode"), function (x) { x.classList.toggle("on", x === b); });
     });
   });
-  $("go").addEventListener("click", send);
+  $("go").addEventListener("click", function () { send(data.armed ? "disarm" : "arm", []); });
   document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
   setInterval(function () { if (!document.hidden && !busy && !pin) load(); }, 15000);
   load();

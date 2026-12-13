@@ -567,6 +567,27 @@
           "name": "Keypad"
         }
       }
+    },
+    "alarm_zones": {
+      "name": "Alarm: arm or disarm zones",
+      "description": "Arms the chosen zones (no PIN) or disarms them (PIN of a user, or a Home Assistant admin).",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "action": {
+          "name": "Action (arm or disarm)"
+        },
+        "mode": {
+          "name": "Mode (away or night)"
+        },
+        "zones": {
+          "name": "Zones (empty = all yours)"
+        },
+        "code": {
+          "name": "PIN"
+        }
+      }
     }
   },
   "exceptions": {
@@ -737,6 +758,9 @@
     },
     "alarm_user_uses_exhausted": {
       "message": "This user has used all accesses"
+    },
+    "alarm_zone_not_allowed": {
+      "message": "You cannot control the zone {zone}"
     }
   }
 }
