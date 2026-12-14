@@ -314,7 +314,7 @@ check('un sensore non disponibile si vede subito, senza aspettare la ronda', () 
   const a = card._hass.states['alarm_control_panel.allarme_porta'].attributes;
   a.patrol_problems = [];
   a.sensors[0].state = 'unavailable';
-  assert.ok(card._homeHtml().includes('1 sensori non rispondono'));
+  assert.ok(card._homeHtml().includes('1 sensori da controllare'));
   a.sensors[0].state = 'off';
   assert.ok(card._homeHtml().includes('Tutti i 1 sensori rispondono'));
 });
@@ -409,6 +409,73 @@ check('tastierino virtuale: codice + tasto chiama keypad_press e mostra il risul
     assert.strictEqual(JSON.stringify(calls[0]), JSON.stringify(['keypad_press', { code: '4711', keypad_action: 'arm_all_zones' }]));
     assert.ok(card._msg.text.includes('Ciao Adrian: 1 azioni eseguite'));
     assert.strictEqual(card._pin, '');
+  });
+});
+
+check('popup: i sensori aperti si escludono e vanno nel comando', () => {
+  const card = alarmCard('it');
+  const calls = [];
+  card._render = function () {};
+  card._resp = async (svc, data) => { calls.push([svc, data]); return { problems: [{ entity_id: 'binary_sensor.bagno', name: 'Finestra bagno', problem: 'open' }], block: true }; };
+  card._call = async (svc, data) => { calls.push([svc, data]); };
+  return card._alarmAskArm('away', null).then(() => {
+    assert.strictEqual(calls[0][0], 'alarm_arm_preview');
+    let html = card._alarmArmHtml();
+    assert.ok(html.includes('Finestra bagno') && html.includes('data-act="alarm-bypass"'));
+    card._alarmAct('alarm-bypass', { dataset: { id: 'binary_sensor.bagno' } });
+    html = card._alarmArmHtml();
+    assert.ok(/data-act="alarm-armnow" disabled/.test(html), 'con blocco e sensore non escluso non si inserisce');
+    card._alarmAct('alarm-bypass', { dataset: { id: 'binary_sensor.bagno' } });
+    card._alarmAct('alarm-armnow', { dataset: {} });
+    return Promise.resolve().then(() => {
+      assert.strictEqual(JSON.stringify(calls[1]), JSON.stringify(['alarm_zones', { action: 'arm', mode: 'away', delay: 0, bypass: ['binary_sensor.bagno'] }]));
+    });
+  });
+});
+
+check('Funzioni della centrale: si salvano anti-rapina, blocco, promemoria, orario, bip', () => {
+  const card = alarmCard('it');
+  card._hass.states['person.adrian'] = { state: 'home', attributes: { friendly_name: 'Adrian' } };
+  card._hass.states['siren.ingresso'] = { state: 'off', attributes: { friendly_name: 'Sirena ingresso' } };
+  const calls = [];
+  card._render = function () {};
+  card._call = async (svc, data) => { calls.push([svc, data]); };
+  const html = card._alarmOptsHtml();
+  assert.ok(html.includes('Codice anti-rapina') && html.includes('Adrian') && html.includes('Sirena ingresso'));
+  card._alarmAct('alarm-otoggle', { dataset: { v: 'duress' } });
+  card._alarmAct('alarm-otoggle', { dataset: { v: 'arm_check' } });
+  card._alarmAct('alarm-olist', { dataset: { v: 'persons', id: 'person.adrian' } });
+  card._alarmAct('alarm-olist', { dataset: { v: 'auto_arm_days', id: '4' } });
+  card._alarmInput('al-otime', '23:30', null, 'input');
+  card._alarmAct('alarm-osave', { dataset: {} });
+  return Promise.resolve().then(() => {
+    const [svc, data] = calls[0];
+    assert.strictEqual(svc, 'alarm_settings');
+    assert.strictEqual(data.duress, true);
+    assert.strictEqual(data.arm_check, 'block');
+    assert.strictEqual(JSON.stringify(data.persons), '["person.adrian"]');
+    assert.strictEqual(JSON.stringify(data.auto_arm_days), '[4]');
+    assert.strictEqual(data.auto_arm_time, '23:30');
+  });
+});
+
+check('Sensori e zone: prova sensori, 24 ore, batteria', () => {
+  const card = alarmCard('it');
+  const a = card._hass.states['alarm_control_panel.allarme_porta'].attributes;
+  a.test_until = Date.now() / 1000 + 600;
+  a.test_seen = ['binary_sensor.bagno'];
+  a.patrol_problems = [{ entity_id: 'binary_sensor.bagno', problem: 'battery', battery: 9 }];
+  const html = card._alarmSensorsHtml();
+  assert.ok(html.includes('Prova in corso: 1 sensori su 1'));
+  assert.ok(html.includes('✓ risponde'));
+  assert.ok(html.includes('batteria 9%'));
+  assert.ok(html.includes('data-v="always"'));
+  const calls = [];
+  card._call = async (svc, data) => { calls.push([svc, data]); };
+  card._render = function () {};
+  card._alarmAct('alarm-rule', { dataset: { id: 'binary_sensor.bagno', v: 'always' } });
+  return Promise.resolve().then(() => {
+    assert.strictEqual(JSON.stringify(calls[0]), JSON.stringify(['alarm_set_sensor', { entity_id: 'binary_sensor.bagno', kind: 'always' }]));
   });
 });
 

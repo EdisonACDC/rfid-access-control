@@ -1,6 +1,8 @@
 """Pannello d'allarme del modulo allarme (una entità per tastierino, solo se il modulo è attivo)."""
 from __future__ import annotations
 
+import time
+
 import logging
 
 from homeassistant.components.alarm_control_panel import (
@@ -106,6 +108,7 @@ class RFIDAlarmPanel(AlarmControlPanelEntity):
                 {
                     "entity_id": s.entity_id, "name": rt._name(s.entity_id), "zone": s.zone, "kind": s.kind,
                     "modes": s.modes, "entry_delay": s.entry_delay, "trigger_on_close": s.trigger_on_close,
+                    "confirm": s.confirm, "bypassed": s.entity_id in engine.bypassed,
                     "state": states.get(s.entity_id), "last_seen": seen.get(s.entity_id),
                 }
                 for s in cfg.sensors
@@ -125,6 +128,18 @@ class RFIDAlarmPanel(AlarmControlPanelEntity):
             "zone_exit": {z: round(t, 1) for z, t in engine.zone_exit.items()},
             "exit_delay": cfg.settings.exit_delay,
             "notify_targets": list(cfg.settings.notify),
+            # Funzioni da centrale (card: "Funzioni della centrale")
+            "options": {
+                "duress": cfg.settings.duress, "arm_check": cfg.settings.arm_check,
+                "battery_low": cfg.settings.battery_low, "persons": cfg.settings.persons,
+                "remind_away": cfg.settings.remind_away, "auto_arm_time": cfg.settings.auto_arm_time,
+                "auto_arm_mode": cfg.settings.auto_arm_mode, "auto_arm_days": cfg.settings.auto_arm_days,
+                "confirm_window": cfg.settings.confirm_window, "entry_beep": cfg.settings.entry_beep,
+                "chime": cfg.settings.chime, "beep_sirens": cfg.settings.beep_sirens, "sirens": cfg.settings.sirens,
+            },
+            "bypassed": list(engine.bypassed),
+            "test_until": round(engine.test_until, 1) if engine.testing(time.time()) else None,
+            "test_seen": list(engine.test_seen) if engine.testing(time.time()) else [],
             "entry_delay": cfg.settings.entry_delay,
             "ai_task_entity": cfg.settings.ai_task_entity,
             "last_ai": rt.last_ai,

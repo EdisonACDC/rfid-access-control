@@ -46,6 +46,7 @@ MESSAGES = {
     "alarm_mode_invalid": "Modalità non valida.",
     "alarm_zone_not_allowed": "Non puoi comandare questa zona.",
     "alarm_zone_unknown": "Zona sconosciuta.",
+    "alarm_arm_blocked": "Ci sono sensori aperti o che non rispondono: escludili per inserire.",
 }
 
 DAY_NAMES = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"]
@@ -86,6 +87,18 @@ def describe_window(user: AccessUser) -> str:
         except ValueError:
             pass
     return " · ".join(parts) or "sempre"
+
+
+def pin_check(rt: dict, user: AccessUser, pin: str) -> tuple:
+    """(PIN giusto, è il codice anti-rapina). Il codice anti-rapina vale solo se è attivo."""
+    if user._pin_matches(pin):
+        return True, False
+    runtime = rt.get("alarm")
+    if runtime is None or not runtime.config.settings.duress or not pin.isdigit():
+        return False, False
+    if rt["db"].find_user_by_credentials(pin=pin):
+        return False, False
+    return user._pin_matches(logic.pin_from_duress(pin)), True
 
 
 def link_status(rt: dict, user: AccessUser) -> Dict[str, Any]:
@@ -211,13 +224,16 @@ class AlarmAppApi(HomeAssistantView):
         if lockout.locked(now):
             return self.json({"ok": False, "error": MESSAGES["pin_locked_out"].format(seconds_left=lockout.seconds_left(now))},
                              status_code=429)
-        if not user._pin_matches(pin):
+        ok, duress = pin_check(rt, user, pin)
+        if not ok:
             lockout.record_failure(now)
             if lockout.locked(now):
                 return self.json({"ok": False, "error": MESSAGES["pin_locked_out"].format(
                     seconds_left=lockout.seconds_left(now))}, status_code=429)
             return self.json({"ok": False, "error": MESSAGES["alarm_wrong_code"]}, status_code=403)
         lockout.reset()
+        if duress and rt.get("alarm"):
+            await rt["alarm"].duress_alarm(user, "web app")
         if not any(a.action_name == name for a in user.actions):
             return self.json({"ok": False, "error": "Azione sconosciuta."}, status_code=400)
         reason = _actions_reason(user)
@@ -263,7 +279,10 @@ class AlarmAppApi(HomeAssistantView):
                 return self.json({"ok": False, "error": "Il ritardo va da 0 a 5 minuti."}, status_code=400)
         if action == "run":
             return await self._run_action(request, rt, user, pin, str(body.get("name", "") or ""))
-        if action not in (logic.ACTION_ARM, logic.ACTION_DISARM, "silence") or mode not in logic.MODES:
+        bypass = body.get("bypass") or []
+        if not isinstance(bypass, list) or not all(isinstance(b, str) for b in bypass):
+            return self.json({"ok": False, "error": "Richiesta non valida."}, status_code=400)
+        if action not in (logic.ACTION_ARM, logic.ACTION_DISARM, "silence", "preview") or mode not in logic.MODES:
             return self.json({"ok": False, "error": "Richiesta non valida."}, status_code=400)
         runtime = rt["alarm"]
         lockouts: Dict[str, PinLockout] = rt.setdefault("web_lockouts", {})
@@ -273,7 +292,8 @@ class AlarmAppApi(HomeAssistantView):
             return self.json({"ok": False, "error": MESSAGES["pin_locked_out"].format(seconds_left=lockout.seconds_left(now))},
                              status_code=429)
         # Il PIN deve essere proprio quello dell'utente del link (non di un altro utente).
-        if not user._pin_matches(pin):
+        ok, duress = pin_check(rt, user, pin)
+        if not ok:
             lockout.record_failure(now)
             hass = request.app["hass"]
             hass.bus.async_fire("rfid_access_denied", {"device_id": rt["device_id"], "reason": "app_wrong_pin",
@@ -283,6 +303,18 @@ class AlarmAppApi(HomeAssistantView):
                     seconds_left=lockout.seconds_left(now))}, status_code=429)
             return self.json({"ok": False, "error": MESSAGES["alarm_wrong_code"]}, status_code=403)
         lockout.reset()
+        if action == "preview":
+            # Prima di inserire: porte aperte e sensori che non rispondono, solo nelle zone dell'utente
+            allowed = logic.user_zones(user, runtime.config.zone_ids())
+            try:
+                chosen = runtime.pick_zones(allowed, zones)
+            except AlarmError as err:
+                return self.json({"ok": False, "error": MESSAGES.get(err.key, err.key)}, status_code=400)
+            full = set(allowed) >= set(runtime.config.zone_ids()) and not zones
+            problems = runtime.arm_preview(mode, None if full else chosen)
+            return self.json({"ok": True, "problems": [{"entity_id": p["entity_id"], "name": p["name"],
+                                                        "problem": p["problem"]} for p in problems],
+                              "block": runtime.config.settings.arm_check == logic.ARM_CHECK_BLOCK})
         reason = logic.alarm_block_reason(user, logic.ACTION_DISARM if action == "silence" else action)
         if reason:
             return self.json({"ok": False, "error": MESSAGES.get(reason, reason)}, status_code=403)
@@ -294,8 +326,11 @@ class AlarmAppApi(HomeAssistantView):
                     raise AlarmError("alarm_zone_not_allowed")
                 user.record_access()
                 await runtime.silence(f"{user.user_name} (web app)")
+                if duress:
+                    await runtime.duress_alarm(user, "web app")
             else:
-                result = await runtime.user_command(user, action, mode, source="web app", zones=zones, seconds=seconds)
+                result = await runtime.user_command(user, action, mode, source="web app", zones=zones, seconds=seconds,
+                                                    bypass=bypass, duress=duress)
         except AlarmError as err:
             return self.json({"ok": False, "error": MESSAGES.get(err.key, err.key)}, status_code=400)
         status = link_status(rt, user)

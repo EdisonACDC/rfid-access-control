@@ -192,6 +192,17 @@ Cosa fa:
 
 - **Pannello d'allarme** `alarm_control_panel.allarme_<tastierino>` con le modalità **Fuori casa** e **Notte**, tempo di uscita e tempo di ingresso.
 - **Inserimento subito o con ritardo**: toccando Inserisci (nella card o nella web app) si sceglie *Inserisci subito* oppure un ritardo con la rotella, da 0:15 a **5:00 minuti**. Quando l'allarme si attiva arriva la notifica **"Allarme inserito"** ai telefoni di chi l'ha inserito (per gli utenti RFID: *Telefoni di questo utente* nei permessi; se non ne è scelto nessuno, a tutti i telefoni). Da un'automazione: `rfid_access_control.alarm_zones` con `action: arm` e `delay: 120`.
+
+### 🛡️ Funzioni da centrale (2.0.0b15)
+Si attivano in *Sensori e zone → Funzioni della centrale* (PIN amministratore).
+- **Codice anti-rapina**: il PIN con l'ultima cifra +1 (4711 → 4712) disinserisce come sempre, ma manda di nascosto un avviso **critico** a tutti gli altri telefoni dell'allarme (non a quelli di chi è minacciato) e l'evento `rfid_alarm_duress` per le automazioni. Non compare nel registro. Vale da card, web app, pannello e tastierino.
+- **Sensori aperti o che non rispondono**: il popup d'inserimento li elenca con **Escludi** (solo per questo inserimento, tornano attivi al disinserimento). Con *Non inserire con sensori aperti o guasti* l'allarme non si inserisce finché non sono chiusi o esclusi, come una centrale vera. Servizio: `alarm_arm_preview`; in `alarm_zones` i campi `bypass` e `force`.
+- **Batteria scarica**: la ronda segnala i sensori con la batteria sotto il 20% (impostabile).
+- **Promemoria**: se tutte le persone scelte escono e l'allarme è spento arriva una notifica con **Inserisci Fuori casa**. **Inserimento a orario** (es. Notte alle 23:30, giorni a scelta): inserisce solo se l'allarme è spento.
+- **Prova sensori**: per 30 minuti apri e chiudi porte e finestre, ogni sensore si spunta e la sirena non suona (`alarm_test`).
+- **Zone 24 ore**: allagamento, fumo, gas, pulsante di panico (*Sempre attivo (24 ore)* sul sensore) scattano anche con l'allarme spento; per fumo e gas la sirena usa il tono incendio se c'è.
+- **Doppia conferma** per i volumetrici: il primo movimento manda solo un avviso, scatta al secondo rilevamento entro 2 minuti (impostabile).
+- **Bip d'ingresso e gong**: bip breve e piano ogni 5 s durante il tempo d'ingresso e un bip quando si apre una porta ad allarme spento, sulle sirene scelte (devono supportare durata o volume).
 - **Zone** (predefinite: Garage, Piano terra, Esterno). La modalità Notte inserisce solo le zone scelte; i volumetrici di base valgono solo per Fuori casa.
 - **Sensori trovati da soli**: ogni `binary_sensor` porta, finestra o movimento (per esempio Sonoff Zigbee) compare nella card come "nuovo sensore" e si aggiunge a una zona con un tocco.
 - **Scatta anche chiudendo**: una finestra rimasta aperta all'inserimento non fa scattare nulla, ma se ad allarme inserito **cambia stato** (si chiude o si riapre) l'allarme scatta.

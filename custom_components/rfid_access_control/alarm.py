@@ -37,7 +37,15 @@ ARMED_STATE = {MODE_AWAY: ARMED_AWAY, MODE_NIGHT: ARMED_NIGHT}
 
 KIND_CONTACT = "contact"
 KIND_MOTION = "motion"
-KINDS = (KIND_CONTACT, KIND_MOTION)
+# Zona 24 ore: allagamento, fumo, gas, pulsante di panico. Scatta sempre, anche ad allarme spento.
+KIND_ALWAYS = "always"
+KINDS = (KIND_CONTACT, KIND_MOTION, KIND_ALWAYS)
+
+# Sensori aperti o guasti all'inserimento: "warn" avvisa e inserisce, "block" non inserisce
+ARM_CHECK_WARN = "warn"
+ARM_CHECK_BLOCK = "block"
+# Modalità test: quanto dura al massimo
+TEST_SECONDS = 30 * 60
 
 DEFAULT_ZONES = [
     {"id": "garage", "name": "Garage"},
@@ -70,6 +78,8 @@ class AlarmSensor:
     entry_delay: bool = False
     # Finestra: scatta anche quando si chiude (oltre che quando si apre)
     trigger_on_close: bool = True
+    # Volumetrico con doppia conferma: servono due rilevamenti (anche di sensori diversi) ravvicinati
+    confirm: bool = False
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "AlarmSensor":
@@ -86,6 +96,7 @@ class AlarmSensor:
             modes=modes,
             entry_delay=bool(data.get("entry_delay", False)),
             trigger_on_close=bool(data.get("trigger_on_close", kind == KIND_CONTACT)),
+            confirm=bool(data.get("confirm", False)) and kind == KIND_MOTION,
         )
 
 
@@ -131,6 +142,26 @@ class AlarmSettings:
     photos: int = 3
     photo_interval: int = 2
     zones: List[Dict[str, str]] = field(default_factory=lambda: [dict(z) for z in DEFAULT_ZONES])
+    # --- funzioni da centrale
+    # Codice anti-rapina: il PIN con l'ultima cifra +1 disinserisce e avvisa di nascosto
+    duress: bool = False
+    # Sensori aperti o che non rispondono all'inserimento: avvisa (warn) o non inserire (block)
+    arm_check: str = ARM_CHECK_WARN
+    # Ronda: batteria sotto questa percentuale = da cambiare
+    battery_low: int = 20
+    # Promemoria: tutte queste persone fuori casa e allarme spento
+    persons: List[str] = field(default_factory=list)
+    remind_away: bool = False
+    # Inserimento automatico a orario (HH:MM, vuoto = spento), modalità e giorni (vuoto = tutti)
+    auto_arm_time: str = ""
+    auto_arm_mode: str = MODE_NIGHT
+    auto_arm_days: List[int] = field(default_factory=list)
+    # Doppia conferma: finestra in secondi
+    confirm_window: int = 120
+    # Bip durante il tempo d'ingresso e gong ad allarme spento, sulle sirene scelte (volume basso)
+    entry_beep: bool = False
+    chime: bool = False
+    beep_sirens: List[str] = field(default_factory=list)
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "AlarmSettings":
@@ -148,6 +179,18 @@ class AlarmSettings:
             patrol_hours=_float(data.get("patrol_hours"), base.patrol_hours, 0.5, 48),
             photos=_int(data.get("photos"), base.photos, 0, 10),
             photo_interval=_int(data.get("photo_interval"), base.photo_interval, 1, 10),
+            duress=bool(data.get("duress", False)),
+            arm_check=data.get("arm_check") if data.get("arm_check") in (ARM_CHECK_WARN, ARM_CHECK_BLOCK) else ARM_CHECK_WARN,
+            battery_low=_int(data.get("battery_low"), base.battery_low, 0, 90),
+            persons=_str_list(data.get("persons", [])),
+            remind_away=bool(data.get("remind_away", False)),
+            auto_arm_time=_hhmm(data.get("auto_arm_time")),
+            auto_arm_mode=data.get("auto_arm_mode") if data.get("auto_arm_mode") in MODES else MODE_NIGHT,
+            auto_arm_days=sorted({d for d in (_safe_int(x) for x in data.get("auto_arm_days", []) or []) if d is not None and 0 <= d <= 6}),
+            confirm_window=_int(data.get("confirm_window"), base.confirm_window, 30, 900),
+            entry_beep=bool(data.get("entry_beep", False)),
+            chime=bool(data.get("chime", False)),
+            beep_sirens=_str_list(data.get("beep_sirens", [])),
         )
         zones = data.get("zones")
         if isinstance(zones, list) and zones:
@@ -209,6 +252,36 @@ def _float(value, default, low, high):
     except (TypeError, ValueError):
         return default
     return max(low, min(high, number))
+
+
+def _safe_int(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _hhmm(value) -> str:
+    """HH:MM valido oppure stringa vuota."""
+    try:
+        parsed = parse_hhmm(str(value or ""))
+    except (TypeError, ValueError):
+        return ""
+    return parsed.strftime("%H:%M") if parsed else ""
+
+
+def duress_code(pin: str) -> str:
+    """Codice anti-rapina di un PIN: l'ultima cifra +1 (9 diventa 0)."""
+    if not pin or not pin[-1].isdigit():
+        return ""
+    return pin[:-1] + str((int(pin[-1]) + 1) % 10)
+
+
+def pin_from_duress(code: str) -> str:
+    """Il PIN da cui viene un codice anti-rapina (l'ultima cifra -1)."""
+    if not code or not code[-1].isdigit():
+        return ""
+    return code[:-1] + str((int(code[-1]) - 1) % 10)
 
 
 def _str_list(value) -> List[str]:
@@ -340,6 +413,13 @@ class AlarmEngine:
         self.restored_alarm = False
         # Zone aggiunte ad allarme già inserito: hanno il loro tempo di uscita
         self.zone_exit: Dict[str, float] = {}
+        # Sensori esclusi per questo inserimento (aperti o guasti): tornano attivi al disinserimento
+        self.bypassed: List[str] = []
+        # Modalità test: fino a quando, e quali sensori hanno risposto (entity_id -> ora)
+        self.test_until = 0.0
+        self.test_seen: Dict[str, float] = {}
+        # Doppia conferma: rilevamenti recenti (ora, entity_id)
+        self.hits: List[tuple] = []
 
     # --- comandi
 
@@ -352,7 +432,7 @@ class AlarmEngine:
         return max(0, min(MAX_EXIT_DELAY, int(seconds)))
 
     def arm(self, mode: str, now: float, zones: List[str] | None = None, by: str = "", delay: bool = True,
-            seconds: int | None = None, notify: List[str] | None = None) -> List[str]:
+            seconds: int | None = None, notify: List[str] | None = None, bypass: List[str] | None = None) -> List[str]:
         """Inserisce. Con l'allarme già inserito aggiunge solo le zone date.
 
         seconds: ritardo scelto da chi inserisce (0 = subito, massimo 5 minuti);
@@ -365,6 +445,10 @@ class AlarmEngine:
             raise ValueError("alarm_mode_invalid")
         wanted = [z for z in (zones if zones is not None else self.config.zones_for_mode(mode))
                   if z in self.config.zone_ids()]
+        self.stop_test()
+        for entity_id in bypass or []:
+            if self.config.sensor(entity_id) and entity_id not in self.bypassed:
+                self.bypassed.append(entity_id)
         if self.state in (DISARMED,):
             self.mode = mode
             self.active_zones = wanted
@@ -398,6 +482,7 @@ class AlarmEngine:
         self.active_zones = [z for z in self.active_zones if z not in zones]
         for zone in zones:
             self.zone_exit.pop(zone, None)
+        self.bypassed = [e for e in self.bypassed if (self.config.sensor(e) or AlarmSensor(e)).zone not in zones]
         if self.state in (PENDING, TRIGGERED) and self._cause_in(zones):
             self.state = ARMED_STATE.get(self.mode, ARMED_AWAY)
             self.pending_until = 0.0
@@ -447,6 +532,8 @@ class AlarmEngine:
         self.silenced = False
         self.restored_alarm = False
         self.zone_exit = {}
+        self.bypassed = []
+        self.hits = []
 
     def _cause_in(self, zones: List[str]) -> bool:
         """Chi ha fatto scattare l'allarme sta in queste zone?"""
@@ -475,14 +562,52 @@ class AlarmEngine:
 
     # --- eventi
 
+    # --- modalità test (prova sensori: nessuna sirena)
+
+    def start_test(self, now: float, seconds: int = TEST_SECONDS) -> bool:
+        if self.state != DISARMED:
+            return False
+        self.test_until = now + max(60, min(TEST_SECONDS, int(seconds)))
+        self.test_seen = {}
+        return True
+
+    def stop_test(self) -> None:
+        self.test_until = 0.0
+
+    def testing(self, now: float) -> bool:
+        if self.test_until and now >= self.test_until:
+            self.test_until = 0.0
+        return bool(self.test_until) and self.state == DISARMED
+
     def sensor_event(self, entity_id: str, old: str, new: str, now: float) -> Decision:
         """Un sensore ha cambiato stato: decide cosa fare."""
         sensor = self.config.sensor(entity_id)
         if not sensor:
             return Decision()
-        if self.state in (DISARMED, ARMING):
+        opened = old in OFF_STATES and new in ON_STATES
+        closed = old in ON_STATES and new in OFF_STATES
+        if self.testing(now):
+            # Prova sensori: si spunta il sensore, niente sirena (vale anche per le zone 24 ore)
+            if opened or closed:
+                self.test_seen[entity_id] = now
+                return Decision("test", "opened" if opened else "closed", entity_id, sensor.zone)
+            return Decision()
+        if sensor.kind == KIND_ALWAYS:
+            # Zona 24 ore: allagamento, fumo, panico. Sempre attiva, anche ad allarme spento.
+            if opened and self.state != TRIGGERED and entity_id not in self.bypassed:
+                self.trigger(entity_id, now)
+                return Decision("trigger", "always", entity_id, sensor.zone)
+            return Decision()
+        if self.state == DISARMED:
+            # Gong: una porta o una finestra si apre ad allarme spento
+            if opened and sensor.kind == KIND_CONTACT and self.config.settings.chime:
+                return Decision("chime", "opened", entity_id, sensor.zone)
+            return Decision()
+        if self.state == ARMING:
             return Decision()
         if self.mode not in sensor.modes or sensor.zone not in self.active_zones:
+            return Decision()
+        if entity_id in self.bypassed:
             return Decision()
         if self.zone_leaving(sensor.zone, now):
             return Decision()
@@ -494,8 +619,6 @@ class AlarmEngine:
         if old in MISSING_STATES:
             # Torna disponibile: non è un'apertura.
             return Decision()
-        opened = old in OFF_STATES and new in ON_STATES
-        closed = old in ON_STATES and new in OFF_STATES
         if not opened and not (closed and sensor.kind == KIND_CONTACT and sensor.trigger_on_close):
             return Decision()
         reason = "opened" if opened else "closed"
@@ -503,6 +626,13 @@ class AlarmEngine:
             reason = "motion"
         if self.state == TRIGGERED:
             return Decision("ignore", reason, entity_id, sensor.zone)
+        window = self.config.settings.confirm_window
+        self.hits = [h for h in self.hits if now - h[0] <= window]
+        confirmed = bool(self.hits)
+        self.hits.append((now, entity_id))
+        if sensor.confirm and not confirmed:
+            # Doppia conferma: il primo movimento da solo non fa scattare (si avvisa)
+            return Decision("warn", "unconfirmed", entity_id, sensor.zone)
         if self.state == PENDING:
             if sensor.entry_delay:
                 return Decision("ignore", reason, entity_id, sensor.zone)
@@ -555,6 +685,7 @@ class AlarmEngine:
             "triggered_by": self.triggered_by, "changed_by": self.changed_by,
             "pending_until": self.pending_until, "triggered_at": self.triggered_at,
             "silenced": self.silenced, "contacts": dict(self.contacts),
+            "bypassed": list(self.bypassed),
         }
 
     def restore(self, data: Dict[str, Any] | None, now: float | None = None) -> None:
@@ -578,6 +709,7 @@ class AlarmEngine:
         self.changed_by = data.get("changed_by", "")
         self.contacts = {k: v for k, v in (data.get("contacts") or {}).items() if v in ("on", "off")}
         self.silenced = bool(data.get("silenced", False))
+        self.bypassed = [e for e in data.get("bypassed", []) or [] if self.config.sensor(e)]
         self.triggered_at = float(data.get("triggered_at", 0) or 0)
         pending_until = float(data.get("pending_until", 0) or 0)
         now = now if now is not None else 0.0
@@ -620,20 +752,43 @@ class AlarmEngine:
         return decisions
 
 
-def open_sensors(config: AlarmConfig, states: Dict[str, str], zones: List[str], mode: str) -> List[str]:
+def open_sensors(config: AlarmConfig, states: Dict[str, str], zones: List[str], mode: str,
+                 skip: Iterable[str] = ()) -> List[str]:
     """Contatti aperti tra quelli che contano: si segnalano all'inserimento."""
     result = []
     for sensor in config.sensors:
         if sensor.kind != KIND_CONTACT or sensor.zone not in zones or mode not in sensor.modes:
+            continue
+        if sensor.entity_id in skip:
             continue
         if states.get(sensor.entity_id) in ON_STATES:
             result.append(sensor.entity_id)
     return result
 
 
+def arm_problems(config: AlarmConfig, states: Dict[str, str], zones: List[str], mode: str,
+                 skip: Iterable[str] = ()) -> List[Dict[str, str]]:
+    """Cosa impedisce un inserimento pulito: contatti aperti e sensori che non rispondono.
+
+    Come sulle centrali vere: si può escludere il sensore per questo inserimento, oppure
+    (con arm_check = block) l'inserimento viene rifiutato.
+    """
+    skip = set(skip)
+    problems = [{"entity_id": e, "problem": "open"} for e in open_sensors(config, states, zones, mode, skip)]
+    for sensor in config.sensors:
+        if sensor.entity_id in skip or sensor.kind == KIND_ALWAYS:
+            continue
+        if sensor.zone not in zones or mode not in sensor.modes:
+            continue
+        if states.get(sensor.entity_id) in MISSING_STATES or sensor.entity_id not in states:
+            problems.append({"entity_id": sensor.entity_id, "problem": "missing"})
+    return problems
+
+
 # ------------------------------------------------------------------ ronda
 
-def patrol(config: AlarmConfig, seen: Dict[str, Optional[float]], states: Dict[str, str], now: float) -> List[Dict[str, Any]]:
+def patrol(config: AlarmConfig, seen: Dict[str, Optional[float]], states: Dict[str, str], now: float,
+           batteries: Dict[str, float] | None = None) -> List[Dict[str, Any]]:
     """Controlla che ogni sensore abbia dato segno di vita di recente.
 
     seen: per ogni entità, l'ultima volta (secondi) in cui il suo dispositivo ha parlato.
@@ -650,6 +805,11 @@ def patrol(config: AlarmConfig, seen: Dict[str, Optional[float]], states: Dict[s
         if last is not None and now - last > limit:
             problems.append({"entity_id": sensor.entity_id, "problem": "silent",
                              "hours": round((now - last) / 3600, 1)})
+            continue
+        level = (batteries or {}).get(sensor.entity_id)
+        if level is not None and level < config.settings.battery_low:
+            problems.append({"entity_id": sensor.entity_id, "problem": "battery", "hours": None,
+                             "battery": round(level)})
     return problems
 
 

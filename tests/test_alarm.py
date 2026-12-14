@@ -443,3 +443,99 @@ class DatabaseTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+WATER = "binary_sensor.allagamento_bagno"
+
+
+def central_config(**settings):
+    data = make_config(**settings).to_dict()
+    data["sensors"].append({"entity_id": WATER, "zone": "piano_terra", "kind": "always"})
+    for sensor in data["sensors"]:
+        if sensor["entity_id"] == LIVING_PIR:
+            sensor["confirm"] = True
+    return alarm.AlarmConfig.from_dict(data)
+
+
+class CentralFeaturesTest(unittest.TestCase):
+    def test_duress_code(self):
+        self.assertEqual(alarm.duress_code("4711"), "4712")
+        self.assertEqual(alarm.duress_code("1239"), "1230")
+        self.assertEqual(alarm.pin_from_duress("1230"), "1239")
+        self.assertEqual(alarm.pin_from_duress(alarm.duress_code("2580")), "2580")
+
+    def test_always_zone_triggers_when_disarmed(self):
+        engine = alarm.AlarmEngine(central_config())
+        decision = engine.sensor_event(WATER, "off", "on", 5)
+        self.assertEqual((decision.action, decision.reason), ("trigger", "always"))
+        self.assertEqual(engine.state, alarm.TRIGGERED)
+        self.assertFalse(engine.silence())  # spento prima: torna disinserito
+        self.assertEqual(engine.state, alarm.DISARMED)
+
+    def test_bypassed_sensor_ignored_until_disarm(self):
+        engine = alarm.AlarmEngine(central_config(exit_delay=0))
+        engine.arm("away", now=0, bypass=[KITCHEN])
+        self.assertEqual(engine.sensor_event(KITCHEN, "on", "off", 10).action, "ignore")
+        self.assertEqual(engine.state, alarm.ARMED_AWAY)
+        engine.disarm(20)
+        self.assertEqual(engine.bypassed, [])
+        engine.arm("away", now=30)
+        self.assertEqual(engine.sensor_event(KITCHEN, "off", "on", 40).action, "trigger")
+
+    def test_bypass_survives_restart(self):
+        engine = alarm.AlarmEngine(central_config(exit_delay=0))
+        engine.arm("away", now=0, bypass=[KITCHEN])
+        again = alarm.AlarmEngine(central_config(exit_delay=0))
+        again.restore(engine.snapshot(), now=10)
+        self.assertEqual(again.bypassed, [KITCHEN])
+
+    def test_double_knock(self):
+        engine = alarm.AlarmEngine(central_config(exit_delay=0, confirm_window=120))
+        engine.arm("away", now=0)
+        first = engine.sensor_event(LIVING_PIR, "off", "on", 10)
+        self.assertEqual((first.action, first.reason), ("warn", "unconfirmed"))
+        self.assertEqual(engine.state, alarm.ARMED_AWAY)
+        self.assertEqual(engine.sensor_event(LIVING_PIR, "on", "off", 20).action, "ignore")
+        self.assertEqual(engine.sensor_event(LIVING_PIR, "off", "on", 60).action, "trigger")
+
+    def test_double_knock_expires(self):
+        engine = alarm.AlarmEngine(central_config(exit_delay=0, confirm_window=60))
+        engine.arm("away", now=0)
+        engine.sensor_event(LIVING_PIR, "off", "on", 10)
+        self.assertEqual(engine.sensor_event(LIVING_PIR, "off", "on", 200).action, "warn")
+
+    def test_walk_test(self):
+        engine = alarm.AlarmEngine(central_config())
+        self.assertTrue(engine.start_test(0))
+        self.assertEqual(engine.sensor_event(FRONT_DOOR, "off", "on", 5).action, "test")
+        self.assertEqual(engine.sensor_event(WATER, "off", "on", 6).action, "test")
+        self.assertEqual(engine.state, alarm.DISARMED)
+        self.assertEqual(set(engine.test_seen), {FRONT_DOOR, WATER})
+        self.assertFalse(engine.testing(alarm.TEST_SECONDS + 1))
+        engine.start_test(0)
+        engine.arm("away", now=10)
+        self.assertFalse(engine.testing(11))
+
+    def test_chime_only_when_disarmed_and_enabled(self):
+        engine = alarm.AlarmEngine(central_config(chime=True))
+        self.assertEqual(engine.sensor_event(FRONT_DOOR, "off", "on", 5).action, "chime")
+        self.assertEqual(engine.sensor_event(LIVING_PIR, "off", "on", 6).action, "ignore")
+        quiet = alarm.AlarmEngine(central_config())
+        self.assertEqual(quiet.sensor_event(FRONT_DOOR, "off", "on", 5).action, "ignore")
+
+    def test_arm_problems_and_battery(self):
+        config = central_config()
+        states = {KITCHEN: "on", FRONT_DOOR: "off", GARAGE_DOOR: "unavailable", LIVING_PIR: "off", WATER: "off"}
+        problems = alarm.arm_problems(config, states, ["garage", "piano_terra"], "away")
+        self.assertIn({"entity_id": KITCHEN, "problem": "open"}, problems)
+        self.assertIn({"entity_id": GARAGE_DOOR, "problem": "missing"}, problems)
+        self.assertEqual(alarm.arm_problems(config, states, ["piano_terra"], "away", skip=[KITCHEN]), [])
+        low = alarm.patrol(config, {}, {k: "off" for k in states}, 0, batteries={FRONT_DOOR: 12})
+        self.assertEqual([(p["entity_id"], p["problem"], p["battery"]) for p in low], [(FRONT_DOOR, "battery", 12)])
+
+    def test_settings_parse(self):
+        settings = alarm.AlarmSettings.from_dict({"arm_check": "block", "auto_arm_time": "23:30", "auto_arm_days": ["0", 9],
+                                                  "duress": True, "persons": "person.a, person.b"})
+        self.assertEqual((settings.arm_check, settings.auto_arm_time, settings.auto_arm_days), ("block", "23:30", [0]))
+        self.assertEqual(settings.persons, ["person.a", "person.b"])
+        self.assertEqual(alarm.AlarmSettings.from_dict({"auto_arm_time": "25:99", "arm_check": "x"}).auto_arm_time, "")

@@ -61,6 +61,8 @@ from .const import (
     SERVICE_ALARM_STOP_SIREN,
     SERVICE_ALARM_DISCOVER_CAMERAS,
     SERVICE_KEYPAD_PRESS,
+    SERVICE_ALARM_TEST,
+    SERVICE_ALARM_ARM_PREVIEW,
     ZIGBEE_DEVICES_TOPIC,
     DISCOVERY_TIMEOUT_SECONDS,
     DEFAULT_CARD_TIMEOUT,
@@ -126,6 +128,7 @@ CONFIG_SCHEMA = vol.Schema({
 
 # Servizi che rispondono con un valore (verifiche PIN, test codice).
 RESPONSE_SERVICES = {
+    SERVICE_ALARM_ARM_PREVIEW,
     SERVICE_VERIFY_ADMIN_PIN,
     SERVICE_VERIFY_OPERATOR_PIN,
     SERVICE_TEST_ACCESS_CODE,
@@ -277,6 +280,10 @@ async def _handle_code(hass: HomeAssistant, rt: dict, code: str, action_type: st
         return {"granted": False, "reason": "tamper_lock"}
 
     user = _find_user(rt, code)
+    duress = False
+    if not user and rt.get("alarm") is not None:
+        user = rt["alarm"].find_duress_user(code)
+        duress = user is not None
     if not user:
         lockout.record_failure(now)
         _fire_denied(hass, rt, "unknown_code", code_type="rfid" if _looks_like_rfid(code) else "pin",
@@ -289,6 +296,9 @@ async def _handle_code(hass: HomeAssistant, rt: dict, code: str, action_type: st
     executed = await _execute_user_actions(hass, rt, user, keypad_action=action_type, source=source)
     result = {"granted": True, "user_name": user.user_name, "actions": executed}
     result.update(await _alarm_from_keypad(rt, user, action_type, source))
+    if duress:
+        # Tutto come al solito per chi guarda; intanto parte l'avviso anti-rapina
+        await rt["alarm"].duress_alarm(user, source)
     return result
 
 
@@ -542,8 +552,11 @@ SERVICE_FIELDS = {
     SERVICE_READ_CARD: ("device_id", "timeout"),
     SERVICE_ALARM_SETTINGS: ("device_id", "exit_delay", "entry_delay", "siren_seconds", "sirens", "lights", "notify",
                              "night_zones", "ai_task_entity", "ai_timeout", "patrol_hours", "zones", "photos",
-                             "photo_interval"),
-    SERVICE_ALARM_SET_SENSOR: ("device_id", "entity_id", "name", "zone", "kind", "modes", "entry_delay", "trigger_on_close"),
+                             "photo_interval", "duress", "arm_check", "battery_low", "persons", "remind_away",
+                             "auto_arm_time", "auto_arm_mode", "auto_arm_days", "confirm_window", "entry_beep",
+                             "chime", "beep_sirens"),
+    SERVICE_ALARM_SET_SENSOR: ("device_id", "entity_id", "name", "zone", "kind", "modes", "entry_delay", "trigger_on_close",
+                               "confirm"),
     SERVICE_ALARM_REMOVE_SENSOR: ("device_id", "entity_id"),
     SERVICE_ALARM_SET_CAMERA: ("device_id", "person_entity", "camera_entity", "name", "zone", "modes"),
     SERVICE_ALARM_REMOVE_CAMERA: ("device_id", "person_entity"),
@@ -554,12 +567,14 @@ SERVICE_FIELDS = {
     SERVICE_ALARM_CREATE_LINK: ("device_id", "user_id"),
     SERVICE_ALARM_REVOKE_LINK: ("device_id", "user_id"),
     SERVICE_ALARM_SILENCE: ("device_id",),
-    SERVICE_ALARM_ZONES: ("device_id", "action", "mode", "zones", "code", "delay"),
+    SERVICE_ALARM_ZONES: ("device_id", "action", "mode", "zones", "code", "delay", "bypass", "force"),
     SERVICE_ALARM_ZONE_SAVE: ("device_id", "zone", "name", "night"),
     SERVICE_ALARM_ZONE_REMOVE: ("device_id", "zone"),
     SERVICE_ALARM_STOP_SIREN: ("device_id", "code"),
     SERVICE_ALARM_DISCOVER_CAMERAS: ("device_id",),
     SERVICE_KEYPAD_PRESS: ("device_id", "code", "keypad_action"),
+    SERVICE_ALARM_TEST: ("device_id", "action"),
+    SERVICE_ALARM_ARM_PREVIEW: ("device_id", "mode", "zones"),
 }
 
 
@@ -607,6 +622,8 @@ def _register_services(hass: HomeAssistant):
         SERVICE_ALARM_STOP_SIREN: _svc_alarm_stop_siren,
         SERVICE_ALARM_DISCOVER_CAMERAS: _svc_alarm_discover_cameras,
         SERVICE_KEYPAD_PRESS: _svc_keypad_press,
+        SERVICE_ALARM_TEST: _svc_alarm_test,
+        SERVICE_ALARM_ARM_PREVIEW: _svc_alarm_arm_preview,
     }
 
     def _register(service_name: str, func):
@@ -1181,6 +1198,12 @@ async def _svc_alarm_settings(hass, rt, call):
     unknown = [z for z in settings.night_zones if z not in [x["id"] for x in settings.zones]]
     if unknown:
         raise _err("alarm_zone_unknown", zone=unknown[0])
+    for entity_id in settings.persons:
+        _check_entity(entity_id, "person")
+    for entity_id in settings.beep_sirens:
+        _check_entity(entity_id, "siren")
+    if "auto_arm_time" in call.data and call.data["auto_arm_time"] and not settings.auto_arm_time:
+        raise _err("alarm_time_invalid")
     runtime.config.settings = settings
     await runtime.async_reload_config()
 
@@ -1192,8 +1215,9 @@ async def _svc_alarm_set_sensor(hass, rt, call):
     data = {} if current is None else {
         "name": current.name, "zone": current.zone, "kind": current.kind, "modes": current.modes,
         "entry_delay": current.entry_delay, "trigger_on_close": current.trigger_on_close,
+        "confirm": current.confirm,
     }
-    for key in ("name", "zone", "kind", "entry_delay", "trigger_on_close"):
+    for key in ("name", "zone", "kind", "entry_delay", "trigger_on_close", "confirm"):
         if key in call.data:
             data[key] = call.data[key]
     if current is None and not data.get("name"):
@@ -1386,10 +1410,15 @@ async def _svc_alarm_zones(hass, rt, call):
             raise _err("alarm_delay_invalid") from error
         if not 0 <= seconds <= alarm_logic.MAX_EXIT_DELAY:
             raise _err("alarm_delay_invalid")
+    bypass = call.data.get("bypass") or []
+    if isinstance(bypass, str):
+        bypass = [b.strip() for b in bypass.split(",") if b.strip()]
+    force = bool(call.data.get("force", False))
     try:
         if code:
             user = runtime.check_code(code, action)
-            await runtime.user_command(user, action, mode, source="", zones=list(zones), seconds=seconds)
+            await runtime.user_command(user, action, mode, source="", zones=list(zones), seconds=seconds,
+                                       bypass=list(bypass), duress=runtime.last_duress)
             return
         user_id = getattr(call.context, "user_id", None)
         ha_user = await hass.auth.async_get_user(user_id) if user_id else None
@@ -1401,13 +1430,43 @@ async def _svc_alarm_zones(hass, rt, call):
             # Nessuna zona scelta: tutto l'allarme nella modalità data (Notte = zone della notte)
             engine = runtime.engine
             await runtime.arm(mode if engine.state == alarm_logic.DISARMED else (engine.mode or mode), by,
-                              seconds=seconds, notify=phones)
+                              seconds=seconds, notify=phones, bypass=list(bypass), force=force)
             return
         chosen = runtime.pick_zones(runtime.config.zone_ids(), list(zones))
-        await runtime.zones_command(action, mode, by, chosen, seconds=seconds, notify=phones)
+        await runtime.zones_command(action, mode, by, chosen, seconds=seconds, notify=phones,
+                                    bypass=list(bypass), force=force)
     except AlarmError as error:
         key = f"alarm_user_{error.key}" if error.key in ("disabled", "not_yet_valid", "expired", "uses_exhausted") else error.key
         raise _err(key, **error.placeholders) from error
+
+
+async def _svc_alarm_test(hass, rt, call):
+    """Prova sensori: per 30 minuti i sensori si spuntano nella card e la sirena non suona."""
+    from .alarm_runtime import AlarmError
+
+    runtime = _alarm(rt)
+    action = str(call.data.get("action", "start") or "start")
+    if action not in ("start", "stop"):
+        raise _err("alarm_mode_invalid")
+    user_id = getattr(call.context, "user_id", None)
+    ha_user = await hass.auth.async_get_user(user_id) if user_id else None
+    try:
+        await runtime.test_mode(action == "start", (ha_user.name if ha_user else "") or "automazione")
+    except AlarmError as error:
+        raise _err(error.key) from error
+
+
+async def _svc_alarm_arm_preview(hass, rt, call):
+    """Sensori aperti o che non rispondono per l'inserimento che si sta per fare (solo lettura)."""
+    runtime = _alarm(rt)
+    mode = str(call.data.get("mode", "") or alarm_logic.MODE_AWAY)
+    if mode not in alarm_logic.MODES:
+        raise _err("alarm_mode_invalid")
+    zones = call.data.get("zones") or None
+    if isinstance(zones, str):
+        zones = [z.strip() for z in zones.split(",") if z.strip()] or None
+    return {"problems": runtime.arm_preview(mode, list(zones) if zones else None),
+            "block": runtime.config.settings.arm_check == alarm_logic.ARM_CHECK_BLOCK}
 
 
 def _zone_slug(name: str, taken) -> str:

@@ -415,6 +415,42 @@
         },
         "photo_interval": {
           "name": "Seconds between photos"
+        },
+        "duress": {
+          "name": "Duress: PIN with last digit +1"
+        },
+        "arm_check": {
+          "name": "Open or faulty sensors when arming (warn or block)"
+        },
+        "battery_low": {
+          "name": "Low battery below (%)"
+        },
+        "persons": {
+          "name": "People for the reminder"
+        },
+        "remind_away": {
+          "name": "Reminder when everybody is away"
+        },
+        "auto_arm_time": {
+          "name": "Auto arm time (HH:MM)"
+        },
+        "auto_arm_mode": {
+          "name": "Auto arm mode"
+        },
+        "auto_arm_days": {
+          "name": "Auto arm days (0-6)"
+        },
+        "confirm_window": {
+          "name": "Double knock window (s)"
+        },
+        "entry_beep": {
+          "name": "Beep during entry time"
+        },
+        "chime": {
+          "name": "Chime when a door opens (disarmed)"
+        },
+        "beep_sirens": {
+          "name": "Sirens for beep and chime"
         }
       }
     },
@@ -445,6 +481,9 @@
         },
         "trigger_on_close": {
           "name": "Trigger also when closing"
+        },
+        "confirm": {
+          "name": "Double knock (motion only)"
         }
       }
     },
@@ -601,6 +640,12 @@
         },
         "delay": {
           "name": "Delay in seconds (0 = now, max 300)"
+        },
+        "bypass": {
+          "name": "Sensors to bypass"
+        },
+        "force": {
+          "name": "Arm anyway"
         }
       }
     },
@@ -667,6 +712,33 @@
         },
         "keypad_action": {
           "name": "Key"
+        }
+      }
+    },
+    "alarm_test": {
+      "name": "Alarm: sensor test",
+      "description": "For 30 minutes sensors are ticked off and the siren stays silent.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "action": {
+          "name": "Action (start or stop)"
+        }
+      }
+    },
+    "alarm_arm_preview": {
+      "name": "Alarm: check before arming",
+      "description": "Open or unresponsive sensors for the chosen arming.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "mode": {
+          "name": "Mode (away or night)"
+        },
+        "zones": {
+          "name": "Zones"
         }
       }
     }
@@ -863,6 +935,12 @@
     },
     "alarm_delay_invalid": {
       "message": "The arming delay must be between 0 and 300 seconds (5 minutes)"
+    },
+    "alarm_arm_blocked": {
+      "message": "Open or unresponsive sensors: {sensors}. Bypass them to arm."
+    },
+    "alarm_test_armed": {
+      "message": "The sensor test only runs with the alarm disarmed"
     }
   }
 }

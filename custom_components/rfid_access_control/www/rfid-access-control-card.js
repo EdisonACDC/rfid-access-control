@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b14';
+const RFID_CARD_VERSION = '2.0.0b15';
 
 const RFID_CARD_CSS = `
 :host { display: block; }
@@ -174,6 +174,48 @@ const RFID_I18N = {
     'home.operator_sub': 'Cover, installer, test a code',
     'home.last_access': 'Last access',
     'alarm.title': 'Alarm',
+    'alarm.o_save': "Save",
+    'alarm.bypassed_ok': "Bypassed ✓",
+    'alarm.arm_problems': "Check before arming",
+    'alarm.p_open': "Open",
+    'alarm.p_missing': "Not responding",
+    'alarm.bypass': "Bypass",
+    'alarm.bypass_hint': "Bypassed sensors stay off until you disarm.",
+    'alarm.bypass_block': "Close them or bypass them: with these open the alarm does not arm.",
+    'alarm.bypassed': "Bypassed",
+    'alarm.rule_always': "24 hours",
+    'alarm.rule_24h': "Always on (24 h)",
+    'alarm.rule_confirm': "Double check",
+    'alarm.battery': "battery {level}%",
+    'alarm.test_title': "Sensor test",
+    'alarm.test_start': "Start",
+    'alarm.test_stop': "End",
+    'alarm.test_text': "Open and close every door and window: each sensor is ticked off, the siren stays silent (30 min).",
+    'alarm.test_running': "Test running: {done} of {total} sensors answered.",
+    'alarm.test_ok': "✓ answered",
+    'alarm.test_wait': "to test",
+    'alarm.opts_title': "Panel features",
+    'alarm.opts_sub': "Duress code, blocking, reminders, schedule, beeps",
+    'alarm.on': "On",
+    'alarm.off': "Off",
+    'alarm.o_duress': "Duress code",
+    'alarm.o_duress_sub': "Your PIN with the last digit +1 (e.g. 4711 → 4712) disarms as usual and silently alerts the others.",
+    'alarm.o_block': "Do not arm with open or faulty sensors",
+    'alarm.o_block_sub': "Like a real panel: you must close them or bypass them. Off = warn and arm.",
+    'alarm.o_remind': "Reminder when everybody leaves",
+    'alarm.o_remind_sub': "If all the chosen people are away and the alarm is off, a notification with “Arm Away” arrives.",
+    'alarm.o_persons': "People",
+    'alarm.o_no_persons': "No person in Home Assistant.",
+    'alarm.o_auto': "Arm at a set time",
+    'alarm.o_auto_time': "Time (empty = off)",
+    'alarm.o_auto_hint': "No day chosen = every day. Arms only if the alarm is off.",
+    'alarm.o_beep': "Beep during entry time",
+    'alarm.o_beep_sub': "A short, quiet beep every 5 s until you disarm.",
+    'alarm.o_chime': "Chime",
+    'alarm.o_chime_sub': "Alarm off: a beep when a door or window opens.",
+    'alarm.o_beep_sirens': "Sirens for beep and chime",
+    'alarm.o_confirm': "Double check window (s)",
+    'alarm.o_battery': "Low battery below (%)",
     'alarm.arm_title': "Arm: {what}",
     'alarm.arm_now': "Arm now",
     'alarm.arm_now_sub': "No exit time",
@@ -235,7 +277,7 @@ const RFID_I18N = {
     'alarm.by': 'by {name}',
     'alarm.zones_on': 'Active zones: {zones}',
     'alarm.all_ready': 'All {count} sensors respond.',
-    'alarm.problems': '{count} sensors do not respond',
+    'alarm.problems': '{count} sensors to check',
     'alarm.mode_away': 'Away',
     'alarm.mode_night': 'Night',
     'alarm.mode_off': 'Disarm',
@@ -541,6 +583,48 @@ const RFID_I18N = {
     'home.operator_sub': 'Coperchio, installatore, prova codice',
     'home.last_access': 'Ultimi accessi',
     'alarm.title': 'Allarme',
+    'alarm.o_save': "Salva",
+    'alarm.bypassed_ok': "Escluso ✓",
+    'alarm.arm_problems': "Da controllare prima di inserire",
+    'alarm.p_open': "Aperto",
+    'alarm.p_missing': "Non risponde",
+    'alarm.bypass': "Escludi",
+    'alarm.bypass_hint': "I sensori esclusi restano spenti fino al disinserimento.",
+    'alarm.bypass_block': "Chiudili o escludili: così l'allarme non si inserisce.",
+    'alarm.bypassed': "Escluso",
+    'alarm.rule_always': "24 ore",
+    'alarm.rule_24h': "Sempre attivo (24 ore)",
+    'alarm.rule_confirm': "Doppia conferma",
+    'alarm.battery': "batteria {level}%",
+    'alarm.test_title': "Prova sensori",
+    'alarm.test_start': "Inizia",
+    'alarm.test_stop': "Finisci",
+    'alarm.test_text': "Apri e chiudi ogni porta e finestra: ogni sensore si spunta e la sirena non suona (30 min).",
+    'alarm.test_running': "Prova in corso: {done} sensori su {total} hanno risposto.",
+    'alarm.test_ok': "✓ risponde",
+    'alarm.test_wait': "da provare",
+    'alarm.opts_title': "Funzioni della centrale",
+    'alarm.opts_sub': "Anti-rapina, blocco, promemoria, orario, bip",
+    'alarm.on': "Attivo",
+    'alarm.off': "Spento",
+    'alarm.o_duress': "Codice anti-rapina",
+    'alarm.o_duress_sub': "Il tuo PIN con l'ultima cifra +1 (es. 4711 → 4712) disinserisce come sempre e avvisa gli altri di nascosto.",
+    'alarm.o_block': "Non inserire con sensori aperti o guasti",
+    'alarm.o_block_sub': "Come una centrale vera: vanno chiusi o esclusi. Spento = avvisa e inserisce.",
+    'alarm.o_remind': "Promemoria quando uscite tutti",
+    'alarm.o_remind_sub': "Se tutte le persone scelte sono fuori e l'allarme è spento arriva una notifica con “Inserisci Fuori casa”.",
+    'alarm.o_persons': "Persone",
+    'alarm.o_no_persons': "Nessuna persona in Home Assistant.",
+    'alarm.o_auto': "Inserimento a orario",
+    'alarm.o_auto_time': "Ora (vuoto = spento)",
+    'alarm.o_auto_hint': "Nessun giorno scelto = tutti i giorni. Inserisce solo se l'allarme è spento.",
+    'alarm.o_beep': "Bip durante il tempo d'ingresso",
+    'alarm.o_beep_sub': "Un bip breve e piano ogni 5 s finché non disinserisci.",
+    'alarm.o_chime': "Gong",
+    'alarm.o_chime_sub': "Allarme spento: un bip quando si apre una porta o una finestra.",
+    'alarm.o_beep_sirens': "Sirene per bip e gong",
+    'alarm.o_confirm': "Doppia conferma entro (s)",
+    'alarm.o_battery': "Batteria scarica sotto (%)",
     'alarm.arm_title': "Inserisci: {what}",
     'alarm.arm_now': "Inserisci subito",
     'alarm.arm_now_sub': "Senza tempo di uscita",
@@ -602,7 +686,7 @@ const RFID_I18N = {
     'alarm.by': 'da {name}',
     'alarm.zones_on': 'Zone attive: {zones}',
     'alarm.all_ready': 'Tutti i {count} sensori rispondono.',
-    'alarm.problems': '{count} sensori non rispondono',
+    'alarm.problems': '{count} sensori da controllare',
     'alarm.mode_away': 'Fuori casa',
     'alarm.mode_night': 'Notte',
     'alarm.mode_off': 'Disinserisci',
@@ -908,6 +992,48 @@ const RFID_I18N = {
     'home.operator_sub': 'Gehäuse, Installateur, Code testen',
     'home.last_access': 'Letzte Zugriffe',
     'alarm.title': 'Alarmanlage',
+    'alarm.o_save': "Speichern",
+    'alarm.bypassed_ok': "Ausgeschlossen ✓",
+    'alarm.arm_problems': "Vor dem Scharfschalten prüfen",
+    'alarm.p_open': "Offen",
+    'alarm.p_missing': "Antwortet nicht",
+    'alarm.bypass': "Ausschließen",
+    'alarm.bypass_hint': "Ausgeschlossene Sensoren bleiben bis zum Unscharfschalten aus.",
+    'alarm.bypass_block': "Schließen oder ausschließen: so wird die Anlage nicht scharf.",
+    'alarm.bypassed': "Ausgeschlossen",
+    'alarm.rule_always': "24 Stunden",
+    'alarm.rule_24h': "Immer aktiv (24 h)",
+    'alarm.rule_confirm': "Doppelte Bestätigung",
+    'alarm.battery': "Batterie {level}%",
+    'alarm.test_title': "Sensortest",
+    'alarm.test_start': "Starten",
+    'alarm.test_stop': "Beenden",
+    'alarm.test_text': "Öffne und schließe jede Tür und jedes Fenster: jeder Sensor wird abgehakt, die Sirene bleibt stumm (30 Min.).",
+    'alarm.test_running': "Test läuft: {done} von {total} Sensoren haben geantwortet.",
+    'alarm.test_ok': "✓ antwortet",
+    'alarm.test_wait': "zu testen",
+    'alarm.opts_title': "Zentralen-Funktionen",
+    'alarm.opts_sub': "Bedrohungscode, Sperre, Erinnerung, Zeitplan, Pieptöne",
+    'alarm.on': "An",
+    'alarm.off': "Aus",
+    'alarm.o_duress': "Bedrohungscode",
+    'alarm.o_duress_sub': "Deine PIN mit letzter Ziffer +1 (z. B. 4711 → 4712) schaltet wie immer unscharf und warnt die anderen still.",
+    'alarm.o_block': "Nicht scharf schalten mit offenen oder gestörten Sensoren",
+    'alarm.o_block_sub': "Wie bei einer echten Zentrale: schließen oder ausschließen. Aus = warnen und scharf schalten.",
+    'alarm.o_remind': "Erinnerung, wenn alle gehen",
+    'alarm.o_remind_sub': "Sind alle gewählten Personen weg und die Anlage ist aus, kommt eine Benachrichtigung mit “Abwesend scharf”.",
+    'alarm.o_persons': "Personen",
+    'alarm.o_no_persons': "Keine Person in Home Assistant.",
+    'alarm.o_auto': "Zeitgesteuert scharf schalten",
+    'alarm.o_auto_time': "Uhrzeit (leer = aus)",
+    'alarm.o_auto_hint': "Kein Tag gewählt = jeden Tag. Schaltet nur, wenn die Anlage aus ist.",
+    'alarm.o_beep': "Piepton während der Eingangszeit",
+    'alarm.o_beep_sub': "Alle 5 s ein kurzer, leiser Piepton bis zum Unscharfschalten.",
+    'alarm.o_chime': "Gong",
+    'alarm.o_chime_sub': "Anlage aus: ein Piepton, wenn sich eine Tür oder ein Fenster öffnet.",
+    'alarm.o_beep_sirens': "Sirenen für Piepton und Gong",
+    'alarm.o_confirm': "Doppelte Bestätigung innerhalb (s)",
+    'alarm.o_battery': "Batterie schwach unter (%)",
     'alarm.arm_title': "Scharf schalten: {what}",
     'alarm.arm_now': "Sofort scharf schalten",
     'alarm.arm_now_sub': "Ohne Ausgangszeit",
@@ -969,7 +1095,7 @@ const RFID_I18N = {
     'alarm.by': 'von {name}',
     'alarm.zones_on': 'Aktive Zonen: {zones}',
     'alarm.all_ready': 'Alle {count} Sensoren antworten.',
-    'alarm.problems': '{count} Sensoren antworten nicht',
+    'alarm.problems': '{count} Sensoren prüfen',
     'alarm.mode_away': 'Abwesend',
     'alarm.mode_night': 'Nacht',
     'alarm.mode_off': 'Unscharf',
@@ -1813,6 +1939,8 @@ class RFIDAccessControlCard extends HTMLElement {
       body = this._vkHtml();
     } else if (this._view === 'alarmarm') {
       body = this._alarmArmHtml();
+    } else if (this._view === 'alarmopts') {
+      body = this._alarmOptsHtml();
     } else {
       body = this._homeHtml();
     }
@@ -3191,6 +3319,8 @@ Object.assign(RFIDAccessControlCard.prototype, {
     const found = this._alarmFound;
     const zones = this._alarmZones();
     const pick = this._alarmZonePick || (zones[1] || zones[0] || { id: '' }).id;
+    const testing = !!a.test_until;
+    const seen = Array.isArray(a.test_seen) ? a.test_seen : [];
     const foundHtml = found === undefined || found === null ? '' : (found.length ? `
       <div class="state warn">
         <div class="dot">${rfidIcon('plus', 24)}</div>
@@ -3204,7 +3334,7 @@ Object.assign(RFIDAccessControlCard.prototype, {
       const items = sensors.filter((s) => s.zone === z.id);
       const rows = items.map((s) => {
         const p = problems[s.entity_id];
-        const seen = p ? (p.problem === 'missing' ? this._t('alarm.missing') : this._t('alarm.silent', { hours: p.hours }))
+        const seenTxt = p ? (p.problem === 'missing' ? this._t('alarm.missing') : p.problem === 'battery' ? this._t('alarm.battery', { level: p.battery }) : this._t('alarm.silent', { hours: p.hours }))
           : (s.last_seen ? this._t('alarm.seen_ago', { time: rfidAgo(s.last_seen) }) : '');
         const night = (s.modes || []).includes('night');
         const id = rfidEsc(s.entity_id);
@@ -3216,14 +3346,18 @@ Object.assign(RFIDAccessControlCard.prototype, {
                   ${zones.map((zz) => `<option value="${rfidEsc(zz.id)}" ${zz.id === s.zone ? 'selected' : ''}>${rfidEsc(zz.name)}</option>`).join('')}
                 </select></div>
               <div class="chips" style="margin-top:6px">
-                <span class="tag ${s.kind === 'motion' ? 'rfid' : 'pin'}">${rfidEsc(this._t(s.kind === 'motion' ? 'alarm.rule_motion' : 'alarm.rule_contact'))}</span>
-                <button class="mini ${s.entry_delay ? 'on' : ''}" data-act="alarm-rule" data-id="${id}" data-v="entry_delay">${rfidEsc(this._t('alarm.rule_delay'))}</button>
+                <span class="tag ${s.kind === 'motion' ? 'rfid' : s.kind === 'always' ? 'web' : 'pin'}">${rfidEsc(this._t(s.kind === 'motion' ? 'alarm.rule_motion' : s.kind === 'always' ? 'alarm.rule_always' : 'alarm.rule_contact'))}</span>
+                ${testing ? `<span class="tag ${seen.includes(s.entity_id) ? 'web' : 'off'}">${rfidEsc(this._t(seen.includes(s.entity_id) ? 'alarm.test_ok' : 'alarm.test_wait'))}</span>` : ''}
+                ${s.bypassed ? `<span class="tag off">${rfidEsc(this._t('alarm.bypassed'))}</span>` : ''}
+                ${s.kind !== 'motion' ? `<button class="mini ${s.kind === 'always' ? 'on' : ''}" data-act="alarm-rule" data-id="${id}" data-v="always">${rfidEsc(this._t('alarm.rule_24h'))}</button>` : ''}
+                ${s.kind === 'motion' ? `<button class="mini ${s.confirm ? 'on' : ''}" data-act="alarm-rule" data-id="${id}" data-v="confirm">${rfidEsc(this._t('alarm.rule_confirm'))}</button>` : ''}
+                ${s.kind !== 'always' ? `<button class="mini ${s.entry_delay ? 'on' : ''}" data-act="alarm-rule" data-id="${id}" data-v="entry_delay">${rfidEsc(this._t('alarm.rule_delay'))}</button>` : ''}
                 ${s.kind === 'contact' ? `<button class="mini ${s.trigger_on_close ? 'on' : ''}" data-act="alarm-rule" data-id="${id}" data-v="trigger_on_close">${rfidEsc(this._t('alarm.rule_close'))}</button>` : ''}
                 <button class="mini ${night ? 'on' : ''}" data-act="alarm-rule" data-id="${id}" data-v="night">${rfidEsc(this._t('alarm.rule_night'))}</button>
                 <button class="mini" data-act="alarm-remove" data-id="${id}">${rfidEsc(this._t('alarm.remove'))}</button>
               </div>
             </div>
-            <span class="hint" style="color:${p ? '#c5221f' : 'inherit'};white-space:nowrap">${rfidEsc(seen)}</span>
+            <span class="hint" style="color:${p ? '#c5221f' : 'inherit'};white-space:nowrap">${rfidEsc(seenTxt)}</span>
           </div>`;
       }).join('');
       return `<div class="card-box"><div class="label" style="margin-bottom:4px">${rfidEsc(z.name)}</div>${rows || `<p class="sub">${rfidEsc(this._t('alarm.no_sensors'))}</p>`}</div>`;
@@ -3237,6 +3371,12 @@ Object.assign(RFIDAccessControlCard.prototype, {
         ${this._camerasHtml(a)}
         ${foundHtml}
         <button class="btn ${found && found.length ? 'sec' : ''}" data-act="alarm-search" ${this._busy ? 'disabled' : ''}>${rfidIcon('sensor', 20)}${rfidEsc(this._t('alarm.search'))}</button>
+        <div class="card-box">
+          <div class="row"><span class="label grow">${rfidEsc(this._t('alarm.test_title'))}</span>
+            <button class="btn small ${testing ? '' : 'sec'}" data-act="alarm-test" data-v="${testing ? 'stop' : 'start'}" ${this._busy || (!testing && st.state !== 'disarmed') ? 'disabled' : ''}>${rfidEsc(this._t(testing ? 'alarm.test_stop' : 'alarm.test_start'))}</button></div>
+          <span class="sub">${rfidEsc(testing ? this._t('alarm.test_running', { done: seen.length, total: sensors.length }) : this._t('alarm.test_text'))}</span>
+        </div>
+        <button class="btn sec" data-act="alarm-opts">${rfidIcon('tool', 20)}<span class="btn-line">${rfidEsc(this._t('alarm.opts_title'))}<small>${rfidEsc(this._t('alarm.opts_sub'))}</small></span></button>
         <div class="card-box">
           <div class="row"><span class="label grow">${rfidEsc(this._t('alarm.patrol_title'))}</span>
             <button class="btn small sec" data-act="alarm-patrol" ${this._busy ? 'disabled' : ''}>${rfidEsc(this._t('alarm.patrol'))}</button></div>
@@ -3342,9 +3482,32 @@ Object.assign(RFIDAccessControlCard.prototype, {
   _alarmAskArm(mode, zones) {
     const st = this._alarmState();
     const def = Number(st && st.attributes.exit_delay) || 60;
-    this._armAsk = { mode, zones };
+    this._armAsk = { mode, zones, problems: null, block: false, bypass: [] };
     if (!this._armDelay) this._armDelay = Math.max(15, Math.min(300, Math.round(def / 15) * 15));
-    return this._go('alarmarm');
+    this._go('alarmarm');
+    // Porte aperte e sensori che non rispondono: si possono escludere solo per questo inserimento
+    const ask = this._armAsk;
+    const data = { mode };
+    if (zones) data.zones = zones;
+    return Promise.resolve(this._resp('alarm_arm_preview', data)).then((r) => {
+      if (this._armAsk !== ask) return;
+      ask.problems = (r && r.problems) || [];
+      ask.block = !!(r && r.block);
+      ask.bypass = ask.problems.map((p) => p.entity_id);
+      if (this._view === 'alarmarm') this._render();
+    }).catch(() => { ask.problems = []; });
+  },
+
+  _armProblemsHtml(ask) {
+    if (!ask.problems || !ask.problems.length) return '';
+    const left = ask.problems.filter((p) => !ask.bypass.includes(p.entity_id));
+    return `<div class="card-box">
+      <div class="label">${rfidEsc(this._t('alarm.arm_problems'))}</div>
+      ${ask.problems.map((p) => `<div class="zrow"><div class="grow"><b>${rfidEsc(p.name)}</b>
+          <span class="hint" style="display:block;color:#c5221f">${rfidEsc(this._t(p.problem === 'open' ? 'alarm.p_open' : 'alarm.p_missing'))}</span></div>
+          <button class="mini ${ask.bypass.includes(p.entity_id) ? 'on' : ''}" data-act="alarm-bypass" data-id="${rfidEsc(p.entity_id)}">${rfidEsc(this._t(ask.bypass.includes(p.entity_id) ? 'alarm.bypassed_ok' : 'alarm.bypass'))}</button></div>`).join('')}
+      <span class="hint">${rfidEsc(this._t(ask.block && left.length ? 'alarm.bypass_block' : 'alarm.bypass_hint'))}</span>
+    </div>`;
   },
 
   _delayLabel(sec) {
@@ -3362,18 +3525,20 @@ Object.assign(RFIDAccessControlCard.prototype, {
       : this._t(night ? 'alarm.mode_night' : 'alarm.mode_away');
     const values = [];
     for (let v = 15; v <= 300; v += 15) values.push(v);
+    const stop = this._busy || (ask.block && (ask.problems || []).some((p) => !ask.bypass.includes(p.entity_id)));
     return `
       ${this._topHtml(this._t('alarm.arm_title', { what }), 'home')}
       <div class="stack">
         ${this._msgHtml()}
-        <button class="btn ${night ? 'warn' : 'danger'}" data-act="alarm-armnow" ${this._busy ? 'disabled' : ''}>${rfidIcon('home', 22)}<span class="btn-line">${rfidEsc(this._t('alarm.arm_now'))}<small>${rfidEsc(this._t('alarm.arm_now_sub'))}</small></span></button>
+        ${this._armProblemsHtml(ask)}
+        <button class="btn ${night ? 'warn' : 'danger'}" data-act="alarm-armnow" ${stop ? 'disabled' : ''}>${rfidIcon('home', 22)}<span class="btn-line">${rfidEsc(this._t('alarm.arm_now'))}<small>${rfidEsc(this._t('alarm.arm_now_sub'))}</small></span></button>
         <div class="label" style="text-align:center">${rfidEsc(this._t('alarm.arm_later'))}</div>
         <div class="wheel-box">
           <div class="wheel-mark"></div>
           <div class="wheel" data-wheel>${values.map((v) => `<div class="wheel-item" data-sec="${v}">${this._delayLabel(v)}</div>`).join('')}</div>
         </div>
         <span class="hint" style="text-align:center">${rfidEsc(this._t('alarm.arm_wheel_hint'))}</span>
-        <button class="btn sec" data-act="alarm-armlater" data-later ${this._busy ? 'disabled' : ''}>${rfidEsc(this._t('alarm.arm_in', { time: this._delayLabel(this._armDelay) }))}</button>
+        <button class="btn sec" data-act="alarm-armlater" data-later ${stop ? 'disabled' : ''}>${rfidEsc(this._t('alarm.arm_in', { time: this._delayLabel(this._armDelay) }))}</button>
         <span class="hint" style="text-align:center">${rfidEsc(this._t('alarm.arm_notify_hint'))}</span>
         <button class="btn small sec" data-act="alarm-armcancel">${rfidEsc(this._t('actions.cancel'))}</button>
       </div>`;
@@ -3404,11 +3569,74 @@ Object.assign(RFIDAccessControlCard.prototype, {
     if (!ask) return undefined;
     const data = { action: 'arm', mode: ask.mode, delay: Math.max(0, Math.min(300, Number(seconds) || 0)) };
     if (ask.zones) data.zones = ask.zones;
+    if (ask.bypass && ask.bypass.length) data.bypass = ask.bypass;
     return this._alarmRun(async () => {
       await this._call('alarm_zones', data);
       this._armAsk = null;
       this._view = 'home';
     });
+  },
+
+  _optsDraftGet() {
+    if (!this._optsDraft) {
+      const st = this._alarmState();
+      const o = (st && st.attributes.options) || {};
+      this._optsDraft = {
+        duress: !!o.duress, arm_check: o.arm_check || 'warn', battery_low: o.battery_low ?? 20,
+        persons: [...(o.persons || [])], remind_away: !!o.remind_away, auto_arm_time: o.auto_arm_time || '',
+        auto_arm_mode: o.auto_arm_mode || 'night', auto_arm_days: [...(o.auto_arm_days || [])],
+        confirm_window: o.confirm_window || 120, entry_beep: !!o.entry_beep, chime: !!o.chime,
+        beep_sirens: [...(o.beep_sirens || [])],
+      };
+    }
+    return this._optsDraft;
+  },
+
+  // Funzioni della centrale: anti-rapina, blocco inserimento, promemoria, orario, bip e gong.
+  _alarmOptsHtml() {
+    const d = this._optsDraftGet();
+    const states = (this._hass && this._hass.states) || {};
+    const persons = Object.keys(states).filter((e) => e.startsWith('person.'));
+    const sirens = Object.keys(states).filter((e) => e.startsWith('siren.'));
+    const nameOf = (e) => (states[e] && states[e].attributes.friendly_name) || e;
+    const sw = (key, title, sub, on) => `<button class="state ${on ? 'ok' : ''}" style="width:100%;text-align:left;border:1px solid var(--divider-color,#d5dbe2);cursor:pointer;font:inherit;color:inherit" data-act="alarm-otoggle" data-v="${key}">
+        <div class="grow"><strong>${rfidEsc(title)}</strong><span class="sub" style="display:block">${rfidEsc(sub)}</span></div>
+        <span class="tag ${on ? 'web' : 'off'}">${rfidEsc(this._t(on ? 'alarm.on' : 'alarm.off'))}</span></button>`;
+    const chips = (key, list, label) => `<div class="chips">${list.map((x) => `<button class="chip ${(d[key] || []).includes(x) ? 'on' : ''}" data-act="alarm-olist" data-v="${key}" data-id="${rfidEsc(String(x))}">${rfidEsc(label(x))}</button>`).join('')}</div>`;
+    return `
+      ${this._topHtml(this._t('alarm.opts_title'), 'alarmsensors')}
+      <div class="stack">
+        ${this._msgHtml()}
+        ${sw('duress', this._t('alarm.o_duress'), this._t('alarm.o_duress_sub'), d.duress)}
+        ${sw('arm_check', this._t('alarm.o_block'), this._t('alarm.o_block_sub'), d.arm_check === 'block')}
+        <div class="card-box">
+          ${sw('remind_away', this._t('alarm.o_remind'), this._t('alarm.o_remind_sub'), d.remind_away)}
+          <div class="label" style="margin-top:8px">${rfidEsc(this._t('alarm.o_persons'))}</div>
+          ${persons.length ? chips('persons', persons, nameOf) : `<p class="sub">${rfidEsc(this._t('alarm.o_no_persons'))}</p>`}
+        </div>
+        <div class="card-box">
+          <div class="label">${rfidEsc(this._t('alarm.o_auto'))}</div>
+          <label><span class="label">${rfidEsc(this._t('alarm.o_auto_time'))}</span><input class="field" type="time" data-field="al-otime" value="${rfidEsc(d.auto_arm_time)}"></label>
+          <div class="modes" style="grid-template-columns:1fr 1fr">
+            <button class="mode ${d.auto_arm_mode === 'away' ? 'on' : ''}" data-act="alarm-omode" data-v="away">${rfidEsc(this._t('alarm.mode_away'))}</button>
+            <button class="mode ${d.auto_arm_mode === 'night' ? 'on' : ''}" data-act="alarm-omode" data-v="night">${rfidEsc(this._t('alarm.mode_night'))}</button>
+          </div>
+          ${chips('auto_arm_days', [0, 1, 2, 3, 4, 5, 6], (n) => this._t(`day.${n}`))}
+          <span class="hint">${rfidEsc(this._t('alarm.o_auto_hint'))}</span>
+        </div>
+        <div class="card-box">
+          ${sw('entry_beep', this._t('alarm.o_beep'), this._t('alarm.o_beep_sub'), d.entry_beep)}
+          ${sw('chime', this._t('alarm.o_chime'), this._t('alarm.o_chime_sub'), d.chime)}
+          <div class="label" style="margin-top:8px">${rfidEsc(this._t('alarm.o_beep_sirens'))}</div>
+          ${sirens.length ? chips('beep_sirens', sirens, nameOf) : ''}
+        </div>
+        <div class="row">
+          <label class="grow"><span class="label">${rfidEsc(this._t('alarm.o_confirm'))}</span><input class="field" type="number" min="30" max="900" step="30" data-field="al-oconfirm" value="${rfidEsc(String(d.confirm_window))}"></label>
+          <label class="grow"><span class="label">${rfidEsc(this._t('alarm.o_battery'))}</span><input class="field" type="number" min="0" max="90" step="5" data-field="al-obattery" value="${rfidEsc(String(d.battery_low))}"></label>
+        </div>
+        <button class="btn" data-act="alarm-osave" ${this._busy ? 'disabled' : ''}>${rfidEsc(this._t('alarm.o_save'))}</button>
+        <p class="hint" style="text-align:center">${rfidEsc(this._t('alarm.disclaimer'))}</p>
+      </div>`;
   },
 
   _phoneChipsHtml(d, chip) {
@@ -3477,6 +3705,9 @@ Object.assign(RFIDAccessControlCard.prototype, {
 
   _alarmInput(field, value, el, type) {
     if (field === 'al-znew') { this._zoneNew = value; return; }
+    if (field === 'al-otime') { this._optsDraftGet().auto_arm_time = value; return; }
+    if (field === 'al-oconfirm') { this._optsDraftGet().confirm_window = value; return; }
+    if (field === 'al-obattery') { this._optsDraftGet().battery_low = value; return; }
     if (field === 'al-zname') { this._zoneDraft = value; return; }
     if (field === 'al-cz') {
       if (type !== 'change') return;
@@ -3534,6 +3765,46 @@ Object.assign(RFIDAccessControlCard.prototype, {
       case 'alarm-armcancel':
         this._armAsk = null;
         return this._go('home');
+      case 'alarm-bypass': {
+        const ask = this._armAsk;
+        if (!ask) return undefined;
+        ask.bypass = ask.bypass.includes(id) ? ask.bypass.filter((x) => x !== id) : [...ask.bypass, id];
+        return this._render();
+      }
+      case 'alarm-test':
+        return this._alarmRun(() => this._call('alarm_test', { action: v }));
+      case 'alarm-opts':
+        this._optsDraft = null;
+        return this._go('alarmopts');
+      case 'alarm-otoggle': {
+        const d = this._optsDraftGet();
+        if (v === 'arm_check') d.arm_check = d.arm_check === 'block' ? 'warn' : 'block';
+        else d[v] = !d[v];
+        return this._render();
+      }
+      case 'alarm-olist': {
+        const d = this._optsDraftGet();
+        const val = v === 'auto_arm_days' ? Number(id) : id;
+        const list = d[v] || [];
+        d[v] = list.includes(val) ? list.filter((x) => x !== val) : [...list, val];
+        return this._render();
+      }
+      case 'alarm-omode':
+        this._optsDraftGet().auto_arm_mode = v;
+        return this._render();
+      case 'alarm-osave': {
+        const d = this._optsDraftGet();
+        return this._alarmRun(async () => {
+          await this._call('alarm_settings', {
+            duress: !!d.duress, arm_check: d.arm_check, battery_low: Number(d.battery_low) || 0,
+            persons: d.persons, remind_away: !!d.remind_away, auto_arm_time: d.auto_arm_time || '',
+            auto_arm_mode: d.auto_arm_mode, auto_arm_days: d.auto_arm_days, confirm_window: Number(d.confirm_window) || 120,
+            entry_beep: !!d.entry_beep, chime: !!d.chime, beep_sirens: d.beep_sirens,
+          });
+          this._optsDraft = null;
+          this._setMsg(this._t('alarm.saved'), 'ok');
+        });
+      }
       case 'alarm-unotify': {
         const list = this._alarmDraft.notify;
         this._alarmDraft.notify = list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
@@ -3651,6 +3922,10 @@ Object.assign(RFIDAccessControlCard.prototype, {
         const s = this._alarmSensor(id);
         if (!s) return undefined;
         const data = { entity_id: id };
+        if (v === 'always') {
+          data.kind = s.kind === 'always' ? 'contact' : 'always';
+          return this._alarmRun(() => this._call('alarm_set_sensor', data));
+        }
         if (v === 'night') {
           const modes = new Set(s.modes || []);
           if (modes.has('night')) modes.delete('night'); else modes.add('night');
