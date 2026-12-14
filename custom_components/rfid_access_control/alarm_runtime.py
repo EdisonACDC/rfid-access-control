@@ -20,6 +20,7 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import Context, CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import (
+    async_track_time_change,
     async_call_later,
     async_track_state_change_event,
     async_track_time_interval,
@@ -44,6 +45,12 @@ PHOTO_KEEP_DAYS = 14
 RESOUND_WINDOW_SECONDS = 600
 NOTIFY_ACTION_DISARM = "RFID_ALARM_DISARM"
 NOTIFY_ACTION_SIREN_OFF = "RFID_ALARM_SIREN_OFF"
+NOTIFY_ACTION_ARM = "RFID_ALARM_ARM"
+EVENT_ALARM_DURESS = "rfid_alarm_duress"
+# Bip d'ingresso: ogni quanti secondi, e volume (0-1) delle sirene che lo fanno
+BEEP_EVERY = 5
+BEEP_VOLUME = 0.1
+FIRE_TONES = ("fire", "fire_panic")
 # Toni da intrusione, in ordine di preferenza (per le sirene che hanno più suoni)
 INTRUSION_TONES = ("burglar", "intruder", "intrusion", "police_panic", "police", "emergency")
 SIREN_SUPPORT_DURATION = 16
@@ -90,6 +97,9 @@ class AlarmRuntime:
         self._timer = None
         self._siren_timer = None
         self._zone_timers: List[Any] = []
+        self._beep_timer = None
+        self._reminded = False
+        self.last_duress = False
         self._camera_busy: Dict[str, float] = {}
         # Registro degli eventi (ultimi EVENTS_KEEP), salvato con gli utenti: la card lo mostra
         self.events: List[Dict[str, Any]] = list(getattr(self.db, "alarm_events", []) or [])[:EVENTS_KEEP]
@@ -110,6 +120,12 @@ class AlarmRuntime:
         self._unsubs.append(async_track_time_interval(self.hass, self._patrol_tick, PATROL_EVERY))
         self._unsubs.append(self.hass.bus.async_listen("mobile_app_notification_action", self._on_notify_action))
         self._unsubs.append(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._on_registry))
+        settings = self.config.settings
+        if settings.persons:
+            self._unsubs.append(async_track_state_change_event(self.hass, settings.persons, self._on_person))
+        if settings.auto_arm_time:
+            hour, minute = (int(x) for x in settings.auto_arm_time.split(":"))
+            self._unsubs.append(async_track_time_change(self.hass, self._auto_arm, hour=hour, minute=minute, second=0))
         self._schedule()
 
     def _listen(self):
@@ -121,10 +137,10 @@ class AlarmRuntime:
         for unsub in self._unsubs:
             unsub()
         self._unsubs = []
-        for timer in (self._timer, self._siren_timer, *self._zone_timers):
+        for timer in (self._timer, self._siren_timer, self._beep_timer, *self._zone_timers):
             if timer:
                 timer()
-        self._timer = self._siren_timer = None
+        self._timer = self._siren_timer = self._beep_timer = None
         self._zone_timers = []
 
     @callback
@@ -179,8 +195,22 @@ class AlarmRuntime:
 
     # ------------------------------------------------------------------ comandi
 
+    def arm_preview(self, mode: str, zones: Optional[List[str]] = None) -> List[Dict[str, Any]]:
+        """Sensori aperti o che non rispondono per l'inserimento che si sta per fare (card, web app)."""
+        engine = self.engine
+        if engine.state == logic.DISARMED:
+            target = zones if zones is not None else self.config.zones_for_mode(mode)
+            use_mode = mode
+        else:
+            target = [z for z in (zones or []) if z not in engine.active_zones]
+            use_mode = engine.mode or mode
+        problems = logic.arm_problems(self.config, self._states(), target, use_mode, skip=engine.bypassed)
+        return [{**p, "name": self._name(p["entity_id"]), "zone": (self.config.sensor(p["entity_id"]) or logic.AlarmSensor("")).zone}
+                for p in problems]
+
     async def arm(self, mode: str, by: str, zones: Optional[List[str]] = None,
-                  seconds: Optional[int] = None, notify: Optional[List[str]] = None) -> Dict[str, Any]:
+                  seconds: Optional[int] = None, notify: Optional[List[str]] = None,
+                  bypass: Optional[List[str]] = None, force: bool = False) -> Dict[str, Any]:
         """Inserisce (tutto o alcune zone). Restituisce sensori aperti e problemi della ronda.
 
         seconds: ritardo scelto (0 = subito, massimo 5 minuti; None = tempo di uscita delle impostazioni).
@@ -190,14 +220,22 @@ class AlarmRuntime:
         was_disarmed = self.engine.state == logic.DISARMED
         before = set(self.engine.active_zones)
         wait = self.engine.exit_seconds(True, seconds)
+        if mode not in logic.MODES:
+            raise AlarmError("alarm_mode_invalid")
+        bypass = [e for e in (bypass or []) if self.config.sensor(e)]
+        left = [p for p in self.arm_preview(mode, zones) if p["entity_id"] not in bypass]
+        if left and self.config.settings.arm_check == logic.ARM_CHECK_BLOCK and not force:
+            # Come una centrale vera: con porte aperte o sensori guasti non si inserisce
+            # (si possono escludere solo per questo inserimento)
+            raise AlarmError("alarm_arm_blocked", sensors=", ".join(p["name"] for p in left))
         try:
-            active = self.engine.arm(mode, now, zones=zones, by=by, seconds=seconds, notify=notify)
+            active = self.engine.arm(mode, now, zones=zones, by=by, seconds=seconds, notify=notify, bypass=bypass)
         except ValueError as error:
             raise AlarmError(str(error)) from error
         states = self._states()
         for entity_id, value in states.items():
             self.engine.remember(entity_id, value)
-        self.last_open = logic.open_sensors(self.config, states, active, mode)
+        self.last_open = logic.open_sensors(self.config, states, active, mode, skip=self.engine.bypassed)
         self.patrol_problems = self._run_patrol()
         await self._save_state()
         self._schedule()
@@ -211,9 +249,13 @@ class AlarmRuntime:
         if self.last_open:
             lines.append("Aperti: " + ", ".join(self._name(e) for e in self.last_open)
                          + " (se cambiano stato scatta l'allarme).")
-        bad = [p for p in self.patrol_problems if self._sensor_in(p["entity_id"], active)]
+        bad = [p for p in self.patrol_problems if self._sensor_in(p["entity_id"], active)
+               and p["entity_id"] not in self.engine.bypassed and p["problem"] != "battery"]
         if bad:
             lines.append("Non rispondono: " + ", ".join(self._name(p["entity_id"]) for p in bad) + ".")
+        if bypass:
+            lines.append("Esclusi per questo inserimento: " + ", ".join(self._name(e) for e in bypass) + ".")
+            self.log_event("Sensori esclusi", f"{by}: " + ", ".join(self._name(e) for e in bypass), "warn")
         await self._notify("Inserimento allarme" if wait else "Allarme inserito", " ".join(lines), tag="rfid_alarm_state")
         added = [z for z in active if z not in before]
         if wait and not was_disarmed and added:
@@ -221,7 +263,8 @@ class AlarmRuntime:
             self._zone_timers.append(async_call_later(
                 self.hass, wait + 0.5,
                 lambda _now, z=added, b=by, n=list(notify or []): self.hass.async_create_task(self._zones_armed(z, b, n))))
-        return {"open_sensors": self.last_open, "problems": bad, "active_zones": active, "delay": wait}
+        return {"open_sensors": self.last_open, "problems": bad, "active_zones": active, "delay": wait,
+                "bypassed": list(self.engine.bypassed)}
 
     @staticmethod
     def duration_label(seconds: int) -> str:
@@ -281,7 +324,7 @@ class AlarmRuntime:
     async def code_command(self, code: str, action: str, mode: str = logic.MODE_AWAY, source: str = "") -> Dict[str, Any]:
         """Un PIN (tastierino virtuale, web app o pannello HA) chiede di inserire o disinserire."""
         user = self.check_code(code, action)
-        return await self.user_command(user, action, mode, source)
+        return await self.user_command(user, action, mode, source, duress=self.last_duress)
 
     def check_code(self, code: str, action: str) -> AccessUser:
         """Trova l'utente del PIN applicando il blocco dopo 5 errori, poi controlla i permessi."""
@@ -290,6 +333,10 @@ class AlarmRuntime:
         if self.lockout.locked(now):
             raise AlarmError("pin_locked_out", seconds_left=self.lockout.seconds_left(now))
         user = self.db.find_user_by_credentials(pin=code) if code else None
+        self.last_duress = False
+        if not user:
+            user = self.find_duress_user(code)
+            self.last_duress = user is not None
         if not user:
             self.lockout.record_failure(now)
             self.hass.bus.async_fire("rfid_access_denied", {
@@ -317,7 +364,8 @@ class AlarmRuntime:
         return [z for z in self.config.zone_ids() if z in requested]
 
     async def zones_command(self, action: str, mode: str, by: str, zones: List[str],
-                            seconds: Optional[int] = None, notify: Optional[List[str]] = None) -> Dict[str, Any]:
+                            seconds: Optional[int] = None, notify: Optional[List[str]] = None,
+                            bypass: Optional[List[str]] = None, force: bool = False) -> Dict[str, Any]:
         """Inserisce o disinserisce le zone date (tutte le zone = tutto l'allarme)."""
         full = set(zones) >= set(self.config.zone_ids())
         if action == logic.ACTION_DISARM:
@@ -325,15 +373,17 @@ class AlarmRuntime:
             return {"state": self.engine.state, "all_disarmed": all_off}
         if self.engine.state == logic.DISARMED:
             result = await self.arm(mode, by, zones=None if full and mode == logic.MODE_AWAY else zones,
-                                    seconds=seconds, notify=notify)
+                                    seconds=seconds, notify=notify, bypass=bypass, force=force)
         else:
-            result = await self.arm(self.engine.mode or mode, by, zones=zones, seconds=seconds, notify=notify)
+            result = await self.arm(self.engine.mode or mode, by, zones=zones, seconds=seconds, notify=notify,
+                                    bypass=bypass, force=force)
         result["state"] = self.engine.state
         return result
 
     async def user_command(self, user: AccessUser, action: str, mode: str, source: str,
                            zones: Optional[List[str]] = None, record: bool = True,
-                           seconds: Optional[int] = None) -> Dict[str, Any]:
+                           seconds: Optional[int] = None, bypass: Optional[List[str]] = None,
+                           duress: bool = False) -> Dict[str, Any]:
         """Esegue il comando di un utente già verificato, solo sulle sue zone (o su quelle scelte)."""
         notify = [t for t in user.alarm_notify if t]
         allowed = logic.user_zones(user, self.config.zone_ids())
@@ -344,14 +394,47 @@ class AlarmRuntime:
         if not zones and action == logic.ACTION_ARM and set(allowed) >= set(self.config.zone_ids()):
             # Utente con tutte le zone che non ne sceglie: la modalità decide (Notte = zone della notte)
             if self.engine.state == logic.DISARMED:
-                result = await self.arm(mode, by, seconds=seconds, notify=notify)
+                result = await self.arm(mode, by, seconds=seconds, notify=notify, bypass=bypass)
             else:
-                result = await self.arm(self.engine.mode or mode, by, seconds=seconds, notify=notify)
+                result = await self.arm(self.engine.mode or mode, by, seconds=seconds, notify=notify, bypass=bypass)
             result["state"] = self.engine.state
         else:
-            result = await self.zones_command(action, mode, by, chosen, seconds=seconds, notify=notify)
+            result = await self.zones_command(action, mode, by, chosen, seconds=seconds, notify=notify, bypass=bypass)
         await self._save()
+        if duress:
+            await self.duress_alarm(user, source)
         return result
+
+    # ------------------------------------------------------------------ anti-rapina
+
+    def find_duress_user(self, code: str) -> Optional[AccessUser]:
+        """Il codice è un PIN con l'ultima cifra +1? Allora è il codice anti-rapina di quell'utente."""
+        if not self.config.settings.duress or not code or not code.isdigit():
+            return None
+        if self.db.find_user_by_credentials(pin=code):
+            return None  # è il PIN vero di qualcuno: vince sempre il PIN vero
+        return self.db.find_user_by_credentials(pin=logic.pin_from_duress(code))
+
+    async def duress_alarm(self, user: AccessUser, source: str = ""):
+        """Disinserito sotto minaccia: niente sirena, niente traccia nel registro visibile.
+
+        Avviso critico a tutti i telefoni dell'allarme tranne quelli di chi è minacciato
+        (potrebbe averlo in mano chi lo minaccia) ed evento per le automazioni.
+        """
+        _LOGGER.warning("Allarme: codice anti-rapina usato da %s (%s)", user.user_name, source or "pannello")
+        self.hass.bus.async_fire(EVENT_ALARM_DURESS, {
+            "device_id": self.rt["device_id"], "user_id": user.user_id, "user_name": user.user_name,
+            "source": source,
+        })
+        own = set(user.alarm_notify)
+        targets = [t for t in self.config.settings.notify if t not in own]
+        if not targets:
+            return
+        await self._notify(
+            "ANTI-RAPINA",
+            f"{user.user_name} ha usato il codice anti-rapina ({source or 'pannello'}). "
+            "Potrebbe essere minacciato: non chiamarlo, chiama il 112.",
+            critical=True, tag="rfid_alarm_duress", targets=targets, log=False)
 
     # ------------------------------------------------------------------ eventi dei sensori
 
@@ -378,6 +461,21 @@ class AlarmRuntime:
 
     async def _after_decision(self, decision: logic.Decision):
         name = self._name(decision.sensor)
+        if decision.action == "test":
+            self.log_event("Prova sensori", f"{name}: {'aperto' if decision.reason == 'opened' else 'chiuso'} ✓", "info")
+            await self._save()
+            self._write()
+            return
+        if decision.action == "chime":
+            await self._beep(1)
+            return
+        if decision.action == "warn" and decision.reason == "unconfirmed":
+            await self._notify("Movimento da confermare",
+                               f"{name}: un movimento. Scatta se arriva un secondo rilevamento entro "
+                               f"{self.duration_label(self.config.settings.confirm_window)}.",
+                               camera=self._camera_for_zone(decision.zone), tag=f"rfid_alarm_confirm_{decision.sensor}",
+                               time_sensitive=True)
+            return
         if decision.action == "warn":
             await self._notify("Allarme: sensore sparito",
                                f"{name} non risponde più mentre l'allarme è inserito. Controlla batteria e Zigbee.",
@@ -387,12 +485,104 @@ class AlarmRuntime:
         self._schedule()
         self._write()
         if decision.action == "pending":
+            self._start_beeps()
             await self._notify("Allarme: ingresso",
                                f"{name} aperta. Disinserisci entro {self.config.settings.entry_delay} s.",
                                tag="rfid_alarm_pending", time_sensitive=True)
             return
+        if decision.reason == "always":
+            await self._alarm_triggered(f"ALLARME 24 ORE · {name}", decision.sensor)
+            return
         verb = {"opened": "aperta", "closed": "chiusa", "motion": "movimento"}.get(decision.reason, decision.reason)
         await self._alarm_triggered(f"{name}: {verb}", decision.sensor)
+
+    # ------------------------------------------------------------------ bip d'ingresso e gong
+
+    def _beep_targets(self) -> List[str]:
+        return [e for e in self.config.settings.beep_sirens if e.startswith("siren.")]
+
+    async def _beep(self, seconds: int = 1):
+        """Un bip breve e piano sulle sirene scelte (solo quelle che supportano durata o volume)."""
+        for entity_id in self._beep_targets():
+            state = self.hass.states.get(entity_id)
+            if not state:
+                continue
+            features = int(state.attributes.get("supported_features", 0) or 0)
+            data: Dict[str, Any] = {"entity_id": entity_id}
+            if features & SIREN_SUPPORT_DURATION:
+                data["duration"] = seconds
+            if features & 8:  # volume
+                data["volume_level"] = BEEP_VOLUME
+            await self._call("siren", "turn_on", data)
+
+    def _start_beeps(self):
+        if not self.config.settings.entry_beep or not self._beep_targets():
+            return
+
+        @callback
+        def _again(_now=None):
+            self._beep_timer = None
+            if self.engine.state != logic.PENDING:
+                return
+            self.hass.async_create_task(self._beep(1))
+            self._beep_timer = async_call_later(self.hass, BEEP_EVERY, _again)
+
+        if self._beep_timer:
+            self._beep_timer()
+        _again()
+
+    # ------------------------------------------------------------------ promemoria e inserimento a orario
+
+    @callback
+    def _on_person(self, event: Event):
+        persons = self.config.settings.persons
+        states = [self.hass.states.get(p) for p in persons]
+        away = all(s is not None and s.state not in ("home", "unknown", "unavailable") for s in states)
+        if not away:
+            self._reminded = False
+            return
+        if self._reminded or self.engine.state != logic.DISARMED or not self.config.settings.remind_away:
+            return
+        self._reminded = True
+        self.hass.async_create_task(self._notify(
+            "Allarme spento", "Siete tutti fuori casa e l'allarme è disinserito.",
+            tag="rfid_alarm_remind", time_sensitive=True,
+            actions=[{"action": f"{NOTIFY_ACTION_ARM}_{self.rt['entry_id']}", "title": "Inserisci Fuori casa",
+                      "authenticationRequired": True}]))
+
+    async def _auto_arm(self, now=None):
+        settings = self.config.settings
+        today = (now or datetime.now()).weekday()
+        if settings.auto_arm_days and today not in settings.auto_arm_days:
+            return
+        if self.engine.state != logic.DISARMED:
+            return
+        try:
+            await self.arm(settings.auto_arm_mode, "inserimento a orario")
+        except AlarmError as error:
+            await self._notify("Inserimento a orario non riuscito", self._error_text(error),
+                               tag="rfid_alarm_state", time_sensitive=True)
+
+    def _error_text(self, error: "AlarmError") -> str:
+        if error.key == "alarm_arm_blocked":
+            return "Sensori aperti o che non rispondono: " + str(error.placeholders.get("sensors", "")) + "."
+        return error.key
+
+    # ------------------------------------------------------------------ prova sensori
+
+    async def test_mode(self, start: bool, by: str = "") -> bool:
+        if start:
+            if not self.engine.start_test(time.time()):
+                raise AlarmError("alarm_test_armed")
+            self.log_event("Prova sensori iniziata", f"{by}: per 30 minuti la sirena non suona.", "info")
+            self._zone_timers.append(async_call_later(
+                self.hass, logic.TEST_SECONDS + 1, lambda _now: self._write()))
+        else:
+            self.engine.stop_test()
+            self.log_event("Prova sensori finita", by, "info")
+        await self._save()
+        self._write()
+        return self.engine.testing(time.time())
 
     async def _camera_person(self, person_entity: str):
         """Persona vista: foto subito, poi (se impostata) conferma IA, poi sirena."""
@@ -473,9 +663,15 @@ class AlarmRuntime:
         self.hass.bus.async_fire(EVENT_ALARM_TRIGGERED, {
             "device_id": self.rt["device_id"], "reason": reason, "source": source,
         })
-        await self._sirens_on()
+        sensor = self.config.sensor(source)
+        state = self.hass.states.get(source)
+        fire = bool(sensor and sensor.kind == logic.KIND_ALWAYS and state is not None
+                    and state.attributes.get("device_class") in FIRE_CLASSES)
+        if self._beep_timer:
+            self._beep_timer()
+            self._beep_timer = None
+        await self._sirens_on(fire)
         if not camera_entity:
-            sensor = self.config.sensor(source)
             camera_entity = self._camera_for_zone(sensor.zone if sensor else "")
         await self._notify("ALLARME", reason, camera=camera_entity, critical=True, tag="rfid_alarm_triggered")
         # Poi le foto in serie di tutte le telecamere, senza far aspettare sirene e notifica
@@ -584,7 +780,7 @@ class AlarmRuntime:
 
     # ------------------------------------------------------------------ sirene e luci
 
-    def _siren_data(self, entity_id: str) -> Dict[str, Any]:
+    def _siren_data(self, entity_id: str, fire: bool = False) -> Dict[str, Any]:
         """Dati per siren.turn_on: suono "ladro" e durata, se la sirena li supporta.
 
         Così una sirena che fa anche da allarme fumo (es. Develco) suona con il tono
@@ -597,7 +793,7 @@ class AlarmRuntime:
         tones = state.attributes.get("available_tones") or []
         names = list(tones.keys()) if isinstance(tones, dict) else list(tones)
         lowered = {str(t).lower(): t for t in names}
-        for wanted in INTRUSION_TONES:
+        for wanted in (FIRE_TONES if fire else ()) + INTRUSION_TONES:
             if wanted in lowered:
                 data["tone"] = lowered[wanted]
                 break
@@ -613,12 +809,12 @@ class AlarmRuntime:
             if state.state == "on" and state.attributes.get("device_class") in FIRE_CLASSES
         ]
 
-    async def _sirens_on(self):
+    async def _sirens_on(self, fire: bool = False):
         settings = self.config.settings
         for entity_id in settings.sirens:
             domain = entity_id.split(".")[0]
             if domain == "siren":
-                await self._call(domain, "turn_on", self._siren_data(entity_id))
+                await self._call(domain, "turn_on", self._siren_data(entity_id, fire))
             elif domain in ("switch", "light"):
                 await self._call(domain, "turn_on", {"entity_id": entity_id})
         for entity_id in settings.lights:
@@ -675,7 +871,10 @@ class AlarmRuntime:
         if zone and zone not in allowed:
             raise AlarmError("alarm_zone_not_allowed", zone=self.zone_name(zone))
         user.record_access()
+        duress = self.last_duress
         await self.silence(user.user_name + (f" ({source})" if source else ""))
+        if duress:
+            await self.duress_alarm(user, source)
 
     async def _call(self, domain: str, service: str, data: dict):
         try:
@@ -687,8 +886,8 @@ class AlarmRuntime:
 
     async def _notify(self, title: str, message: str, camera: str = "", critical: bool = False,
                       tag: str = "", time_sensitive: bool = False, image: str = "", group: str = "",
-                      targets: Optional[List[str]] = None):
-        if not group:  # le foto in serie non riempiono il registro
+                      targets: Optional[List[str]] = None, log: bool = True, actions: Optional[List[dict]] = None):
+        if not group and log:  # le foto in serie non riempiono il registro
             self.log_event(title, message, "alarm" if critical else "warn" if time_sensitive else "info")
             await self._save()
         """Notifica a tutti i telefoni scelti. Con la telecamera allega la foto (app Companion)."""
@@ -710,6 +909,8 @@ class AlarmRuntime:
                 {"action": f"{NOTIFY_ACTION_SIREN_OFF}_{self.rt['entry_id']}", "title": "Ferma sirena",
                  "authenticationRequired": True},
             ]
+        if actions:
+            data["actions"] = actions
         if critical:
             data["push"] = {"interruption-level": "critical", "sound": {"name": "default", "critical": 1, "volume": 1.0}}
             data["ttl"] = 0
@@ -735,11 +936,39 @@ class AlarmRuntime:
             await self.disarm("notifica sul telefono")
         elif action == f"{NOTIFY_ACTION_SIREN_OFF}_{entry_id}":
             await self.silence("notifica sul telefono")
+        elif action == f"{NOTIFY_ACTION_ARM}_{entry_id}":
+            if self.engine.state == logic.DISARMED:
+                try:
+                    await self.arm(logic.MODE_AWAY, "notifica sul telefono", seconds=0)
+                except AlarmError as error:
+                    await self._notify("Inserimento non riuscito", self._error_text(error), tag="rfid_alarm_state")
 
     # ------------------------------------------------------------------ ronda
 
     def _run_patrol(self) -> List[Dict[str, Any]]:
-        return logic.patrol(self.config, self._seen(), self._states(), time.time())
+        problems = logic.patrol(self.config, self._seen(), self._states(), time.time(), self._batteries())
+        return [p for p in problems if not (p["problem"] == "missing" and p["entity_id"] in self.engine.bypassed)]
+
+    def _batteries(self) -> Dict[str, float]:
+        """Livello della batteria di ogni sensore (entità batteria dello stesso dispositivo)."""
+        registry = er.async_get(self.hass)
+        levels: Dict[str, float] = {}
+        for sensor in self.config.sensors:
+            entry = registry.async_get(sensor.entity_id)
+            candidates = []
+            if entry and entry.device_id:
+                candidates = [e.entity_id for e in er.async_entries_for_device(registry, entry.device_id)
+                              if e.entity_id.startswith("sensor.")]
+            for entity_id in candidates:
+                state = self.hass.states.get(entity_id)
+                if state is None or state.attributes.get("device_class") != "battery":
+                    continue
+                try:
+                    levels[sensor.entity_id] = float(state.state)
+                except (TypeError, ValueError):
+                    continue
+                break
+        return levels
 
     async def _patrol_tick(self, _now=None):
         if _now is not None:
@@ -755,6 +984,8 @@ class AlarmRuntime:
         if new:
             text = "; ".join(
                 f"{self._name(p['entity_id'])}: " + ("non disponibile" if p["problem"] == "missing"
+                                                     else f"batteria al {p.get('battery')}%, da cambiare"
+                                                     if p["problem"] == "battery"
                                                      else f"nessun segnale da {p['hours']} h")
                 for p in new)
             await self._notify("Ronda sensori", text, tag="rfid_alarm_patrol")

@@ -776,3 +776,186 @@ async def test_web_app_delay_and_user_phone(hass: HomeAssistant, mqtt_mock, hass
     mario = next(u for u in hass.states.get("sensor.rfid_users_casa").attributes["users"] if u["user_id"] == "mario")
     assert mario["alarm_notify"] == ["notify.mobile_app_mario"]
     assert not [n for n in family if n.data["title"] == "Allarme inserito"]
+
+
+WATER = "binary_sensor.allagamento_bagno"
+
+
+async def test_duress_code_disarms_and_warns_quietly(hass: HomeAssistant, mqtt_mock, hass_client_no_auth) -> None:
+    """Anti-rapina: il PIN +1 disinserisce come sempre; avviso critico agli altri, niente nel registro."""
+    await _setup(hass)
+    family = async_mock_service(hass, "notify", "telefono")
+    mario_phone = async_mock_service(hass, "notify", "mobile_app_mario")
+    sirens = async_mock_service(hass, "siren", "turn_on")
+    admin = await _configured(hass)
+    await _call(hass, "alarm_settings", {"duress": True, "notify": ["notify.telefono", "notify.mobile_app_mario"]}, admin)
+    await _call(hass, "alarm_set_user", {"user_id": "mario", "alarm_notify": ["notify.mobile_app_mario"]}, admin)
+    events = []
+    hass.bus.async_listen("rfid_alarm_duress", lambda e: events.append(e))
+    await _panel(hass, "alarm_arm_away", code="4711")
+    await _panel(hass, "alarm_disarm", code="4712")  # Adrian minacciato
+    await hass.async_block_till_done()
+    assert hass.states.get(PANEL).state == "disarmed"
+    assert not sirens
+    assert events and events[-1].data["user_name"] == "Adrian"
+    duress = [n for n in family if n.data["title"] == "ANTI-RAPINA"]
+    assert duress and duress[-1].data["data"]["push"]["interruption-level"] == "critical"
+    assert not [e for e in hass.states.get(PANEL).attributes["events"] if "RAPINA" in e["title"].upper()]
+    # Dalla web app: il telefono di Mario non riceve il suo avviso
+    link = await _call(hass, "alarm_create_link", {"user_id": "mario"}, admin, response=True)
+    api = f"/api/{DOMAIN}/app/" + link["path"].rsplit("/", 1)[1]
+    client = await hass_client_no_auth()
+    await _panel(hass, "alarm_arm_away", code="4711")
+    before = len([n for n in mario_phone if n.data["title"] == "ANTI-RAPINA"])
+    assert before == 1  # l'avviso di Adrian arriva anche a Mario
+    res = await client.post(api, json={"pin": "2581", "action": "disarm"})
+    assert res.status == 200
+    await hass.async_block_till_done()
+    assert len([n for n in family if n.data["title"] == "ANTI-RAPINA"]) == 2
+    assert len([n for n in mario_phone if n.data["title"] == "ANTI-RAPINA"]) == before
+    # Spento: il PIN +1 è solo un PIN sbagliato
+    await _call(hass, "alarm_settings", {"duress": False}, admin)
+    with pytest.raises(HomeAssistantError):
+        await _panel(hass, "alarm_disarm", code="4712")
+
+
+async def test_open_sensor_blocks_or_bypass(hass: HomeAssistant, mqtt_mock) -> None:
+    await _setup(hass)
+    sirens = async_mock_service(hass, "siren", "turn_on")
+    async_mock_service(hass, "notify", "telefono")
+    admin = await _configured(hass)
+    await _call(hass, "alarm_settings", {"arm_check": "block"}, admin)
+    hass.states.async_set(KITCHEN, "on", {"device_class": "window", "friendly_name": "Finestra cucina"})
+    hass.states.async_set(GARAGE, "unavailable", {"friendly_name": "Portone garage"})
+    await hass.async_block_till_done()
+    preview = await _call(hass, "alarm_arm_preview", {"mode": "away"}, admin, response=True)
+    assert {(p["entity_id"], p["problem"]) for p in preview["problems"]} == {(KITCHEN, "open"), (GARAGE, "missing")}
+    assert preview["block"] is True
+    with pytest.raises(HomeAssistantError, match="Finestra cucina"):
+        await _call(hass, "alarm_zones", {"action": "arm", "mode": "away", "delay": 0}, admin)
+    assert hass.states.get(PANEL).state == "disarmed"
+    await _call(hass, "alarm_zones", {"action": "arm", "mode": "away", "delay": 0, "bypass": [KITCHEN, GARAGE]}, admin)
+    await hass.async_block_till_done()
+    state = hass.states.get(PANEL)
+    assert state.state == "armed_away" and set(state.attributes["bypassed"]) == {KITCHEN, GARAGE}
+    hass.states.async_set(KITCHEN, "off", {"device_class": "window"})
+    await hass.async_block_till_done()
+    assert hass.states.get(PANEL).state == "armed_away" and not sirens
+    await _panel(hass, "alarm_disarm", code="4711")
+    assert hass.states.get(PANEL).attributes["bypassed"] == []
+
+
+async def test_always_zone_and_walk_test(hass: HomeAssistant, mqtt_mock) -> None:
+    await _setup(hass)
+    sirens = async_mock_service(hass, "siren", "turn_on")
+    notes = async_mock_service(hass, "notify", "telefono")
+    admin = await _configured(hass)
+    hass.states.async_set(WATER, "off", {"device_class": "moisture", "friendly_name": "Allagamento bagno"})
+    await _call(hass, "alarm_set_sensor", {"entity_id": WATER, "zone": "piano_terra", "kind": "always"}, admin)
+    # Prova sensori: niente sirena, il sensore viene spuntato
+    await _call(hass, "alarm_test", {"action": "start"}, admin)
+    hass.states.async_set(FRONT, "on", {"device_class": "door"})
+    hass.states.async_set(WATER, "on", {"device_class": "moisture"})
+    await hass.async_block_till_done()
+    attrs = hass.states.get(PANEL).attributes
+    assert set(attrs["test_seen"]) == {FRONT, WATER} and attrs["test_until"]
+    assert not sirens and hass.states.get(PANEL).state == "disarmed"
+    await _call(hass, "alarm_test", {"action": "stop"}, admin)
+    hass.states.async_set(WATER, "off", {"device_class": "moisture"})
+    hass.states.async_set(FRONT, "off", {"device_class": "door"})
+    await hass.async_block_till_done()
+    # Zona 24 ore: scatta anche con l'allarme spento
+    hass.states.async_set(WATER, "on", {"device_class": "moisture"})
+    await hass.async_block_till_done()
+    assert hass.states.get(PANEL).state == "triggered" and sirens
+    assert "24 ORE" in notes[-1].data["message"] or any("24 ORE" in n.data["message"] for n in notes)
+    await _panel(hass, "alarm_disarm", code="4711")
+    assert hass.states.get(PANEL).state == "disarmed"
+    await _panel(hass, "alarm_arm_away", code="4711")
+    with pytest.raises(HomeAssistantError):
+        await _call(hass, "alarm_test", {"action": "start"}, admin)
+
+
+async def test_double_knock_motion(hass: HomeAssistant, mqtt_mock) -> None:
+    await _setup(hass)
+    sirens = async_mock_service(hass, "siren", "turn_on")
+    notes = async_mock_service(hass, "notify", "telefono")
+    admin = await _configured(hass)
+    pir = "binary_sensor.volumetrico_sala"
+    hass.states.async_set(pir, "off", {"device_class": "motion", "friendly_name": "Volumetrico sala"})
+    await _call(hass, "alarm_set_sensor", {"entity_id": pir, "zone": "piano_terra", "kind": "motion", "confirm": True}, admin)
+    await _panel(hass, "alarm_arm_away", code="4711")
+    hass.states.async_set(pir, "on", {"device_class": "motion"})
+    await hass.async_block_till_done()
+    assert hass.states.get(PANEL).state == "armed_away" and not sirens
+    assert notes[-1].data["title"] == "Movimento da confermare"
+    hass.states.async_set(pir, "off", {"device_class": "motion"})
+    hass.states.async_set(pir, "on", {"device_class": "motion"})
+    await hass.async_block_till_done()
+    assert hass.states.get(PANEL).state == "triggered" and sirens
+
+
+async def test_entry_beep_and_chime(hass: HomeAssistant, mqtt_mock) -> None:
+    await _setup(hass)
+    sirens = async_mock_service(hass, "siren", "turn_on")
+    async_mock_service(hass, "notify", "telefono")
+    admin = await _configured(hass, entry_delay=30)
+    hass.states.async_set("siren.ingresso", "off", {"supported_features": 27})
+    await _call(hass, "alarm_settings", {"entry_beep": True, "chime": True, "beep_sirens": ["siren.ingresso"]}, admin)
+    hass.states.async_set(FRONT, "on", {"device_class": "door"})  # gong ad allarme spento
+    await hass.async_block_till_done()
+    assert sirens and sirens[-1].data == {"entity_id": "siren.ingresso", "duration": 1, "volume_level": 0.1}
+    hass.states.async_set(FRONT, "off", {"device_class": "door"})
+    await hass.async_block_till_done()
+    await _panel(hass, "alarm_arm_away", code="4711")
+    count = len(sirens)
+    hass.states.async_set(FRONT, "on", {"device_class": "door"})  # ingresso: bip
+    await hass.async_block_till_done()
+    assert hass.states.get(PANEL).state == "pending"
+    assert len(sirens) == count + 1 and sirens[-1].data["entity_id"] == "siren.ingresso"
+    await _panel(hass, "alarm_disarm", code="4711")
+
+
+async def test_reminder_when_everybody_left_and_auto_arm(hass: HomeAssistant, mqtt_mock) -> None:
+    await _setup(hass)
+    notes = async_mock_service(hass, "notify", "telefono")
+    hass.states.async_set("person.adrian", "home")
+    hass.states.async_set("person.fely", "home")
+    admin = await _configured(hass, exit_delay=0)
+    await _call(hass, "alarm_settings", {"persons": ["person.adrian", "person.fely"], "remind_away": True,
+                                         "auto_arm_time": "23:30", "auto_arm_mode": "night"}, admin)
+    hass.states.async_set("person.adrian", "not_home")
+    await hass.async_block_till_done()
+    assert not [n for n in notes if n.data["title"] == "Allarme spento"]
+    hass.states.async_set("person.fely", "not_home")
+    await hass.async_block_till_done()
+    reminder = [n for n in notes if n.data["title"] == "Allarme spento"]
+    assert len(reminder) == 1
+    action = reminder[0].data["data"]["actions"][0]["action"]
+    hass.bus.async_fire("mobile_app_notification_action", {"action": action})
+    await hass.async_block_till_done()
+    assert hass.states.get(PANEL).state == "armed_away"
+    await _panel(hass, "alarm_disarm", code="4711")
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    runtime = hass.data[DOMAIN][entry.entry_id]["alarm"]
+    await runtime._auto_arm()
+    await hass.async_block_till_done()
+    assert hass.states.get(PANEL).state == "armed_night"
+
+
+async def test_low_battery_in_patrol(hass: HomeAssistant, mqtt_mock) -> None:
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+
+    entry = await _setup(hass)
+    async_mock_service(hass, "notify", "telefono")
+    admin = await _configured(hass)
+    devices, entities = dr.async_get(hass), er.async_get(hass)
+    dev = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("test", "door1")}, name="Porta bagno")
+    door = entities.async_get_or_create("binary_sensor", "test", "door1", device_id=dev.id, suggested_object_id="porta_bagno")
+    batt = entities.async_get_or_create("sensor", "test", "door1_batt", device_id=dev.id, suggested_object_id="porta_bagno_batteria")
+    hass.states.async_set(door.entity_id, "off", {"device_class": "door", "friendly_name": "Porta bagno"})
+    hass.states.async_set(batt.entity_id, "9", {"device_class": "battery"})
+    await _call(hass, "alarm_set_sensor", {"entity_id": door.entity_id, "zone": "piano_terra"}, admin)
+    result = await _call(hass, "alarm_patrol", {}, admin, response=True)
+    problems = result.get("problems", result)
+    assert any(p["entity_id"] == door.entity_id and p["problem"] == "battery" and p["battery"] == 9 for p in problems)

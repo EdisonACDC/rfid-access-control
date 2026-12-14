@@ -113,6 +113,8 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
   <div class="sheet-bg" id="sheet" hidden>
     <div class="sheet">
       <h2 id="stitle">Inserisci</h2>
+      <div id="sprob" hidden><div class="label" style="margin-bottom:4px">Da controllare prima di inserire</div>
+        <div class="zones" id="sprobs"></div><div class="hint" id="sprobhint" style="text-align:left;margin-top:4px"></div></div>
       <button type="button" class="btn" id="snow">Inserisci subito</button>
       <div class="label" style="text-align:center">Oppure con un ritardo (massimo 5 minuti)</div>
       <div class="wheel-box"><div class="wheel-mark"></div><div class="wheel" id="wheel"></div></div>
@@ -129,7 +131,7 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
   var token = location.pathname.split("/").filter(Boolean).pop() || "";
   var api = "/api/rfid_access_control/app/" + encodeURIComponent(token);
   var pin = "", mode = "away", data = null, busy = false, skew = 0, timer = null;
-  var ask = null, delay = 60;
+  var ask = null, delay = 60, bypass = [], problems = [], blockArm = false;
   var $ = function (id) { return document.getElementById(id); };
   var MODE = { away: "Fuori casa", night: "Notte" };
 
@@ -290,20 +292,58 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
     $("stitle").textContent = "Inserisci: " + names;
     $("snow").className = "btn" + (mode === "night" && !(zones && zones.length) ? " night" : "");
     var def = Math.max(15, Math.min(300, Math.round((Number(data.exit_delay) || 60) / 15) * 15));
+    problems = []; bypass = []; blockArm = false; renderProblems();
     $("sheet").hidden = false;
+    fetch(api, {
+      method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pin: pin, action: "preview", mode: mode, zones: zones || [] })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!ask) return;
+      if (!j.ok) { closeSheet(); message(j.error || "Errore.", false); pin = ""; dots(); return; }
+      problems = j.problems || []; blockArm = !!j.block;
+      bypass = problems.map(function (p) { return p.entity_id; });
+      renderProblems();
+    }).catch(function () {});
     var items = wheelItems(), h = items[0].offsetHeight || 44;
     var idx = Math.max(0, items.findIndex(function (el) { return Number(el.getAttribute("data-sec")) === (delay || def); }));
     $("wheel").scrollTop = idx * h;
     wheelMark();
   }
   function closeSheet() { $("sheet").hidden = true; ask = null; }
-  function send(action, zones, name, seconds) {
+  function renderProblems() {
+    var box = $("sprobs");
+    box.textContent = "";
+    $("sprob").hidden = !problems.length;
+    problems.forEach(function (p) {
+      var row = document.createElement("div"); row.className = "zrow";
+      var n = document.createElement("div"); n.className = "n";
+      var b = document.createElement("b"); b.textContent = p.name;
+      var t = document.createElement("span"); t.className = "on"; t.textContent = p.problem === "open" ? "Aperto" : "Non risponde";
+      n.appendChild(b); n.appendChild(t);
+      var btn = document.createElement("button"); btn.type = "button";
+      var on = bypass.indexOf(p.entity_id) >= 0;
+      btn.className = "zbtn" + (on ? " disarm" : " arm");
+      btn.textContent = on ? "Escluso ✓" : "Escludi";
+      btn.addEventListener("click", function () {
+        var i = bypass.indexOf(p.entity_id);
+        if (i >= 0) bypass.splice(i, 1); else bypass.push(p.entity_id);
+        renderProblems();
+      });
+      row.appendChild(n); row.appendChild(btn); box.appendChild(row);
+    });
+    var left = problems.filter(function (p) { return bypass.indexOf(p.entity_id) < 0; }).length;
+    var stop = blockArm && left > 0;
+    $("snow").disabled = stop; $("slater").disabled = stop;
+    $("sprobhint").textContent = stop ? "Chiudili o escludili: così l'allarme non si inserisce."
+      : "I sensori esclusi restano spenti fino al disinserimento.";
+  }
+  function send(action, zones, name, seconds, skip) {
     if (busy || pin.length < 4) return;
     busy = true; dots(); message("");
     fetch(api, {
       method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pin: pin, action: action, mode: mode, zones: zones || [], name: name || "",
-                             delay: typeof seconds === "number" ? seconds : null })
+                             delay: typeof seconds === "number" ? seconds : null, bypass: skip || [] })
     }).then(function (r) { return r.json(); }).then(function (j) {
       pin = ""; busy = false;
       if (j.ok) { message(j.message || "Fatto.", true); accept(j); }
@@ -346,8 +386,8 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
   wheelItems().forEach(function (el, n) {
     el.addEventListener("click", function () { $("wheel").scrollTo({ top: n * (el.offsetHeight || 44), behavior: "smooth" }); });
   });
-  $("snow").addEventListener("click", function () { var z = ask ? ask.zones : []; closeSheet(); send("arm", z, "", 0); });
-  $("slater").addEventListener("click", function () { var z = ask ? ask.zones : []; closeSheet(); send("arm", z, "", delay); });
+  $("snow").addEventListener("click", function () { var z = ask ? ask.zones : [], b = bypass.slice(); closeSheet(); send("arm", z, "", 0, b); });
+  $("slater").addEventListener("click", function () { var z = ask ? ask.zones : [], b = bypass.slice(); closeSheet(); send("arm", z, "", delay, b); });
   $("scancel").addEventListener("click", closeSheet);
   $("sheet").addEventListener("click", function (e) { if (e.target === $("sheet")) closeSheet(); });
   $("silence").addEventListener("click", function () { send("silence", []); });

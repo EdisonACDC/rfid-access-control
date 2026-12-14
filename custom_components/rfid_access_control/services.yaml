@@ -671,6 +671,78 @@ alarm_settings:
         number:
           min: 1
           max: 10
+    duress:
+      name: "Duress: PIN with last digit +1"
+      required: false
+      selector:
+        boolean:
+    arm_check:
+      name: "Open or faulty sensors when arming (warn or block)"
+      required: false
+      selector:
+        select:
+          options: ["warn", "block"]
+    battery_low:
+      name: "Low battery below (%)"
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 90
+    persons:
+      name: "People for the reminder"
+      required: false
+      selector:
+        entity:
+          domain: person
+          multiple: true
+    remind_away:
+      name: "Reminder when everybody is away"
+      required: false
+      selector:
+        boolean:
+    auto_arm_time:
+      name: "Auto arm time (HH:MM)"
+      required: false
+      selector:
+        text:
+    auto_arm_mode:
+      name: "Auto arm mode"
+      required: false
+      selector:
+        select:
+          options: ["away", "night"]
+    auto_arm_days:
+      name: "Auto arm days (0-6)"
+      required: false
+      selector:
+        select:
+          options: ["0", "1", "2", "3", "4", "5", "6"]
+          multiple: true
+    confirm_window:
+      name: "Double knock window (s)"
+      required: false
+      selector:
+        number:
+          min: 30
+          max: 900
+    entry_beep:
+      name: "Beep during entry time"
+      required: false
+      selector:
+        boolean:
+    chime:
+      name: "Chime when a door opens (disarmed)"
+      required: false
+      selector:
+        boolean:
+    beep_sirens:
+      name: "Sirens for beep and chime"
+      required: false
+      selector:
+        entity:
+          domain: siren
+          multiple: true
 
 alarm_set_sensor:
   name: "Alarm: add or change sensor"
@@ -718,6 +790,11 @@ alarm_set_sensor:
         boolean:
     trigger_on_close:
       name: "Trigger also when closing"
+      required: false
+      selector:
+        boolean:
+    confirm:
+      name: "Double knock (motion only)"
       required: false
       selector:
         boolean:
@@ -959,6 +1036,18 @@ alarm_zones:
           max: 300
           step: 15
           unit_of_measurement: s
+    bypass:
+      name: "Sensors to bypass"
+      required: false
+      selector:
+        entity:
+          domain: binary_sensor
+          multiple: true
+    force:
+      name: "Arm anyway"
+      required: false
+      selector:
+        boolean:
 
 alarm_zone_save:
   name: "Alarm: create or change a zone"
@@ -1047,3 +1136,43 @@ keypad_press:
       selector:
         select:
           options: ["any", "disarm", "arm_all_zones", "arm_day_zones", "arm_night_zones"]
+
+alarm_test:
+  name: "Alarm: sensor test"
+  description: "For 30 minutes sensors are ticked off and the siren stays silent."
+  fields:
+    device_id:
+      name: Keypad
+      description: Keypad device_id (required only when more than one keypad is configured)
+      required: false
+      selector:
+        text:
+    action:
+      name: "Action (start or stop)"
+      required: false
+      selector:
+        select:
+          options: ["start", "stop"]
+
+alarm_arm_preview:
+  name: "Alarm: check before arming"
+  description: "Open or unresponsive sensors for the chosen arming."
+  fields:
+    device_id:
+      name: Keypad
+      description: Keypad device_id (required only when more than one keypad is configured)
+      required: false
+      selector:
+        text:
+    mode:
+      name: "Mode (away or night)"
+      required: false
+      selector:
+        select:
+          options: ["away", "night"]
+    zones:
+      name: "Zones"
+      required: false
+      selector:
+        text:
+          multiple: true

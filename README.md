@@ -190,6 +190,17 @@ From 2.0 RFID Access Control can also be an **alarm system**, with the same user
 
 - **Alarm panel** `alarm_control_panel.allarme_<keypad>` with **Away** and **Night**, exit and entry delay.
 - **Arm now or with a delay**: tapping Arm (card or web app) offers *Arm now* or a delay picked on a wheel, from 0:15 to **5:00 minutes**. When the alarm is armed, **"Alarm armed"** is sent to the phones of whoever armed it (RFID users: *Phones of this user* in the permissions; none chosen = all phones). From an automation: `rfid_access_control.alarm_zones` with `action: arm` and `delay: 120`.
+
+### 🛡️ Panel features (2.0.0b15)
+Turned on in *Sensors and zones → Panel features* (admin PIN).
+- **Duress code**: your PIN with the last digit +1 (4711 → 4712) disarms as usual but silently sends a **critical** alert to the other alarm phones (not to the threatened user's) and the `rfid_alarm_duress` event. Not shown in the log. Works from card, web app, panel and keypad.
+- **Open or unresponsive sensors**: the arming popup lists them with **Bypass** (this arming only, back on at disarm). With *Do not arm with open or faulty sensors* the alarm will not arm until they are closed or bypassed. Service `alarm_arm_preview`; `alarm_zones` gets `bypass` and `force`.
+- **Low battery**: the patrol reports sensors below 20% (configurable).
+- **Reminder** when all chosen people have left and the alarm is off, with an **Arm Away** button. **Arm at a set time** (e.g. Night at 23:30, chosen days), only if the alarm is off.
+- **Sensor test**: for 30 minutes every sensor you open is ticked off and the siren stays silent (`alarm_test`).
+- **24-hour zones**: flood, smoke, gas, panic button trigger even when disarmed; smoke and gas use the fire tone when available.
+- **Double knock** for motion sensors: the first motion only notifies, the second within 2 minutes triggers.
+- **Entry beep and chime** on chosen sirens (they need duration or volume support).
 - **Zones** (default Garage, Ground floor, Outdoor). Night arms only the chosen zones; motion sensors are Away-only by default.
 - **Sensors found automatically**: every door, window or motion `binary_sensor` (e.g. Sonoff Zigbee) shows up in the card as a new sensor and is added to a zone with one tap.
 - **Trigger also when closing**: a window left open when arming does nothing, but if it **changes state** while armed the alarm goes off.

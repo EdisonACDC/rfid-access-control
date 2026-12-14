@@ -415,6 +415,42 @@
         },
         "photo_interval": {
           "name": "Secondi tra una foto e l'altra"
+        },
+        "duress": {
+          "name": "Anti-rapina: PIN con l'ultima cifra +1"
+        },
+        "arm_check": {
+          "name": "Sensori aperti o guasti all'inserimento (warn o block)"
+        },
+        "battery_low": {
+          "name": "Batteria scarica sotto (%)"
+        },
+        "persons": {
+          "name": "Persone per il promemoria"
+        },
+        "remind_away": {
+          "name": "Promemoria quando sono tutti fuori"
+        },
+        "auto_arm_time": {
+          "name": "Inserimento a orario (HH:MM)"
+        },
+        "auto_arm_mode": {
+          "name": "Modalità dell'inserimento a orario"
+        },
+        "auto_arm_days": {
+          "name": "Giorni dell'inserimento a orario (0-6)"
+        },
+        "confirm_window": {
+          "name": "Doppia conferma: finestra (s)"
+        },
+        "entry_beep": {
+          "name": "Bip durante il tempo d'ingresso"
+        },
+        "chime": {
+          "name": "Gong quando si apre una porta (allarme spento)"
+        },
+        "beep_sirens": {
+          "name": "Sirene per bip e gong"
         }
       }
     },
@@ -445,6 +481,9 @@
         },
         "trigger_on_close": {
           "name": "Scatta anche chiudendo"
+        },
+        "confirm": {
+          "name": "Doppia conferma (solo volumetrici)"
         }
       }
     },
@@ -601,6 +640,12 @@
         },
         "delay": {
           "name": "Ritardo in secondi (0 = subito, massimo 300)"
+        },
+        "bypass": {
+          "name": "Sensori da escludere"
+        },
+        "force": {
+          "name": "Inserisci comunque"
         }
       }
     },
@@ -667,6 +712,33 @@
         },
         "keypad_action": {
           "name": "Tasto"
+        }
+      }
+    },
+    "alarm_test": {
+      "name": "Allarme: prova sensori",
+      "description": "Per 30 minuti i sensori si spuntano e la sirena non suona.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "action": {
+          "name": "Azione (start o stop)"
+        }
+      }
+    },
+    "alarm_arm_preview": {
+      "name": "Allarme: controllo prima di inserire",
+      "description": "Sensori aperti o che non rispondono per l'inserimento scelto.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "mode": {
+          "name": "Modalità (away o night)"
+        },
+        "zones": {
+          "name": "Zone"
         }
       }
     }
@@ -863,6 +935,12 @@
     },
     "alarm_delay_invalid": {
       "message": "Il ritardo d'inserimento va da 0 a 300 secondi (5 minuti)"
+    },
+    "alarm_arm_blocked": {
+      "message": "Sensori aperti o che non rispondono: {sensors}. Escludili per inserire."
+    },
+    "alarm_test_armed": {
+      "message": "La prova sensori si fa solo con l'allarme disinserito"
     }
   }
 }

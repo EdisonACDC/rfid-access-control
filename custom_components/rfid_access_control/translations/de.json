@@ -415,6 +415,42 @@
         },
         "photo_interval": {
           "name": "Sekunden zwischen den Fotos"
+        },
+        "duress": {
+          "name": "Bedrohungscode: PIN mit letzter Ziffer +1"
+        },
+        "arm_check": {
+          "name": "Offene oder gestörte Sensoren beim Scharfschalten (warn oder block)"
+        },
+        "battery_low": {
+          "name": "Batterie schwach unter (%)"
+        },
+        "persons": {
+          "name": "Personen für die Erinnerung"
+        },
+        "remind_away": {
+          "name": "Erinnerung, wenn alle weg sind"
+        },
+        "auto_arm_time": {
+          "name": "Automatisch scharf um (HH:MM)"
+        },
+        "auto_arm_mode": {
+          "name": "Modus für automatisches Scharfschalten"
+        },
+        "auto_arm_days": {
+          "name": "Tage für automatisches Scharfschalten (0-6)"
+        },
+        "confirm_window": {
+          "name": "Doppelauslösung: Zeitfenster (s)"
+        },
+        "entry_beep": {
+          "name": "Piepton während der Eingangszeit"
+        },
+        "chime": {
+          "name": "Gong beim Öffnen einer Tür (unscharf)"
+        },
+        "beep_sirens": {
+          "name": "Sirenen für Piepton und Gong"
         }
       }
     },
@@ -445,6 +481,9 @@
         },
         "trigger_on_close": {
           "name": "Auch beim Schließen auslösen"
+        },
+        "confirm": {
+          "name": "Doppelauslösung (nur Bewegung)"
         }
       }
     },
@@ -601,6 +640,12 @@
         },
         "delay": {
           "name": "Verzögerung in Sekunden (0 = sofort, max. 300)"
+        },
+        "bypass": {
+          "name": "Auszuschließende Sensoren"
+        },
+        "force": {
+          "name": "Trotzdem scharf schalten"
         }
       }
     },
@@ -667,6 +712,33 @@
         },
         "keypad_action": {
           "name": "Taste"
+        }
+      }
+    },
+    "alarm_test": {
+      "name": "Alarm: Sensortest",
+      "description": "30 Minuten lang werden Sensoren abgehakt, die Sirene bleibt stumm.",
+      "fields": {
+        "device_id": {
+          "name": "Tastenfeld"
+        },
+        "action": {
+          "name": "Aktion (start oder stop)"
+        }
+      }
+    },
+    "alarm_arm_preview": {
+      "name": "Alarm: Prüfung vor dem Scharfschalten",
+      "description": "Offene oder nicht erreichbare Sensoren für die gewählte Scharfschaltung.",
+      "fields": {
+        "device_id": {
+          "name": "Tastenfeld"
+        },
+        "mode": {
+          "name": "Modus (away oder night)"
+        },
+        "zones": {
+          "name": "Zonen"
         }
       }
     }
@@ -863,6 +935,12 @@
     },
     "alarm_delay_invalid": {
       "message": "Die Scharfschaltverzögerung muss zwischen 0 und 300 Sekunden (5 Minuten) liegen"
+    },
+    "alarm_arm_blocked": {
+      "message": "Offene oder nicht erreichbare Sensoren: {sensors}. Zum Scharfschalten ausschließen."
+    },
+    "alarm_test_armed": {
+      "message": "Der Sensortest läuft nur bei unscharfer Anlage"
     }
   }
 }
