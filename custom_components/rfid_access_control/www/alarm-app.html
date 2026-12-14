@@ -64,6 +64,17 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
 .msg.ok{background:rgba(30,142,62,.14)}.msg.err{background:rgba(197,34,31,.14)}
 .hint{font-size:13px;color:#5b6470;text-align:center}
 .foot{margin-top:auto;text-align:center;font-size:11px;color:#9aa4b0}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.sheet{background:#fff;width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+.sheet h2{margin:0;font-size:19px;text-align:center}
+.wheel-box{position:relative;height:220px;border-radius:16px;background:#f3f5f7;overflow:hidden}
+.wheel-mark{position:absolute;left:12px;right:12px;top:88px;height:44px;border-radius:12px;background:rgba(21,87,176,.12);border:2px solid #1557b0;pointer-events:none}
+.wheel{position:relative;height:100%;overflow-y:auto;scroll-snap-type:y mandatory;padding:88px 0;box-sizing:border-box;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.wheel::-webkit-scrollbar{display:none}
+.wi{height:44px;line-height:44px;text-align:center;font-size:20px;color:#5b6470;scroll-snap-align:center;font-variant-numeric:tabular-nums;cursor:pointer}
+.wi.on{color:#1b1f24;font-size:26px;font-weight:700}
+.btn.night{background:#e37400}
+.btn.sec{background:#fff;color:#1b1f24;border:1px solid #d5dbe2}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -99,6 +110,17 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
     <div class="zones" id="events"></div>
   </div>
   <div class="hint" id="hint"></div>
+  <div class="sheet-bg" id="sheet" hidden>
+    <div class="sheet">
+      <h2 id="stitle">Inserisci</h2>
+      <button type="button" class="btn" id="snow">Inserisci subito</button>
+      <div class="label" style="text-align:center">Oppure con un ritardo (massimo 5 minuti)</div>
+      <div class="wheel-box"><div class="wheel-mark"></div><div class="wheel" id="wheel"></div></div>
+      <button type="button" class="btn sec" id="slater">Inserisci tra 1:00</button>
+      <div class="hint">Quando l'allarme si attiva arriva una notifica.</div>
+      <button type="button" class="btn sec" id="scancel" style="min-height:44px">Annulla</button>
+    </div>
+  </div>
   <div class="foot">RFID Access Control · Modulo allarme<br>Allarme non certificato, fornito così com'è: nessuna responsabilità per mancati interventi o falsi allarmi.</div>
 </div>
 <script>
@@ -107,6 +129,7 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
   var token = location.pathname.split("/").filter(Boolean).pop() || "";
   var api = "/api/rfid_access_control/app/" + encodeURIComponent(token);
   var pin = "", mode = "away", data = null, busy = false, skew = 0, timer = null;
+  var ask = null, delay = 60;
   var $ = function (id) { return document.getElementById(id); };
   var MODE = { away: "Fuori casa", night: "Notte" };
 
@@ -194,7 +217,7 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
       btn.className = "zbtn " + (z.armed ? "disarm" : "arm");
       btn.setAttribute("data-action", z.armed ? "disarm" : "arm");
       btn.textContent = z.armed ? "Disinserisci" : "Inserisci";
-      btn.addEventListener("click", function () { send(z.armed ? "disarm" : "arm", [z.id]); });
+      btn.addEventListener("click", function () { if (z.armed) send("disarm", [z.id]); else askArm([z.id]); });
       row.appendChild(n); row.appendChild(btn);
       rows.appendChild(row);
     });
@@ -249,12 +272,38 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
       accept(j);
     }).catch(function () { bar("info", "Nessuna connessione", "Riprovo tra poco."); setTimeout(load, 5000); });
   }
-  function send(action, zones, name) {
+  function fmt(sec) { return Math.floor(sec / 60) + ":" + ("0" + (sec % 60)).slice(-2); }
+  function wheelItems() { return Array.prototype.slice.call(document.querySelectorAll("#wheel .wi")); }
+  function wheelMark() {
+    var w = $("wheel"), items = wheelItems(), h = items[0].offsetHeight || 44;
+    var i = Math.max(0, Math.min(items.length - 1, Math.round(w.scrollTop / h)));
+    items.forEach(function (el, n) { el.classList.toggle("on", n === i); });
+    delay = Number(items[i].getAttribute("data-sec"));
+    $("slater").textContent = "Inserisci tra " + fmt(delay);
+  }
+  // Inserire: prima si sceglie se subito o con un ritardo (rotella fino a 5 minuti)
+  function askArm(zones) {
+    if (busy || pin.length < 4) return;
+    ask = { zones: zones || [] };
+    var names = (zones && zones.length) ? data.zone_list.filter(function (z) { return zones.indexOf(z.id) >= 0; })
+      .map(function (z) { return z.name; }).join(", ") : (MODE[mode] || "Fuori casa");
+    $("stitle").textContent = "Inserisci: " + names;
+    $("snow").className = "btn" + (mode === "night" && !(zones && zones.length) ? " night" : "");
+    var def = Math.max(15, Math.min(300, Math.round((Number(data.exit_delay) || 60) / 15) * 15));
+    $("sheet").hidden = false;
+    var items = wheelItems(), h = items[0].offsetHeight || 44;
+    var idx = Math.max(0, items.findIndex(function (el) { return Number(el.getAttribute("data-sec")) === (delay || def); }));
+    $("wheel").scrollTop = idx * h;
+    wheelMark();
+  }
+  function closeSheet() { $("sheet").hidden = true; ask = null; }
+  function send(action, zones, name, seconds) {
     if (busy || pin.length < 4) return;
     busy = true; dots(); message("");
     fetch(api, {
       method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pin: pin, action: action, mode: mode, zones: zones || [], name: name || "" })
+      body: JSON.stringify({ pin: pin, action: action, mode: mode, zones: zones || [], name: name || "",
+                             delay: typeof seconds === "number" ? seconds : null })
     }).then(function (r) { return r.json(); }).then(function (j) {
       pin = ""; busy = false;
       if (j.ok) { message(j.message || "Fatto.", true); accept(j); }
@@ -276,9 +325,10 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
   });
   document.addEventListener("keydown", function (e) {
     if (busy || !data || data.blocked || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!$("sheet").hidden) { if (e.key === "Escape") closeSheet(); return; }
     if (/^\d$/.test(e.key) && pin.length < 8) { pin += e.key; message(""); dots(); }
     else if (e.key === "Backspace") { pin = pin.slice(0, -1); dots(); }
-    else if (e.key === "Enter") { send(data.armed ? "disarm" : "arm", []); }
+    else if (e.key === "Enter") { if (!$("sheet").hidden) return; if (data.armed) send("disarm", []); else askArm([]); }
   });
   Array.prototype.forEach.call(document.querySelectorAll(".mode"), function (b) {
     b.addEventListener("click", function () {
@@ -286,10 +336,23 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
       Array.prototype.forEach.call(document.querySelectorAll(".mode"), function (x) { x.classList.toggle("on", x === b); });
     });
   });
-  $("go").addEventListener("click", function () { send(data.armed ? "disarm" : "arm", []); });
+  $("go").addEventListener("click", function () { if (data.armed) send("disarm", []); else askArm([]); });
+  for (var sec = 15; sec <= 300; sec += 15) {
+    var it = document.createElement("div");
+    it.className = "wi"; it.setAttribute("data-sec", String(sec)); it.textContent = fmt(sec);
+    $("wheel").appendChild(it);
+  }
+  $("wheel").addEventListener("scroll", wheelMark, { passive: true });
+  wheelItems().forEach(function (el, n) {
+    el.addEventListener("click", function () { $("wheel").scrollTo({ top: n * (el.offsetHeight || 44), behavior: "smooth" }); });
+  });
+  $("snow").addEventListener("click", function () { var z = ask ? ask.zones : []; closeSheet(); send("arm", z, "", 0); });
+  $("slater").addEventListener("click", function () { var z = ask ? ask.zones : []; closeSheet(); send("arm", z, "", delay); });
+  $("scancel").addEventListener("click", closeSheet);
+  $("sheet").addEventListener("click", function (e) { if (e.target === $("sheet")) closeSheet(); });
   $("silence").addEventListener("click", function () { send("silence", []); });
   document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
-  setInterval(function () { if (!document.hidden && !busy && !pin) load(); }, 15000);
+  setInterval(function () { if (!document.hidden && !busy && !pin && !ask) load(); }, 15000);
   load();
 })();
 </script>

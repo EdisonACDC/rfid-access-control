@@ -191,6 +191,7 @@ Dalla 2.0 RFID Access Control può fare anche da **sistema d'allarme**, con gli 
 Cosa fa:
 
 - **Pannello d'allarme** `alarm_control_panel.allarme_<tastierino>` con le modalità **Fuori casa** e **Notte**, tempo di uscita e tempo di ingresso.
+- **Inserimento subito o con ritardo**: toccando Inserisci (nella card o nella web app) si sceglie *Inserisci subito* oppure un ritardo con la rotella, da 0:15 a **5:00 minuti**. Quando l'allarme si attiva arriva la notifica **"Allarme inserito"** ai telefoni di chi l'ha inserito (per gli utenti RFID: *Telefoni di questo utente* nei permessi; se non ne è scelto nessuno, a tutti i telefoni). Da un'automazione: `rfid_access_control.alarm_zones` con `action: arm` e `delay: 120`.
 - **Zone** (predefinite: Garage, Piano terra, Esterno). La modalità Notte inserisce solo le zone scelte; i volumetrici di base valgono solo per Fuori casa.
 - **Sensori trovati da soli**: ogni `binary_sensor` porta, finestra o movimento (per esempio Sonoff Zigbee) compare nella card come "nuovo sensore" e si aggiunge a una zona con un tocco.
 - **Scatta anche chiudendo**: una finestra rimasta aperta all'inserimento non fa scattare nulla, ma se ad allarme inserito **cambia stato** (si chiude o si riapre) l'allarme scatta.

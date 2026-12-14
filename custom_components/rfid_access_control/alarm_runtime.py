@@ -89,6 +89,7 @@ class AlarmRuntime:
         self._unsubs: list = []
         self._timer = None
         self._siren_timer = None
+        self._zone_timers: List[Any] = []
         self._camera_busy: Dict[str, float] = {}
         # Registro degli eventi (ultimi EVENTS_KEEP), salvato con gli utenti: la card lo mostra
         self.events: List[Dict[str, Any]] = list(getattr(self.db, "alarm_events", []) or [])[:EVENTS_KEEP]
@@ -120,10 +121,11 @@ class AlarmRuntime:
         for unsub in self._unsubs:
             unsub()
         self._unsubs = []
-        for timer in (self._timer, self._siren_timer):
+        for timer in (self._timer, self._siren_timer, *self._zone_timers):
             if timer:
                 timer()
         self._timer = self._siren_timer = None
+        self._zone_timers = []
 
     @callback
     def _restart_later(self, _now=None):
@@ -177,12 +179,19 @@ class AlarmRuntime:
 
     # ------------------------------------------------------------------ comandi
 
-    async def arm(self, mode: str, by: str, zones: Optional[List[str]] = None) -> Dict[str, Any]:
-        """Inserisce (tutto o alcune zone). Restituisce sensori aperti e problemi della ronda."""
+    async def arm(self, mode: str, by: str, zones: Optional[List[str]] = None,
+                  seconds: Optional[int] = None, notify: Optional[List[str]] = None) -> Dict[str, Any]:
+        """Inserisce (tutto o alcune zone). Restituisce sensori aperti e problemi della ronda.
+
+        seconds: ritardo scelto (0 = subito, massimo 5 minuti; None = tempo di uscita delle impostazioni).
+        notify: telefoni di chi inserisce, avvisati quando l'inserimento è avvenuto.
+        """
         now = time.time()
         was_disarmed = self.engine.state == logic.DISARMED
+        before = set(self.engine.active_zones)
+        wait = self.engine.exit_seconds(True, seconds)
         try:
-            active = self.engine.arm(mode, now, zones=zones, by=by)
+            active = self.engine.arm(mode, now, zones=zones, by=by, seconds=seconds, notify=notify)
         except ValueError as error:
             raise AlarmError(str(error)) from error
         states = self._states()
@@ -195,17 +204,64 @@ class AlarmRuntime:
         self._write()
         self._fire_state(by)
         what = self._mode_label(mode) if was_disarmed else self._zones_label(zones or [])
-        lines = [f"Inserito da {by}: {what}."]
-        if was_disarmed and self.config.settings.exit_delay:
-            lines.append(f"Hai {self.config.settings.exit_delay} s per uscire.")
+        if wait:
+            lines = [f"{by} ha avviato l'inserimento: {what}. Si attiva tra {self.duration_label(wait)}."]
+        else:
+            lines = [f"Inserito da {by}: {what}."]
         if self.last_open:
             lines.append("Aperti: " + ", ".join(self._name(e) for e in self.last_open)
                          + " (se cambiano stato scatta l'allarme).")
         bad = [p for p in self.patrol_problems if self._sensor_in(p["entity_id"], active)]
         if bad:
             lines.append("Non rispondono: " + ", ".join(self._name(p["entity_id"]) for p in bad) + ".")
-        await self._notify("Allarme inserito", " ".join(lines), tag="rfid_alarm_state")
-        return {"open_sensors": self.last_open, "problems": bad, "active_zones": active}
+        await self._notify("Inserimento allarme" if wait else "Allarme inserito", " ".join(lines), tag="rfid_alarm_state")
+        added = [z for z in active if z not in before]
+        if wait and not was_disarmed and added:
+            # Zona aggiunta ad allarme già inserito: avviso quando finisce il suo tempo di uscita
+            self._zone_timers.append(async_call_later(
+                self.hass, wait + 0.5,
+                lambda _now, z=added, b=by, n=list(notify or []): self.hass.async_create_task(self._zones_armed(z, b, n))))
+        return {"open_sensors": self.last_open, "problems": bad, "active_zones": active, "delay": wait}
+
+    @staticmethod
+    def duration_label(seconds: int) -> str:
+        seconds = int(seconds)
+        if seconds < 60:
+            return f"{seconds} s"
+        minutes, rest = divmod(seconds, 60)
+        return f"{minutes}:{rest:02d} min"
+
+    def phones_for_ha_user(self, user_id: Optional[str]) -> List[str]:
+        """Telefoni (app Companion) dell'utente di Home Assistant che ha inserito."""
+        if not user_id:
+            return []
+        from homeassistant.util import slugify
+
+        phones = []
+        for entry in self.hass.config_entries.async_entries("mobile_app"):
+            if entry.data.get("user_id") == user_id and entry.data.get("device_name"):
+                service = "mobile_app_" + slugify(entry.data["device_name"])
+                if self.hass.services.has_service("notify", service):
+                    phones.append(f"notify.{service}")
+        return phones
+
+    async def _zones_armed(self, zones: List[str], by: str, notify: List[str]):
+        still = [z for z in zones if z in self.engine.active_zones and self.engine.state != logic.DISARMED]
+        if not still:
+            return
+        await self._notify("Zona inserita", f"Inserimento avvenuto: {self._zones_label(still)} (da {by}).",
+                           tag="rfid_alarm_state", targets=notify)
+
+    async def _armed_done(self):
+        """Fine del tempo di uscita: si avvisa chi ha inserito (o tutti se non si sa chi è)."""
+        engine = self.engine
+        targets, engine.arming_notify = list(engine.arming_notify), []
+        by = engine.changed_by.split(" (")[0] if engine.changed_by else ""
+        text = f"Inserimento avvenuto: {self._mode_label(engine.mode)}" + (f" (da {by})." if by else ".")
+        opened = logic.open_sensors(self.config, self._states(), engine.active_zones, engine.mode)
+        if opened:
+            text += " Aperti: " + ", ".join(self._name(e) for e in opened) + "."
+        await self._notify("Allarme inserito", text, tag="rfid_alarm_state", targets=targets)
 
     async def disarm(self, by: str, zones: Optional[List[str]] = None) -> bool:
         was_triggered = self.engine.state == logic.TRIGGERED
@@ -260,22 +316,26 @@ class AlarmRuntime:
             raise AlarmError("alarm_zone_not_allowed", zone=self.zone_name(refused[0]))
         return [z for z in self.config.zone_ids() if z in requested]
 
-    async def zones_command(self, action: str, mode: str, by: str, zones: List[str]) -> Dict[str, Any]:
+    async def zones_command(self, action: str, mode: str, by: str, zones: List[str],
+                            seconds: Optional[int] = None, notify: Optional[List[str]] = None) -> Dict[str, Any]:
         """Inserisce o disinserisce le zone date (tutte le zone = tutto l'allarme)."""
         full = set(zones) >= set(self.config.zone_ids())
         if action == logic.ACTION_DISARM:
             all_off = await self.disarm(by, None if full else zones)
             return {"state": self.engine.state, "all_disarmed": all_off}
         if self.engine.state == logic.DISARMED:
-            result = await self.arm(mode, by, zones=None if full and mode == logic.MODE_AWAY else zones)
+            result = await self.arm(mode, by, zones=None if full and mode == logic.MODE_AWAY else zones,
+                                    seconds=seconds, notify=notify)
         else:
-            result = await self.arm(self.engine.mode or mode, by, zones=zones)
+            result = await self.arm(self.engine.mode or mode, by, zones=zones, seconds=seconds, notify=notify)
         result["state"] = self.engine.state
         return result
 
     async def user_command(self, user: AccessUser, action: str, mode: str, source: str,
-                           zones: Optional[List[str]] = None, record: bool = True) -> Dict[str, Any]:
+                           zones: Optional[List[str]] = None, record: bool = True,
+                           seconds: Optional[int] = None) -> Dict[str, Any]:
         """Esegue il comando di un utente già verificato, solo sulle sue zone (o su quelle scelte)."""
+        notify = [t for t in user.alarm_notify if t]
         allowed = logic.user_zones(user, self.config.zone_ids())
         chosen = self.pick_zones(allowed, zones)
         by = user.user_name + (f" ({source})" if source else "")
@@ -284,12 +344,12 @@ class AlarmRuntime:
         if not zones and action == logic.ACTION_ARM and set(allowed) >= set(self.config.zone_ids()):
             # Utente con tutte le zone che non ne sceglie: la modalità decide (Notte = zone della notte)
             if self.engine.state == logic.DISARMED:
-                result = await self.arm(mode, by)
+                result = await self.arm(mode, by, seconds=seconds, notify=notify)
             else:
-                result = await self.arm(self.engine.mode or mode, by)
+                result = await self.arm(self.engine.mode or mode, by, seconds=seconds, notify=notify)
             result["state"] = self.engine.state
         else:
-            result = await self.zones_command(action, mode, by, chosen)
+            result = await self.zones_command(action, mode, by, chosen, seconds=seconds, notify=notify)
         await self._save()
         return result
 
@@ -516,6 +576,8 @@ class AlarmRuntime:
         await self._save_state()
         self._write()
         self._fire_state("")
+        if change == "armed":
+            await self._armed_done()
         if change == "triggered":
             sensor = self.engine.triggered_by
             await self._alarm_triggered(f"{self._name(sensor)}: nessun disinserimento in tempo", sensor)
@@ -624,7 +686,8 @@ class AlarmRuntime:
     # ------------------------------------------------------------------ notifiche
 
     async def _notify(self, title: str, message: str, camera: str = "", critical: bool = False,
-                      tag: str = "", time_sensitive: bool = False, image: str = "", group: str = ""):
+                      tag: str = "", time_sensitive: bool = False, image: str = "", group: str = "",
+                      targets: Optional[List[str]] = None):
         if not group:  # le foto in serie non riempiono il registro
             self.log_event(title, message, "alarm" if critical else "warn" if time_sensitive else "info")
             await self._save()
@@ -656,7 +719,7 @@ class AlarmRuntime:
             data["push"] = {"interruption-level": "time-sensitive"}
             data["ttl"] = 0
             data["priority"] = "high"
-        for target in self.config.settings.notify:
+        for target in (targets or self.config.settings.notify):
             service = target.split(".", 1)[1] if target.startswith("notify.") else target
             try:
                 await self.hass.services.async_call(

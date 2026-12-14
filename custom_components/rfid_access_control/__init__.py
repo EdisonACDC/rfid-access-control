@@ -550,11 +550,11 @@ SERVICE_FIELDS = {
     SERVICE_ALARM_DISCOVER: ("device_id",),
     SERVICE_ALARM_PATROL: ("device_id",),
     SERVICE_ALARM_SET_USER: ("device_id", "user_id", "alarm_arm", "alarm_disarm", "alarm_zones", "alarm_days",
-                             "alarm_time_from", "alarm_time_to"),
+                             "alarm_time_from", "alarm_time_to", "alarm_notify"),
     SERVICE_ALARM_CREATE_LINK: ("device_id", "user_id"),
     SERVICE_ALARM_REVOKE_LINK: ("device_id", "user_id"),
     SERVICE_ALARM_SILENCE: ("device_id",),
-    SERVICE_ALARM_ZONES: ("device_id", "action", "mode", "zones", "code"),
+    SERVICE_ALARM_ZONES: ("device_id", "action", "mode", "zones", "code", "delay"),
     SERVICE_ALARM_ZONE_SAVE: ("device_id", "zone", "name", "night"),
     SERVICE_ALARM_ZONE_REMOVE: ("device_id", "zone"),
     SERVICE_ALARM_STOP_SIREN: ("device_id", "code"),
@@ -930,6 +930,7 @@ async def _svc_copy_user(hass, rt, call):
         alarm_days=list(user.alarm_days),
         alarm_time_from=user.alarm_time_from,
         alarm_time_to=user.alarm_time_to,
+        alarm_notify=list(user.alarm_notify),
     ))
     await _save(hass, target)
     _update_sensor(target)
@@ -1306,6 +1307,11 @@ async def _svc_alarm_set_user(hass, rt, call):
     for key in ("alarm_arm", "alarm_disarm"):
         if key in call.data:
             setattr(user, key, bool(call.data[key]))
+    if "alarm_notify" in call.data:
+        targets = call.data.get("alarm_notify") or []
+        if isinstance(targets, str):
+            targets = [t.strip() for t in targets.split(",") if t.strip()]
+        user.alarm_notify = [t if t.startswith("notify.") else f"notify.{t}" for t in targets]
     user.alarm_zones = list(zones or [])
     user.alarm_days = sorted(set(days))
     user.alarm_time_from, user.alarm_time_to = time_from, time_to
@@ -1372,17 +1378,33 @@ async def _svc_alarm_zones(hass, rt, call):
     if isinstance(zones, str):
         zones = [z.strip() for z in zones.split(",") if z.strip()]
     code = str(call.data.get("code", "") or "").strip()
+    seconds = call.data.get("delay")
+    if seconds is not None:
+        try:
+            seconds = int(seconds)
+        except (TypeError, ValueError) as error:
+            raise _err("alarm_delay_invalid") from error
+        if not 0 <= seconds <= alarm_logic.MAX_EXIT_DELAY:
+            raise _err("alarm_delay_invalid")
     try:
         if code:
             user = runtime.check_code(code, action)
-            await runtime.user_command(user, action, mode, source="", zones=list(zones))
+            await runtime.user_command(user, action, mode, source="", zones=list(zones), seconds=seconds)
             return
         user_id = getattr(call.context, "user_id", None)
         ha_user = await hass.auth.async_get_user(user_id) if user_id else None
         if action == alarm_logic.ACTION_DISARM and ha_user is not None and not ha_user.is_admin:
             raise AlarmError("alarm_code_required")
+        by = (ha_user.name if ha_user else "") or "automazione"
+        phones = runtime.phones_for_ha_user(user_id)
+        if action == alarm_logic.ACTION_ARM and not zones:
+            # Nessuna zona scelta: tutto l'allarme nella modalità data (Notte = zone della notte)
+            engine = runtime.engine
+            await runtime.arm(mode if engine.state == alarm_logic.DISARMED else (engine.mode or mode), by,
+                              seconds=seconds, notify=phones)
+            return
         chosen = runtime.pick_zones(runtime.config.zone_ids(), list(zones))
-        await runtime.zones_command(action, mode, (ha_user.name if ha_user else "") or "automazione", chosen)
+        await runtime.zones_command(action, mode, by, chosen, seconds=seconds, notify=phones)
     except AlarmError as error:
         key = f"alarm_user_{error.key}" if error.key in ("disabled", "not_yet_valid", "expired", "uses_exhausted") else error.key
         raise _err(key, **error.placeholders) from error

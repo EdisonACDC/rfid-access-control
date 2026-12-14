@@ -86,6 +86,7 @@ class RFIDAccessControlUsersSensor(SensorEntity):
                 "alarm_time_from": user.alarm_time_from,
                 "alarm_time_to": user.alarm_time_to,
                 "has_web_link": bool(user.web_token_hash),
+                "alarm_notify": list(user.alarm_notify),
                 "actions": [
                     {
                         "action_name": a.action_name,

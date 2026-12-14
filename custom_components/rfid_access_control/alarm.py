@@ -23,6 +23,8 @@ from typing import Any, Dict, Iterable, List, Optional
 # Stati (gli stessi nomi di AlarmControlPanelState di Home Assistant)
 DISARMED = "disarmed"
 ARMING = "arming"
+# Ritardo d'inserimento più lungo che si può scegliere (5 minuti)
+MAX_EXIT_DELAY = 300
 ARMED_AWAY = "armed_away"
 ARMED_NIGHT = "armed_night"
 PENDING = "pending"
@@ -322,6 +324,9 @@ class AlarmEngine:
         self.mode = ""
         self.active_zones: List[str] = []
         self.arming_until = 0.0
+        # Durata dell'uscita in corso (serve alla barra) e telefoni da avvisare quando finisce
+        self.exit_total = 0
+        self.arming_notify: List[str] = []
         self.pending_until = 0.0
         self.triggered_by = ""
         self.changed_by = ""
@@ -338,8 +343,20 @@ class AlarmEngine:
 
     # --- comandi
 
-    def arm(self, mode: str, now: float, zones: List[str] | None = None, by: str = "", delay: bool = True) -> List[str]:
+    def exit_seconds(self, delay: bool = True, seconds: int | None = None) -> int:
+        """Secondi di uscita: quelli scelti (0-300, cioè massimo 5 minuti) o quelli delle impostazioni."""
+        if not delay:
+            return 0
+        if seconds is None:
+            return int(self.config.settings.exit_delay)
+        return max(0, min(MAX_EXIT_DELAY, int(seconds)))
+
+    def arm(self, mode: str, now: float, zones: List[str] | None = None, by: str = "", delay: bool = True,
+            seconds: int | None = None, notify: List[str] | None = None) -> List[str]:
         """Inserisce. Con l'allarme già inserito aggiunge solo le zone date.
+
+        seconds: ritardo scelto da chi inserisce (0 = subito, massimo 5 minuti);
+        None = il tempo di uscita delle impostazioni. notify: telefoni da avvisare a inserimento avvenuto.
 
         Restituisce l'elenco dei sensori di contatto aperti in questo momento non è compito suo:
         lo calcola open_sensors() con gli stati di Home Assistant.
@@ -352,19 +369,23 @@ class AlarmEngine:
             self.mode = mode
             self.active_zones = wanted
             self.changed_by = by
-            if delay and self.config.settings.exit_delay > 0:
+            wait = self.exit_seconds(delay, seconds)
+            if wait > 0:
                 self.state = ARMING
-                self.arming_until = now + self.config.settings.exit_delay
+                self.arming_until = now + wait
+                self.exit_total = wait
+                self.arming_notify = list(notify or [])
             else:
                 self.state = ARMED_STATE[mode]
             return self.active_zones
         # Già inserito: si aggiungono le zone (es. l'ospite rimette il garage).
         # Ogni zona aggiunta ha il suo tempo di uscita, così chi la inserisce può uscire.
+        wait = self.exit_seconds(delay, seconds)
         for zone in wanted:
             if zone not in self.active_zones:
                 self.active_zones.append(zone)
-                if delay and self.config.settings.exit_delay > 0:
-                    self.zone_exit[zone] = now + self.config.settings.exit_delay
+                if wait > 0:
+                    self.zone_exit[zone] = now + wait
         self.changed_by = by
         return self.active_zones
 
@@ -418,6 +439,8 @@ class AlarmEngine:
         self.mode = ""
         self.active_zones = []
         self.arming_until = 0.0
+        self.exit_total = 0
+        self.arming_notify = []
         self.pending_until = 0.0
         self.triggered_by = ""
         self.triggered_at = 0.0
@@ -437,6 +460,7 @@ class AlarmEngine:
         if self.state == ARMING and now >= self.arming_until:
             self.state = ARMED_STATE.get(self.mode, ARMED_AWAY)
             self.arming_until = 0.0
+            self.exit_total = 0
             return "armed"
         if self.state == PENDING and now >= self.pending_until:
             self.state = TRIGGERED

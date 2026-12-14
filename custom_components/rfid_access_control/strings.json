@@ -541,6 +541,9 @@
         },
         "alarm_time_to": {
           "name": "To (HH:MM)"
+        },
+        "alarm_notify": {
+          "name": "User's phones (notify)"
         }
       }
     },
@@ -595,6 +598,9 @@
         },
         "code": {
           "name": "PIN"
+        },
+        "delay": {
+          "name": "Delay in seconds (0 = now, max 300)"
         }
       }
     },
@@ -854,6 +860,9 @@
     },
     "alarm_zone_last": {
       "message": "At least one zone is needed"
+    },
+    "alarm_delay_invalid": {
+      "message": "The arming delay must be between 0 and 300 seconds (5 minutes)"
     }
   }
 }

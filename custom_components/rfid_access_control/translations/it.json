@@ -541,6 +541,9 @@
         },
         "alarm_time_to": {
           "name": "Alle (HH:MM)"
+        },
+        "alarm_notify": {
+          "name": "Telefoni dell'utente (notify)"
         }
       }
     },
@@ -595,6 +598,9 @@
         },
         "code": {
           "name": "PIN"
+        },
+        "delay": {
+          "name": "Ritardo in secondi (0 = subito, massimo 300)"
         }
       }
     },
@@ -854,6 +860,9 @@
     },
     "alarm_zone_last": {
       "message": "Serve almeno una zona"
+    },
+    "alarm_delay_invalid": {
+      "message": "Il ritardo d'inserimento va da 0 a 300 secondi (5 minuti)"
     }
   }
 }

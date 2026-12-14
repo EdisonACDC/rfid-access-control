@@ -118,10 +118,13 @@ class RFIDAlarmPanel(AlarmControlPanelEntity):
             ],
             # Fine del tempo di uscita / di ingresso (secondi Unix): la card mostra il conto alla rovescia.
             "exit_until": round(engine.arming_until, 1) if engine.state == logic.ARMING else None,
+            "exit_total": engine.exit_total if engine.state == logic.ARMING else 0,
+            "max_exit_delay": logic.MAX_EXIT_DELAY,
             "entry_until": round(engine.pending_until, 1) if engine.state == logic.PENDING else None,
             # Zone appena aggiunte ad allarme inserito, con la fine del loro tempo di uscita
             "zone_exit": {z: round(t, 1) for z, t in engine.zone_exit.items()},
             "exit_delay": cfg.settings.exit_delay,
+            "notify_targets": list(cfg.settings.notify),
             "entry_delay": cfg.settings.entry_delay,
             "ai_task_entity": cfg.settings.ai_task_entity,
             "last_ai": rt.last_ai,
@@ -161,7 +164,9 @@ class RFIDAlarmPanel(AlarmControlPanelEntity):
             if action == logic.ACTION_DISARM:
                 await self.runtime.disarm(who)
             else:
-                await self.runtime.arm(mode, who)
+                context = getattr(self, "_context", None)
+                phones = self.runtime.phones_for_ha_user(getattr(context, "user_id", None))
+                await self.runtime.arm(mode, who, notify=phones)
         except AlarmError as error:
             raise as_validation_error(error) from error
 
