@@ -959,3 +959,31 @@ async def test_low_battery_in_patrol(hass: HomeAssistant, mqtt_mock) -> None:
     result = await _call(hass, "alarm_patrol", {}, admin, response=True)
     problems = result.get("problems", result)
     assert any(p["entity_id"] == door.entity_id and p["problem"] == "battery" and p["battery"] == 9 for p in problems)
+
+
+async def test_sleeping_sensor_seen_at_once_and_notified_when_disarmed(hass: HomeAssistant, mqtt_mock) -> None:
+    """Allarme spento: un sensore che si addormenta si vede subito nella card e dopo 2 minuti arriva l'avviso."""
+    await _setup(hass)
+    notes = async_mock_service(hass, "notify", "telefono")
+    await _configured(hass)
+    hass.states.async_set(FRONT, "unavailable", {"friendly_name": "Portoncino"})
+    await hass.async_block_till_done()
+    sensors = {s["entity_id"]: s for s in hass.states.get(PANEL).attributes["sensors"]}
+    assert sensors[FRONT]["state"] == "unavailable"
+    assert not [n for n in notes if n.data["title"] == "Sensore non risponde"]
+    # torna dopo pochi secondi (riavvio): la card si aggiorna, nessun avviso
+    hass.states.async_set(FRONT, "off", {"device_class": "door", "friendly_name": "Portoncino"})
+    await hass.async_block_till_done()
+    sensors = {s["entity_id"]: s for s in hass.states.get(PANEL).attributes["sensors"]}
+    assert sensors[FRONT]["state"] == "off"
+    await _pass_time(hass, 130)
+    assert not [n for n in notes if n.data["title"] == "Sensore non risponde"]
+    # si addormenta davvero
+    hass.states.async_set(FRONT, "unavailable", {"friendly_name": "Portoncino"})
+    await hass.async_block_till_done()
+    await _pass_time(hass, 130)
+    told = [n for n in notes if n.data["title"] == "Sensore non risponde"]
+    assert len(told) == 1 and "Portoncino" in told[0].data["message"]
+    hass.states.async_set(FRONT, "off", {"device_class": "door", "friendly_name": "Portoncino"})
+    await hass.async_block_till_done()
+    assert notes[-1].data["title"] == "Sensore di nuovo raggiungibile"
