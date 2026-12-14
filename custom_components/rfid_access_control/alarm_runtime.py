@@ -51,6 +51,9 @@ EVENT_ALARM_DURESS = "rfid_alarm_duress"
 BEEP_EVERY = 5
 BEEP_VOLUME = 0.1
 FIRE_TONES = ("fire", "fire_panic")
+# Un sensore che non risponde: si avvisa se resta così per più di questi secondi
+# (dopo un riavvio i sensori Zigbee tornano da soli in pochi secondi)
+MISSING_GRACE_SECONDS = 120
 # Toni da intrusione, in ordine di preferenza (per le sirene che hanno più suoni)
 INTRUSION_TONES = ("burglar", "intruder", "intrusion", "police_panic", "police", "emergency")
 SIREN_SUPPORT_DURATION = 16
@@ -100,6 +103,9 @@ class AlarmRuntime:
         self._beep_timer = None
         self._reminded = False
         self.last_duress = False
+        # Sensori che non rispondono: timer di conferma e quelli già segnalati
+        self._missing_timers: Dict[str, Any] = {}
+        self._missing_told: set = set()
         self._camera_busy: Dict[str, float] = {}
         # Registro degli eventi (ultimi EVENTS_KEEP), salvato con gli utenti: la card lo mostra
         self.events: List[Dict[str, Any]] = list(getattr(self.db, "alarm_events", []) or [])[:EVENTS_KEEP]
@@ -137,11 +143,13 @@ class AlarmRuntime:
         for unsub in self._unsubs:
             unsub()
         self._unsubs = []
-        for timer in (self._timer, self._siren_timer, self._beep_timer, *self._zone_timers):
+        for timer in (self._timer, self._siren_timer, self._beep_timer, *self._zone_timers,
+                      *self._missing_timers.values()):
             if timer:
                 timer()
         self._timer = self._siren_timer = self._beep_timer = None
         self._zone_timers = []
+        self._missing_timers = {}
 
     @callback
     def _restart_later(self, _now=None):
@@ -450,6 +458,12 @@ class AlarmRuntime:
             if old_value in logic.OFF_STATES and new.state in logic.ON_STATES:
                 self.hass.async_create_task(self._camera_person(entity_id))
             return
+        if self.config.sensor(entity_id):
+            was_missing = old_value in logic.MISSING_STATES
+            is_missing = new.state in logic.MISSING_STATES
+            if was_missing != is_missing:
+                # La card deve vedere subito se un sensore non risponde o è tornato
+                self._availability(entity_id, is_missing)
         decision = self.engine.sensor_event(entity_id, old_value, new.state, time.time())
         sensor = self.config.sensor(entity_id)
         if sensor and sensor.kind == logic.KIND_CONTACT and self.engine.remember(entity_id, new.state):
@@ -458,6 +472,43 @@ class AlarmRuntime:
         if decision.action == "ignore":
             return
         self.hass.async_create_task(self._after_decision(decision))
+
+    @callback
+    def _availability(self, entity_id: str, missing: bool):
+        """Un sensore smette di rispondere (o torna): card aggiornata subito, avviso dopo 2 minuti.
+
+        Con l'allarme inserito l'avviso parte subito (sensor_event); qui si copre l'allarme
+        spento, così un sensore addormentato non resta un segreto fino all'inserimento.
+        """
+        timer = self._missing_timers.pop(entity_id, None)
+        if timer:
+            timer()
+        self._write()
+        if not missing:
+            if entity_id in self._missing_told:
+                self._missing_told.discard(entity_id)
+                self.hass.async_create_task(self._notify(
+                    "Sensore di nuovo raggiungibile", f"{self._name(entity_id)} risponde di nuovo.",
+                    tag=f"rfid_alarm_missing_{entity_id}"))
+            return
+
+        @callback
+        def _still(_now=None):
+            self._missing_timers.pop(entity_id, None)
+            state = self.hass.states.get(entity_id)
+            if state is None or state.state not in logic.MISSING_STATES or entity_id in self._missing_told:
+                return
+            self._missing_told.add(entity_id)
+            self._write()
+            if self.engine.state != logic.DISARMED:
+                return  # ad allarme inserito l'avviso è già partito
+            self.hass.async_create_task(self._notify(
+                "Sensore non risponde",
+                f"{self._name(entity_id)} non risponde da {MISSING_GRACE_SECONDS // 60} minuti. "
+                "Controlla batteria e copertura Zigbee prima di inserire l'allarme.",
+                tag=f"rfid_alarm_missing_{entity_id}", time_sensitive=True))
+
+        self._missing_timers[entity_id] = async_call_later(self.hass, MISSING_GRACE_SECONDS, _still)
 
     async def _after_decision(self, decision: logic.Decision):
         name = self._name(decision.sensor)
@@ -477,6 +528,7 @@ class AlarmRuntime:
                                time_sensitive=True)
             return
         if decision.action == "warn":
+            self._missing_told.add(decision.sensor)
             await self._notify("Allarme: sensore sparito",
                                f"{name} non risponde più mentre l'allarme è inserito. Controlla batteria e Zigbee.",
                                tag=f"rfid_alarm_missing_{decision.sensor}")
