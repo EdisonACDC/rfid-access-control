@@ -65,6 +65,31 @@ class ArmingTest(unittest.TestCase):
         engine.arm("night", now=0)
         self.assertEqual(engine.state, alarm.ARMED_NIGHT)
 
+    def test_chosen_delay_and_now(self):
+        engine = alarm.AlarmEngine(make_config())
+        engine.arm("away", now=0, by="Adrian", seconds=150, notify=["notify.mobile_app_iphone_adrian"])
+        self.assertEqual(engine.state, alarm.ARMING)
+        self.assertEqual(engine.exit_total, 150)
+        self.assertEqual(engine.arming_notify, ["notify.mobile_app_iphone_adrian"])
+        self.assertEqual(engine.tick(149), "")
+        self.assertEqual(engine.tick(150), "armed")
+        self.assertEqual(engine.exit_total, 0)
+        now = alarm.AlarmEngine(make_config())
+        now.arm("night", now=0, seconds=0)
+        self.assertEqual(now.state, alarm.ARMED_NIGHT)
+
+    def test_delay_never_over_five_minutes(self):
+        engine = alarm.AlarmEngine(make_config())
+        engine.arm("away", now=0, seconds=9999)
+        self.assertEqual(engine.arming_until, 300)
+        self.assertEqual(alarm.MAX_EXIT_DELAY, 300)
+
+    def test_added_zone_uses_chosen_delay(self):
+        engine = alarm.AlarmEngine(make_config())
+        engine.arm("away", now=0, zones=["piano_terra"], seconds=0)
+        engine.arm("away", now=10, zones=["garage"], seconds=120)
+        self.assertEqual(engine.zone_exit["garage"], 130)
+
     def test_bad_mode(self):
         with self.assertRaises(ValueError):
             alarm.AlarmEngine(make_config()).arm("vacanza", now=0)

@@ -866,6 +866,12 @@ alarm_set_user:
       required: false
       selector:
         text:
+    alarm_notify:
+      name: "User's phones (notify)"
+      required: false
+      selector:
+        text:
+          multiple: true
 
 alarm_create_link:
   name: "Alarm: create web app link"
@@ -944,6 +950,15 @@ alarm_zones:
       selector:
         text:
           type: password
+    delay:
+      name: "Delay in seconds (0 = now, max 300)"
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 300
+          step: 15
+          unit_of_measurement: s
 
 alarm_zone_save:
   name: "Alarm: create or change a zone"

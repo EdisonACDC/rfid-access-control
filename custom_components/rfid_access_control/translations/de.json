@@ -541,6 +541,9 @@
         },
         "alarm_time_to": {
           "name": "Bis (HH:MM)"
+        },
+        "alarm_notify": {
+          "name": "Telefone des Benutzers (notify)"
         }
       }
     },
@@ -595,6 +598,9 @@
         },
         "code": {
           "name": "PIN"
+        },
+        "delay": {
+          "name": "Verzögerung in Sekunden (0 = sofort, max. 300)"
         }
       }
     },
@@ -854,6 +860,9 @@
     },
     "alarm_zone_last": {
       "message": "Mindestens eine Zone ist nötig"
+    },
+    "alarm_delay_invalid": {
+      "message": "Die Scharfschaltverzögerung muss zwischen 0 und 300 Sekunden (5 Minuten) liegen"
     }
   }
 }

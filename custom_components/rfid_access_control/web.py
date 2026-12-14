@@ -117,7 +117,9 @@ def link_status(rt: dict, user: AccessUser) -> Dict[str, Any]:
         "server_now": round(time.time(), 2),
         "exit_until": round(engine.arming_until, 2) if engine.state == logic.ARMING else None,
         "entry_until": round(engine.pending_until, 2) if engine.state == logic.PENDING else None,
-        "exit_total": runtime.config.settings.exit_delay,
+        "exit_total": engine.exit_total or runtime.config.settings.exit_delay,
+        "exit_delay": runtime.config.settings.exit_delay,
+        "max_exit_delay": logic.MAX_EXIT_DELAY,
         # Le azioni dell'utente (es. "Apri cancello"), come i tasti del tastierino Zigbee
         "actions": [a.action_name for a in user.actions if a.action_name],
         "actions_blocked": MESSAGES.get(_actions_reason(user), "") if _actions_reason(user) else "",
@@ -251,6 +253,14 @@ class AlarmAppApi(HomeAssistantView):
         if not isinstance(zones, list) or not all(isinstance(z, str) for z in zones):
             return self.json({"ok": False, "error": "Richiesta non valida."}, status_code=400)
         pin = str(body.get("pin", "") or "")
+        seconds = body.get("delay")
+        if seconds is not None:
+            try:
+                seconds = int(seconds)
+            except (TypeError, ValueError):
+                return self.json({"ok": False, "error": "Richiesta non valida."}, status_code=400)
+            if not 0 <= seconds <= logic.MAX_EXIT_DELAY:
+                return self.json({"ok": False, "error": "Il ritardo va da 0 a 5 minuti."}, status_code=400)
         if action == "run":
             return await self._run_action(request, rt, user, pin, str(body.get("name", "") or ""))
         if action not in (logic.ACTION_ARM, logic.ACTION_DISARM, "silence") or mode not in logic.MODES:
@@ -276,6 +286,7 @@ class AlarmAppApi(HomeAssistantView):
         reason = logic.alarm_block_reason(user, logic.ACTION_DISARM if action == "silence" else action)
         if reason:
             return self.json({"ok": False, "error": MESSAGES.get(reason, reason)}, status_code=403)
+        result: Dict[str, Any] = {}
         try:
             if action == "silence":
                 zone = runtime.engine.cause_zone()
@@ -284,10 +295,12 @@ class AlarmAppApi(HomeAssistantView):
                 user.record_access()
                 await runtime.silence(f"{user.user_name} (web app)")
             else:
-                await runtime.user_command(user, action, mode, source="web app", zones=zones)
+                result = await runtime.user_command(user, action, mode, source="web app", zones=zones, seconds=seconds)
         except AlarmError as err:
             return self.json({"ok": False, "error": MESSAGES.get(err.key, err.key)}, status_code=400)
         status = link_status(rt, user)
-        status["message"] = {"arm": "Fatto: allarme inserito.", "disarm": "Fatto: allarme disinserito.",
+        wait = int(result.get("delay") or 0) if action == logic.ACTION_ARM else 0
+        status["message"] = {"arm": (f"Inserimento avviato: si attiva tra {runtime.duration_label(wait)}." if wait
+                                     else "Fatto: allarme inserito."), "disarm": "Fatto: allarme disinserito.",
                              "silence": "Sirena fermata: l'allarme resta attivo."}[action]
         return self.json({"ok": True, **status})

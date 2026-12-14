@@ -703,3 +703,76 @@ async def test_existing_alarm_not_blocked_by_disclaimer(hass: HomeAssistant, mqt
     result = await hass.config_entries.options.async_configure(
         flow["flow_id"], {"mqtt_topic": TOPIC, "tamper_delay": 5, "alarm_enabled": True})
     assert result["type"] == "create_entry"
+
+
+async def _pass_time(hass, seconds):
+    """Fa passare il tempo dell'allarme (time.time) e dei timer di Home Assistant."""
+    import custom_components.rfid_access_control.alarm_runtime as art
+
+    from unittest.mock import MagicMock
+
+    later = time.time() + seconds
+    fake = MagicMock()
+    fake.time.return_value = later
+    with patch.object(art, "time", fake):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=seconds))
+        await hass.async_block_till_done()
+        await hass.async_block_till_done()
+
+
+async def test_arm_with_chosen_delay_notifies_who_armed(hass: HomeAssistant, mqtt_mock) -> None:
+    """Dalla card: inserimento con ritardo (rotella) e notifica "inserito" al telefono di chi ha inserito."""
+    await _setup(hass)
+    family = async_mock_service(hass, "notify", "telefono")
+    phone = async_mock_service(hass, "notify", "mobile_app_iphone_adrian")
+    await _configured(hass, exit_delay=60)
+    ha_user = await hass.auth.async_create_user("Adrian", group_ids=["system-users"])
+    MockConfigEntry(domain="mobile_app", data={"user_id": ha_user.id, "device_name": "iPhone Adrian"}).add_to_hass(hass)
+    ctx = Context(user_id=ha_user.id)
+    await _call(hass, "alarm_zones", {"action": "arm", "mode": "night", "delay": 120}, ctx)
+    await hass.async_block_till_done()
+    state = hass.states.get(PANEL)
+    assert state.state == "arming" and state.attributes["exit_total"] == 120
+    assert family[-1].data["title"] == "Inserimento allarme" and "2:00 min" in family[-1].data["message"]
+    assert not phone
+    await _pass_time(hass, 125)
+    assert hass.states.get(PANEL).state == "armed_night"
+    assert phone and phone[-1].data["title"] == "Allarme inserito"
+    assert "Inserimento avvenuto: Notte" in phone[-1].data["message"]
+    assert family[-1].data["title"] == "Inserimento allarme"  # gli altri non ricevono il secondo avviso
+    with pytest.raises(HomeAssistantError):
+        await _call(hass, "alarm_zones", {"action": "arm", "mode": "away", "delay": 301}, ctx)
+
+
+async def test_arm_now_skips_exit_time(hass: HomeAssistant, mqtt_mock) -> None:
+    await _setup(hass)
+    notes = async_mock_service(hass, "notify", "telefono")
+    admin = await _configured(hass, exit_delay=60)
+    await _call(hass, "alarm_zones", {"action": "arm", "mode": "away", "delay": 0}, admin)
+    await hass.async_block_till_done()
+    assert hass.states.get(PANEL).state == "armed_away"
+    assert notes[-1].data["title"] == "Allarme inserito"
+
+
+async def test_web_app_delay_and_user_phone(hass: HomeAssistant, mqtt_mock, hass_client_no_auth) -> None:
+    """Web app: ritardo scelto; a fine ritardo avvisa i telefoni scelti per l'utente."""
+    await _setup(hass)
+    family = async_mock_service(hass, "notify", "telefono")
+    mario_phone = async_mock_service(hass, "notify", "mobile_app_mario")
+    admin = await _configured(hass, exit_delay=60)
+    await _call(hass, "alarm_set_user", {"user_id": "mario", "alarm_notify": ["mobile_app_mario"]}, admin)
+    link = await _call(hass, "alarm_create_link", {"user_id": "mario"}, admin, response=True)
+    api = f"/api/{DOMAIN}/app/" + link["path"].rsplit("/", 1)[1]
+    client = await hass_client_no_auth()
+    res = await client.post(api, json={"pin": "2580", "action": "arm", "zones": ["garage"], "delay": 400})
+    assert res.status == 400
+    res = await client.post(api, json={"pin": "2580", "action": "arm", "zones": ["garage"], "delay": 90})
+    body = await res.json()
+    assert res.status == 200 and body["state"] == "arming" and body["exit_total"] == 90
+    assert "1:30 min" in body["message"]
+    await _pass_time(hass, 95)
+    assert hass.states.get(PANEL).state == "armed_away"
+    assert mario_phone and mario_phone[-1].data["title"] == "Allarme inserito"
+    mario = next(u for u in hass.states.get("sensor.rfid_users_casa").attributes["users"] if u["user_id"] == "mario")
+    assert mario["alarm_notify"] == ["notify.mobile_app_mario"]
+    assert not [n for n in family if n.data["title"] == "Allarme inserito"]

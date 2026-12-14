@@ -146,6 +146,8 @@ class AccessUser:
     # Web app: si salva solo l'impronta del link personale, mai il link.
     web_token_hash: str = ""
     notify_on_use: bool = False
+    # Telefoni dell'utente (servizi notify): ricevono "inserimento avvenuto"
+    alarm_notify: List[str] = field(default_factory=list)
 
     def __post_init__(self):
         """Post initialization."""
@@ -201,6 +203,7 @@ class AccessUser:
             alarm_time_to=str(data.get("alarm_time_to", "") or ""),
             web_token_hash=str(data.get("web_token_hash", "") or ""),
             notify_on_use=bool(data.get("notify_on_use", False)),
+            alarm_notify=[str(t) for t in data.get("alarm_notify", []) or [] if t],
         )
 
     def validate_credentials(self, pin: str = "", rfid: str = "", now: datetime | None = None) -> bool:

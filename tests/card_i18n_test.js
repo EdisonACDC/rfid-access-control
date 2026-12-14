@@ -279,12 +279,18 @@ check('la tastiera del PC funziona anche dopo che la card si è ridisegnata', ()
 check('Fuori casa e Notte non chiedono il PIN, Disinserisci sì', () => {
   const card = alarmCard('it');
   const calls = [];
-  card._hass.callService = async (d, s) => { calls.push(`${d}.${s}`); };
+  card._call = async (svc, data) => { calls.push([svc, data]); };
   card._render = function () {};
   card._alarmAct('alarm-mode', { dataset: { v: 'night' } });
-  assert.notStrictEqual(card._view, 'alarmpin');
+  assert.strictEqual(card._view, 'alarmarm');
+  const html = card._alarmArmHtml();
+  assert.ok(html.includes('Inserisci subito') && html.includes('Inserisci tra 1:00'), 'popup con subito e rotella');
+  assert.ok((html.match(/class="wheel-item"/g) || []).length === 20, 'rotella da 0:15 a 5:00');
+  card._armDelay = 150;
+  card._alarmAct('alarm-armlater', { dataset: {} });
   return Promise.resolve().then(() => new Promise((r) => r())).then(() => {
-    assert.deepStrictEqual(calls, ['alarm_control_panel.alarm_arm_night']);
+    assert.strictEqual(JSON.stringify(calls[0]), JSON.stringify(['alarm_zones', { action: 'arm', mode: 'night', delay: 150 }]));
+    assert.strictEqual(card._view, 'home');
     card._alarmAct('alarm-mode', { dataset: { v: 'off' } });
     assert.strictEqual(card._view, 'alarmpin');
   });
@@ -322,12 +328,16 @@ check('righe delle zone: Inserisci senza PIN, Disinserisci chiede il PIN', () =>
   card._call = async (svc, data) => { calls.push([svc, data]); };
   card._render = function () {};
   card._alarmAct('alarm-zone', { dataset: { v: 'garage', on: '' } });
-  assert.strictEqual(card._view !== 'alarmpin', true);
+  assert.strictEqual(card._view, 'alarmarm');
+  assert.ok(card._alarmArmHtml().includes('Inserisci: Garage'));
   card._alarmAct('alarm-zone', { dataset: { v: 'piano_terra', on: '1' } });
   assert.strictEqual(card._view, 'alarmpin');
   assert.ok(card._alarmPinHtml().includes('Disinserisci: Piano terra'));
+  card._view = 'alarmarm';
+  card._armAsk = { mode: 'away', zones: ['garage'] };
+  card._alarmAct('alarm-armnow', { dataset: {} });
   return Promise.resolve().then(() => {
-    assert.strictEqual(JSON.stringify(calls[0]), JSON.stringify(['alarm_zones', { action: 'arm', mode: 'away', zones: ['garage'] }]));
+    assert.strictEqual(JSON.stringify(calls[0]), JSON.stringify(['alarm_zones', { action: 'arm', mode: 'away', delay: 0, zones: ['garage'] }]));
   });
 });
 

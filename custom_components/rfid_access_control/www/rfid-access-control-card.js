@@ -1,6 +1,6 @@
 /*
  * RFID Access Control - card Lovelace
- * Versione 2.0.0b13
+ * Versione 2.0.0b14
  *
  * La card usa solo i servizi e gli attributi del sensore dell'integrazione.
  * I PIN non restano nella pagina: si digitano su un tastierino a schermo e
@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b13';
+const RFID_CARD_VERSION = '2.0.0b14';
 
 const RFID_CARD_CSS = `
 :host { display: block; }
@@ -174,6 +174,15 @@ const RFID_I18N = {
     'home.operator_sub': 'Cover, installer, test a code',
     'home.last_access': 'Last access',
     'alarm.title': 'Alarm',
+    'alarm.arm_title': "Arm: {what}",
+    'alarm.arm_now': "Arm now",
+    'alarm.arm_now_sub': "No exit time",
+    'alarm.arm_later': "Or with a delay (max 5 minutes)",
+    'alarm.arm_wheel_hint': "Turn the wheel to choose minutes and seconds.",
+    'alarm.arm_in': "Arm in {time}",
+    'alarm.arm_notify_hint': "When the alarm is armed you get a notification.",
+    'alarm.user_phones': "Phones of this user",
+    'alarm.user_phones_hint': "They get \"alarm armed\" when this user arms with a delay. None chosen: all phones.",
     'alarm.disclaimer': "Not a certified alarm system: provided as is, with no liability for missed interventions or false alarms.",
     'vk.title': "Virtual keypad",
     'vk.sub': "Your code and a key, like on the keypad",
@@ -532,6 +541,15 @@ const RFID_I18N = {
     'home.operator_sub': 'Coperchio, installatore, prova codice',
     'home.last_access': 'Ultimi accessi',
     'alarm.title': 'Allarme',
+    'alarm.arm_title': "Inserisci: {what}",
+    'alarm.arm_now': "Inserisci subito",
+    'alarm.arm_now_sub': "Senza tempo di uscita",
+    'alarm.arm_later': "Oppure con un ritardo (massimo 5 minuti)",
+    'alarm.arm_wheel_hint': "Gira la rotella per scegliere minuti e secondi.",
+    'alarm.arm_in': "Inserisci tra {time}",
+    'alarm.arm_notify_hint': "Quando l'allarme si attiva ricevi una notifica.",
+    'alarm.user_phones': "Telefoni di questo utente",
+    'alarm.user_phones_hint': "Ricevono \"allarme inserito\" quando questo utente inserisce con il ritardo. Nessuno scelto: tutti i telefoni.",
     'alarm.disclaimer': "Allarme non certificato: fornito così com'è, senza responsabilità per mancati interventi o falsi allarmi.",
     'vk.title': "Tastierino virtuale",
     'vk.sub': "Codice e tasto, come sul tastierino",
@@ -890,6 +908,15 @@ const RFID_I18N = {
     'home.operator_sub': 'Gehäuse, Installateur, Code testen',
     'home.last_access': 'Letzte Zugriffe',
     'alarm.title': 'Alarmanlage',
+    'alarm.arm_title': "Scharf schalten: {what}",
+    'alarm.arm_now': "Sofort scharf schalten",
+    'alarm.arm_now_sub': "Ohne Ausgangszeit",
+    'alarm.arm_later': "Oder mit Verzögerung (max. 5 Minuten)",
+    'alarm.arm_wheel_hint': "Drehe das Rad, um Minuten und Sekunden zu wählen.",
+    'alarm.arm_in': "Scharf in {time}",
+    'alarm.arm_notify_hint': "Sobald die Anlage scharf ist, bekommst du eine Benachrichtigung.",
+    'alarm.user_phones': "Telefone dieses Benutzers",
+    'alarm.user_phones_hint': "Sie bekommen \"Anlage scharf\", wenn dieser Benutzer mit Verzögerung scharf schaltet. Keins gewählt: alle Telefone.",
     'alarm.disclaimer': "Keine zertifizierte Alarmanlage: ohne Gewähr, keine Haftung für ausgebliebene Auslösungen oder Fehlalarme.",
     'vk.title': "Virtuelles Tastenfeld",
     'vk.sub': "Code und Taste, wie am Tastenfeld",
@@ -1784,6 +1811,8 @@ class RFIDAccessControlCard extends HTMLElement {
       body = this._alarmLogHtml();
     } else if (this._view === 'vkeypad') {
       body = this._vkHtml();
+    } else if (this._view === 'alarmarm') {
+      body = this._alarmArmHtml();
     } else {
       body = this._homeHtml();
     }
@@ -1795,6 +1824,7 @@ class RFIDAccessControlCard extends HTMLElement {
         <div class="foot">${rfidEsc(this._t('footer', { version: RFID_CARD_VERSION }))}</div>
       </div>`;
     if (this._view === 'operator') this._startTick();
+    if (this._view === 'alarmarm') this._wheelInit();
     this._alarmTick();
     // In "Sensori e zone" la ricerca di sensori e telecamere nuovi parte da sola
     if (this._view === 'alarmsensors' && !this._alarmSearched && this._hass && this._hass.callWS) {
@@ -2833,6 +2863,13 @@ const RFID_ALARM_TAG_CSS = `
 .abar-sub { font-size: 13px; opacity: .92; }
 .abar-track { height: 6px; border-radius: 3px; background: rgba(255,255,255,.3); overflow: hidden; margin-top: 4px; }
 .abar-track i { display: block; height: 100%; background: #fff; transition: width .25s linear; }
+.wheel-box { position: relative; height: 220px; border-radius: 16px; background: var(--secondary-background-color, #f3f5f7); overflow: hidden; }
+.wheel-mark { position: absolute; left: 12px; right: 12px; top: 88px; height: 44px; border-radius: 12px; background: rgba(21,87,176,.12); border: 2px solid #1557b0; pointer-events: none; }
+.wheel { position: relative; height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; padding: 88px 0; box-sizing: border-box; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.wheel::-webkit-scrollbar { display: none; }
+.wheel-item { height: 44px; line-height: 44px; text-align: center; font-size: 20px; color: var(--secondary-text-color, #5b6470); scroll-snap-align: center; font-variant-numeric: tabular-nums; cursor: pointer; }
+.wheel-item.on { color: var(--primary-text-color, #1b1f24); font-size: 26px; font-weight: 700; }
+.btn.warn { background: #e37400; color: #fff; }
 `;
 
 Object.assign(RFIDAccessControlCard.prototype, {
@@ -2912,11 +2949,12 @@ Object.assign(RFIDAccessControlCard.prototype, {
     const left = (until) => Math.max(0, Math.ceil(Number(until || 0) - Date.now() / 1000));
     if (state === 'arming') {
       const secs = left(a.exit_until);
-      const pct = a.exit_delay ? Math.max(0, Math.min(100, (secs / a.exit_delay) * 100)) : 0;
+      const total = Number(a.exit_total) || Number(a.exit_delay) || 0;
+      const pct = total ? Math.max(0, Math.min(100, (secs / total) * 100)) : 0;
       return `<div class="abar ${mode}"><div class="abar-row"><b>${rfidEsc(this._t('alarm.bar_arming', { mode: modeLabel }))}</b>
         <span class="abar-num" data-until="${rfidEsc(String(a.exit_until || ''))}">${secs}</span></div>
         <div class="abar-sub">${rfidEsc(this._t('alarm.bar_leave'))}</div>
-        <div class="abar-track"><i style="width:${pct}%" data-until="${rfidEsc(String(a.exit_until || ''))}" data-total="${Number(a.exit_delay) || 0}"></i></div></div>`;
+        <div class="abar-track"><i style="width:${pct}%" data-until="${rfidEsc(String(a.exit_until || ''))}" data-total="${total}"></i></div></div>`;
     }
     if (state === 'pending') {
       return `<div class="abar alarm"><div class="abar-row"><b>${rfidEsc(this._t('alarm.bar_pending'))}</b>
@@ -3300,12 +3338,96 @@ Object.assign(RFIDAccessControlCard.prototype, {
     return tags;
   },
 
+  // ---------------------------------------------------------------- inserimento: subito o con ritardo
+  _alarmAskArm(mode, zones) {
+    const st = this._alarmState();
+    const def = Number(st && st.attributes.exit_delay) || 60;
+    this._armAsk = { mode, zones };
+    if (!this._armDelay) this._armDelay = Math.max(15, Math.min(300, Math.round(def / 15) * 15));
+    return this._go('alarmarm');
+  },
+
+  _delayLabel(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  },
+
+  _alarmArmHtml() {
+    const ask = this._armAsk;
+    if (!ask) return this._homeHtml();
+    const night = ask.mode === 'night';
+    const what = ask.zones
+      ? ask.zones.map((z) => this._zoneName(z)).join(', ')
+      : this._t(night ? 'alarm.mode_night' : 'alarm.mode_away');
+    const values = [];
+    for (let v = 15; v <= 300; v += 15) values.push(v);
+    return `
+      ${this._topHtml(this._t('alarm.arm_title', { what }), 'home')}
+      <div class="stack">
+        ${this._msgHtml()}
+        <button class="btn ${night ? 'warn' : 'danger'}" data-act="alarm-armnow" ${this._busy ? 'disabled' : ''}>${rfidIcon('home', 22)}<span class="btn-line">${rfidEsc(this._t('alarm.arm_now'))}<small>${rfidEsc(this._t('alarm.arm_now_sub'))}</small></span></button>
+        <div class="label" style="text-align:center">${rfidEsc(this._t('alarm.arm_later'))}</div>
+        <div class="wheel-box">
+          <div class="wheel-mark"></div>
+          <div class="wheel" data-wheel>${values.map((v) => `<div class="wheel-item" data-sec="${v}">${this._delayLabel(v)}</div>`).join('')}</div>
+        </div>
+        <span class="hint" style="text-align:center">${rfidEsc(this._t('alarm.arm_wheel_hint'))}</span>
+        <button class="btn sec" data-act="alarm-armlater" data-later ${this._busy ? 'disabled' : ''}>${rfidEsc(this._t('alarm.arm_in', { time: this._delayLabel(this._armDelay) }))}</button>
+        <span class="hint" style="text-align:center">${rfidEsc(this._t('alarm.arm_notify_hint'))}</span>
+        <button class="btn small sec" data-act="alarm-armcancel">${rfidEsc(this._t('actions.cancel'))}</button>
+      </div>`;
+  },
+
+  // La rotella: si posiziona sul ritardo scelto e aggiorna il pulsante mentre gira (senza ridisegnare).
+  _wheelInit() {
+    const wheel = this.shadowRoot.querySelector('[data-wheel]');
+    if (!wheel) return;
+    const items = [...wheel.querySelectorAll('.wheel-item')];
+    const h = items.length ? items[0].offsetHeight || 44 : 44;
+    const idx = Math.max(0, items.findIndex((i) => Number(i.dataset.sec) === this._armDelay));
+    wheel.scrollTop = idx * h;
+    const mark = () => {
+      const i = Math.max(0, Math.min(items.length - 1, Math.round(wheel.scrollTop / h)));
+      items.forEach((el, n) => el.classList.toggle('on', n === i));
+      this._armDelay = Number(items[i].dataset.sec);
+      const btn = this.shadowRoot.querySelector('[data-later]');
+      if (btn) btn.textContent = this._t('alarm.arm_in', { time: this._delayLabel(this._armDelay) });
+    };
+    mark();
+    wheel.addEventListener('scroll', mark, { passive: true });
+    items.forEach((el, n) => el.addEventListener('click', () => wheel.scrollTo({ top: n * h, behavior: 'smooth' })));
+  },
+
+  _alarmArmGo(seconds) {
+    const ask = this._armAsk;
+    if (!ask) return undefined;
+    const data = { action: 'arm', mode: ask.mode, delay: Math.max(0, Math.min(300, Number(seconds) || 0)) };
+    if (ask.zones) data.zones = ask.zones;
+    return this._alarmRun(async () => {
+      await this._call('alarm_zones', data);
+      this._armAsk = null;
+      this._view = 'home';
+    });
+  },
+
+  _phoneChipsHtml(d, chip) {
+    const st = this._alarmState();
+    const phones = [...new Set([...((st && st.attributes.notify_targets) || []), ...(d.notify || [])])];
+    if (!phones.length) return '';
+    const label = (t) => t.replace(/^notify\./, '').replace(/^mobile_app_/, '').replace(/_/g, ' ');
+    return `<div class="label">${rfidEsc(this._t('alarm.user_phones'))}</div>
+        <div class="chips">${phones.map((t) => chip('alarm-unotify', t, (d.notify || []).includes(t), label(t))).join('')}</div>
+        <span class="hint">${rfidEsc(this._t('alarm.user_phones_hint'))}</span>`;
+  },
+
   _alarmOpenUser(id) {
     const u = this._users().find((x) => x.user_id === id);
     if (!u) return;
     this._alarmDraft = {
       userId: u.user_id, name: u.user_name, hasPin: !!u.has_pin, hasLink: !!u.has_web_link,
       arm: !!u.alarm_arm, disarm: !!u.alarm_disarm, zones: [...(u.alarm_zones || [])], days: [...(u.alarm_days || [])],
+      notify: [...(u.alarm_notify || [])],
       from: u.alarm_time_from || '', to: u.alarm_time_to || '', link: '',
     };
     this._go('alarmuser');
@@ -3335,6 +3457,7 @@ Object.assign(RFIDAccessControlCard.prototype, {
           <label class="grow"><span class="label">${rfidEsc(this._t('alarm.to'))}</span><input class="field" type="time" data-field="al-to" value="${rfidEsc(d.to)}"></label>
         </div>
         <span class="hint">${rfidEsc(this._t('alarm.hours_hint'))}</span>
+        ${this._phoneChipsHtml(d, chip)}
         <button class="btn" data-act="alarm-usave" ${this._busy ? 'disabled' : ''}>${rfidEsc(this._t('alarm.save'))}</button>
         <div class="card-box">
           <div class="row"><span class="label grow">${rfidEsc(this._t('alarm.link'))}</span>${linkState}</div>
@@ -3402,11 +3525,20 @@ Object.assign(RFIDAccessControlCard.prototype, {
           this._pin = '';
           return this._go('alarmpin');
         }
-        // Inserire: nessun PIN, parte subito il conto alla rovescia dell'uscita.
-        return this._alarmRun(async () => {
-          await this._hass.callService('alarm_control_panel', v === 'night' ? 'alarm_arm_night' : 'alarm_arm_away',
-            { entity_id: this._alarmEntityId() });
-        });
+        // Inserire: nessun PIN; si sceglie subito o con un ritardo (rotella, massimo 5 minuti).
+        return this._alarmAskArm(v === 'night' ? 'night' : 'away', null);
+      case 'alarm-armnow':
+        return this._alarmArmGo(0);
+      case 'alarm-armlater':
+        return this._alarmArmGo(this._armDelay);
+      case 'alarm-armcancel':
+        this._armAsk = null;
+        return this._go('home');
+      case 'alarm-unotify': {
+        const list = this._alarmDraft.notify;
+        this._alarmDraft.notify = list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
+        return this._render();
+      }
       case 'alarm-czonepick':
         this._camZonePick = v;
         return this._render();
@@ -3478,7 +3610,7 @@ Object.assign(RFIDAccessControlCard.prototype, {
         }
         const st = this._alarmState();
         const mode = st && st.state !== 'disarmed' && st.attributes.mode ? st.attributes.mode : 'away';
-        return this._alarmRun(() => this._call('alarm_zones', { action: 'arm', mode, zones: [v] }));
+        return this._alarmAskArm(mode, [v]);
       }
       case 'alarm-key':
         if (this._pin.length < 8) this._pin += v;
@@ -3549,7 +3681,7 @@ Object.assign(RFIDAccessControlCard.prototype, {
         return this._alarmRun(async () => {
           await this._call('alarm_set_user', {
             user_id: d.userId, alarm_arm: d.arm, alarm_disarm: d.disarm, alarm_zones: d.zones,
-            alarm_days: d.days, alarm_time_from: d.from || '', alarm_time_to: d.to || '',
+            alarm_days: d.days, alarm_time_from: d.from || '', alarm_time_to: d.to || '', alarm_notify: d.notify || [],
           });
           this._setMsg(this._t('alarm.saved'), 'ok');
         });

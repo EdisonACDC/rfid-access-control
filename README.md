@@ -189,6 +189,7 @@ From 2.0 RFID Access Control can also be an **alarm system**, with the same user
 **Works without a keypad too.** Add a "keypad" with an MQTT topic that does not exist yet (e.g. `zigbee2mqtt/keypad_home`): users, alarm and web app work right away, the real keypad can come later.
 
 - **Alarm panel** `alarm_control_panel.allarme_<keypad>` with **Away** and **Night**, exit and entry delay.
+- **Arm now or with a delay**: tapping Arm (card or web app) offers *Arm now* or a delay picked on a wheel, from 0:15 to **5:00 minutes**. When the alarm is armed, **"Alarm armed"** is sent to the phones of whoever armed it (RFID users: *Phones of this user* in the permissions; none chosen = all phones). From an automation: `rfid_access_control.alarm_zones` with `action: arm` and `delay: 120`.
 - **Zones** (default Garage, Ground floor, Outdoor). Night arms only the chosen zones; motion sensors are Away-only by default.
 - **Sensors found automatically**: every door, window or motion `binary_sensor` (e.g. Sonoff Zigbee) shows up in the card as a new sensor and is added to a zone with one tap.
 - **Trigger also when closing**: a window left open when arming does nothing, but if it **changes state** while armed the alarm goes off.
