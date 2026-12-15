@@ -741,6 +741,36 @@
           "name": "Zonen"
         }
       }
+    },
+    "pin_reset_request": {
+      "name": "PIN vergessen: Code senden",
+      "description": "Sendet einen 6-stelligen Code an das Telefon des verwendeten Home-Assistant-Kontos (10 Minuten gültig).",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        },
+        "which": {
+          "name": "PIN (admin oder operator)"
+        }
+      }
+    },
+    "pin_reset_confirm": {
+      "name": "PIN vergessen: bestätigen",
+      "description": "Code vom Telefon und neue Admin- oder Bediener-PIN.",
+      "fields": {
+        "device_id": {
+          "name": "Tastatur"
+        },
+        "which": {
+          "name": "PIN (admin oder operator)"
+        },
+        "code": {
+          "name": "Code vom Telefon"
+        },
+        "new_pin": {
+          "name": "Neue PIN"
+        }
+      }
     }
   },
   "exceptions": {
@@ -941,6 +971,18 @@
     },
     "alarm_test_armed": {
       "message": "Der Sensortest läuft nur bei unscharfer Anlage"
+    },
+    "pin_reset_no_phone": {
+      "message": "Mit deinem Konto ist kein Telefon mit der Home-Assistant-App verbunden: der Code kann nicht ankommen."
+    },
+    "pin_reset_expired": {
+      "message": "Der Code ist abgelaufen oder wurde zu oft falsch eingegeben: fordere einen neuen an."
+    },
+    "pin_reset_code_wrong": {
+      "message": "Falscher Code. Verbleibende Versuche: {tries_left}."
+    },
+    "pin_reset_invalid": {
+      "message": "Wähle die Admin-PIN oder die Bediener-PIN."
     }
   }
 }

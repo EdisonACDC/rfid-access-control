@@ -337,6 +337,51 @@ set_operator_pin:
       selector:
         text:
           type: password
+pin_reset_request:
+  name: "Forgotten PIN: send the code"
+  description: "Sends a 6-digit code to the phone of the Home Assistant account in use (valid 10 minutes)."
+  fields:
+    device_id:
+      name: Keypad
+      description: Keypad device_id (required only when more than one keypad is configured)
+      required: false
+      selector:
+        text:
+    which:
+      name: "PIN (admin or operator)"
+      required: true
+      selector:
+        select:
+          options: ["admin", "operator"]
+
+pin_reset_confirm:
+  name: "Forgotten PIN: confirm"
+  description: "Code from the phone and the new admin or operator PIN."
+  fields:
+    device_id:
+      name: Keypad
+      description: Keypad device_id (required only when more than one keypad is configured)
+      required: false
+      selector:
+        text:
+    which:
+      name: "PIN (admin or operator)"
+      required: true
+      selector:
+        select:
+          options: ["admin", "operator"]
+    code:
+      name: "Code from the phone"
+      required: true
+      selector:
+        text:
+          type: password
+    new_pin:
+      name: "New PIN"
+      required: true
+      selector:
+        text:
+          type: password
 
 clear_tamper_lock:
   name: Clear Tamper Lock

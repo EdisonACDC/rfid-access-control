@@ -244,6 +244,8 @@ Inserimento e disinserimento usano i servizi standard (`alarm_control_panel.alar
 
 **Dove sono salvati gli utenti? Li perdo aggiornando o reinstallando?** In `/config/rfid_access_control/<tastierino>.json`. Gli aggiornamenti e la rimozione dell'integrazione non toccano quel file, che finisce anche nei backup di Home Assistant.
 
+**Ho dimenticato il PIN admin o operatore?** Nella schermata del PIN tocca *Ho dimenticato il PIN*: sul telefono collegato al tuo account di Home Assistant (amministratore) arriva una notifica con un codice di 6 cifre, valido 10 minuti (massimo 5 tentativi). Con il codice scegli il nuovo PIN; utenti e tessere restano. Servizi: `pin_reset_request` e `pin_reset_confirm`.
+
 **I PIN si vedono negli stati o nei log?** No. Il sensore espone solo `has_pin`, `admin_pin_set` e `operator_pin_set`.
 
 **Altri tastierini?** È fatta e provata per il KEPZB-110. Altri tastierini Zigbee2MQTT che mandano `action` e `action_code` potrebbero funzionare: apri una segnalazione con il tuo modello.

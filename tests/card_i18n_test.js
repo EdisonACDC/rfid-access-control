@@ -479,6 +479,37 @@ check('Sensori e zone: prova sensori, 24 ore, batteria', () => {
   });
 });
 
+check('PIN dimenticato: link, codice dal telefono, nuovo PIN', () => {
+  const card = alarmCard('it');
+  card._hass.user = { is_admin: true };
+  card._render = function () {};
+  card._pinPurpose = 'operator';
+  assert.ok(card._pinHtml().includes('Ho dimenticato il PIN operatore'));
+  card._pinPurpose = 'admin';
+  assert.ok(card._pinHtml().includes('Ho dimenticato il PIN admin'));
+  const calls = [];
+  card._resp = async (svc, data) => { calls.push([svc, data]); return { sent_to: 1 }; };
+  card._call = async (svc, data) => { calls.push([svc, data]); };
+  card._act('pin-forgot', { dataset: { v: 'operator' } });
+  assert.strictEqual(card._view, 'forgotpin');
+  assert.ok(card._forgotHtml().includes('Invia il codice al mio telefono'));
+  return card._act('pin-sendcode', { dataset: {} }).then(async () => {
+    assert.strictEqual(JSON.stringify(calls[0]), JSON.stringify(['pin_reset_request', { which: 'operator' }]));
+    assert.strictEqual(card._pinPurpose, 'resetCode');
+    for (const [purpose, pin] of [['resetCode', '482913'], ['resetNew', '9182'], ['resetConfirm', '9182']]) {
+      assert.strictEqual(card._pinPurpose, purpose);
+      card._pin = pin;
+      await card._submitPin();
+    }
+    assert.strictEqual(JSON.stringify(calls[1]), JSON.stringify(['pin_reset_confirm', { which: 'operator', code: '482913', new_pin: '9182' }]));
+    assert.strictEqual(card._view, 'home');
+    const user = alarmCard('it');
+    user._hass.user = { is_admin: false };
+    user._resetWhich = 'admin';
+    assert.ok(user._forgotHtml().includes('Solo un amministratore') && !user._forgotHtml().includes('pin-sendcode'));
+  });
+});
+
 Promise.all(pending).then(() => {
   if (failures.length) {
     console.error(`${failures.length} test falliti:`);

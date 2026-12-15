@@ -219,6 +219,8 @@ Services: `alarm_settings`, `alarm_set_sensor`, `alarm_remove_sensor`, `alarm_se
 
 **Where are users stored? Do I lose them when I update or reinstall?** In `/config/rfid_access_control/<keypad>.json`. Updates and removing the integration keep that file, and it is included in Home Assistant backups.
 
+**Forgot the admin or operator PIN?** On the PIN screen tap *I forgot the PIN*: a 6-digit code arrives as a notification on the phone linked to your Home Assistant (administrator) account, valid 10 minutes (5 tries). With it you choose the new PIN; users and cards stay. Services: `pin_reset_request` and `pin_reset_confirm`.
+
 **Can I see the PINs in the states or the logs?** No. The sensor only exposes `has_pin`, `admin_pin_set` and `operator_pin_set`.
 
 **Other keypads?** It is built and tested for the KEPZB-110. Other Zigbee2MQTT keypads that send `action` and `action_code` may work – please open an issue with your model.

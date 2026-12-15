@@ -1,6 +1,8 @@
 """RFID Access Control integration for Home Assistant - v2.0 (con modulo allarme)."""
 import asyncio
 import copy
+import hashlib
+import hmac
 import json
 import logging
 import time
@@ -25,6 +27,8 @@ from .const import (
     VERSION,
     EVENT_TAMPER_LOCKED,
     SERVICE_SET_OPERATOR_PIN,
+    SERVICE_PIN_RESET_REQUEST,
+    SERVICE_PIN_RESET_CONFIRM,
     SERVICE_CLEAR_TAMPER_LOCK,
     SERVICE_ADD_USER,
     SERVICE_REMOVE_USER,
@@ -128,6 +132,7 @@ CONFIG_SCHEMA = vol.Schema({
 
 # Servizi che rispondono con un valore (verifiche PIN, test codice).
 RESPONSE_SERVICES = {
+    SERVICE_PIN_RESET_REQUEST,
     SERVICE_ALARM_ARM_PREVIEW,
     SERVICE_VERIFY_ADMIN_PIN,
     SERVICE_VERIFY_OPERATOR_PIN,
@@ -401,7 +406,9 @@ async def _set_system_pin(hass: HomeAssistant, rt: dict, call: ServiceCall, whic
         raise _err("system_pins_must_differ")
 
     current = db.admin_pin if which == "admin" else db.operator_pin
-    if current:
+    if current and call.data.get("_reset_ok") is True:
+        pass  # PIN dimenticato: già verificato con il codice arrivato sul telefono
+    elif current:
         given = str(call.data.get("current_pin", "")).strip()
         _require_valid(_verified(rt, which, current, given), which)
 
@@ -540,6 +547,8 @@ SERVICE_FIELDS = {
     SERVICE_LIST_USERS: ("device_id",),
     SERVICE_SET_ADMIN_PIN: ("device_id", "new_pin", "current_pin"),
     SERVICE_SET_OPERATOR_PIN: ("device_id", "new_pin", "current_pin"),
+    SERVICE_PIN_RESET_REQUEST: ("device_id", "which"),
+    SERVICE_PIN_RESET_CONFIRM: ("device_id", "which", "code", "new_pin"),
     SERVICE_CLEAR_TAMPER_LOCK: ("device_id", "pin"),
     SERVICE_VERIFY_ADMIN_PIN: ("device_id", "pin"),
     SERVICE_VERIFY_OPERATOR_PIN: ("device_id", "pin"),
@@ -594,6 +603,8 @@ def _register_services(hass: HomeAssistant):
         SERVICE_VALIDATE_ACCESS: _svc_validate_access,
         SERVICE_LIST_USERS: _svc_list_users,
         SERVICE_SET_ADMIN_PIN: _svc_set_admin_pin,
+        SERVICE_PIN_RESET_REQUEST: _svc_pin_reset_request,
+        SERVICE_PIN_RESET_CONFIRM: _svc_pin_reset_confirm,
         SERVICE_SET_OPERATOR_PIN: _svc_set_operator_pin,
         SERVICE_CLEAR_TAMPER_LOCK: _svc_clear_tamper_lock,
         SERVICE_VERIFY_ADMIN_PIN: _svc_verify_admin_pin,
@@ -784,6 +795,79 @@ async def _svc_set_admin_pin(hass, rt, call):
 
 async def _svc_set_operator_pin(hass, rt, call):
     await _set_system_pin(hass, rt, call, "operator")
+
+
+PIN_RESET_SECONDS = 600
+PIN_RESET_TRIES = 5
+
+
+def _phones_of(hass, user_id) -> list:
+    """Telefoni (app Companion) collegati a un account di Home Assistant."""
+    from homeassistant.util import slugify
+
+    phones = []
+    for entry in hass.config_entries.async_entries("mobile_app"):
+        if user_id and entry.data.get("user_id") == user_id and entry.data.get("device_name"):
+            service = "mobile_app_" + slugify(entry.data["device_name"])
+            if hass.services.has_service("notify", service):
+                phones.append(service)
+    return phones
+
+
+async def _svc_pin_reset_request(hass, rt, call):
+    """PIN dimenticato, passo 1: un codice di 6 cifre arriva sul telefono di chi è collegato.
+
+    Due fattori: l'account di Home Assistant (amministratore) e il telefono collegato a quell'account.
+    Il codice vale 10 minuti, si può sbagliare 5 volte e non compare mai negli stati o nei log.
+    """
+    import secrets
+
+    which = str(call.data.get("which", "") or "")
+    if which not in ("admin", "operator"):
+        raise _err("pin_reset_invalid")
+    user_id = getattr(call.context, "user_id", None)
+    phones = _phones_of(hass, user_id)
+    if not phones:
+        raise _err("pin_reset_no_phone")
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    rt.setdefault("pin_reset", {})[which] = {
+        "hash": hashlib.sha256(code.encode()).hexdigest(), "user_id": user_id,
+        "until": time.time() + PIN_RESET_SECONDS, "tries": 0,
+    }
+    label = "admin" if which == "admin" else "operatore"
+    for service in phones:
+        await hass.services.async_call("notify", service, {
+            "title": "Codice di verifica",
+            "message": f"Codice per reimpostare il PIN {label} di '{rt['device_id']}': {code}. "
+                       "Vale 10 minuti. Se non sei stato tu, non darlo a nessuno.",
+            "data": {"tag": "rfid_pin_reset", "push": {"interruption-level": "time-sensitive"}},
+        }, blocking=True)
+    _LOGGER.warning("Codice per reimpostare il PIN %s di '%s' inviato a %s telefono/i", which, rt["device_id"], len(phones))
+    return {"sent_to": len(phones), "expires_in": PIN_RESET_SECONDS}
+
+
+async def _svc_pin_reset_confirm(hass, rt, call):
+    """PIN dimenticato, passo 2: codice dal telefono + nuovo PIN."""
+    which = str(call.data.get("which", "") or "")
+    pending = rt.get("pin_reset", {}).get(which)
+    user_id = getattr(call.context, "user_id", None)
+    if not pending or pending["user_id"] != user_id:
+        raise _err("pin_reset_expired")
+    if time.time() > pending["until"] or pending["tries"] >= PIN_RESET_TRIES:
+        rt["pin_reset"].pop(which, None)
+        raise _err("pin_reset_expired")
+    code = str(call.data.get("code", "") or "").strip()
+    if not hmac.compare_digest(hashlib.sha256(code.encode()).hexdigest(), pending["hash"]):
+        pending["tries"] += 1
+        if pending["tries"] >= PIN_RESET_TRIES:
+            rt["pin_reset"].pop(which, None)
+            raise _err("pin_reset_expired")
+        raise _err("pin_reset_code_wrong", tries_left=PIN_RESET_TRIES - pending["tries"])
+    data = {"new_pin": call.data.get("new_pin", ""), "_reset_ok": True}
+    await _set_system_pin(hass, rt, type("Call", (), {"data": data, "context": call.context})(), which)
+    rt["pin_reset"].pop(which, None)
+    rt["lockouts"][which].reset()
+    _LOGGER.warning("PIN %s di '%s' reimpostato con il codice sul telefono", which, rt["device_id"])
 
 
 async def _svc_clear_tamper_lock(hass, rt, call):
