@@ -741,6 +741,36 @@
           "name": "Zone"
         }
       }
+    },
+    "pin_reset_request": {
+      "name": "PIN dimenticato: invia il codice",
+      "description": "Manda un codice di 6 cifre al telefono dell'account di Home Assistant in uso (vale 10 minuti).",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "which": {
+          "name": "PIN (admin o operator)"
+        }
+      }
+    },
+    "pin_reset_confirm": {
+      "name": "PIN dimenticato: conferma",
+      "description": "Codice arrivato sul telefono e nuovo PIN admin o operatore.",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "which": {
+          "name": "PIN (admin o operator)"
+        },
+        "code": {
+          "name": "Codice dal telefono"
+        },
+        "new_pin": {
+          "name": "Nuovo PIN"
+        }
+      }
     }
   },
   "exceptions": {
@@ -941,6 +971,18 @@
     },
     "alarm_test_armed": {
       "message": "La prova sensori si fa solo con l'allarme disinserito"
+    },
+    "pin_reset_no_phone": {
+      "message": "Nessun telefono con l'app Home Assistant è collegato al tuo account: il codice non può arrivare."
+    },
+    "pin_reset_expired": {
+      "message": "Il codice è scaduto o è stato sbagliato troppe volte: chiedine uno nuovo."
+    },
+    "pin_reset_code_wrong": {
+      "message": "Codice sbagliato. Tentativi rimasti: {tries_left}."
+    },
+    "pin_reset_invalid": {
+      "message": "Scegli il PIN admin o il PIN operatore."
     }
   }
 }

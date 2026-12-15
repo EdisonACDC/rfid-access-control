@@ -741,6 +741,36 @@
           "name": "Zones"
         }
       }
+    },
+    "pin_reset_request": {
+      "name": "Forgotten PIN: send the code",
+      "description": "Sends a 6-digit code to the phone of the Home Assistant account in use (valid 10 minutes).",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "which": {
+          "name": "PIN (admin or operator)"
+        }
+      }
+    },
+    "pin_reset_confirm": {
+      "name": "Forgotten PIN: confirm",
+      "description": "Code from the phone and the new admin or operator PIN.",
+      "fields": {
+        "device_id": {
+          "name": "Keypad"
+        },
+        "which": {
+          "name": "PIN (admin or operator)"
+        },
+        "code": {
+          "name": "Code from the phone"
+        },
+        "new_pin": {
+          "name": "New PIN"
+        }
+      }
     }
   },
   "exceptions": {
@@ -941,6 +971,18 @@
     },
     "alarm_test_armed": {
       "message": "The sensor test only runs with the alarm disarmed"
+    },
+    "pin_reset_no_phone": {
+      "message": "No phone with the Home Assistant app is linked to your account: the code cannot be sent."
+    },
+    "pin_reset_expired": {
+      "message": "The code expired or was entered wrong too many times: ask for a new one."
+    },
+    "pin_reset_code_wrong": {
+      "message": "Wrong code. Tries left: {tries_left}."
+    },
+    "pin_reset_invalid": {
+      "message": "Choose the admin PIN or the operator PIN."
     }
   }
 }

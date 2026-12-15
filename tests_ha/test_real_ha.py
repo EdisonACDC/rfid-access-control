@@ -138,3 +138,66 @@ async def test_options_flow_opens_and_saves(hass: HomeAssistant, mqtt_mock) -> N
     await hass.async_block_till_done()
     assert result["type"] == "create_entry"
     assert entry.options["tamper_delay"] == 5
+
+
+async def test_forgotten_pin_reset_with_phone_code(hass: HomeAssistant, mqtt_mock) -> None:
+    """PIN dimenticato: codice di 6 cifre sul telefono dell'account (2 fattori), poi nuovo PIN."""
+    import re
+
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    await _setup(hass)
+    admin = await _with_pins(hass)
+    no_phone = await _call(hass, "verify_operator_pin", {"pin": "5307"}, None, response=True)
+    assert no_phone["valid"] is True
+    with pytest.raises(Exception, match="telefono|phone"):
+        await _call(hass, "pin_reset_request", {"which": "operator"}, admin, response=True)
+    phone = async_mock_service(hass, "notify", "mobile_app_iphone_marius")
+    MockConfigEntry(domain="mobile_app", data={"user_id": admin.user_id, "device_name": "iPhone Marius"}).add_to_hass(hass)
+    sent = await _call(hass, "pin_reset_request", {"which": "operator"}, admin, response=True)
+    assert sent["sent_to"] == 1 and sent["expires_in"] == 600
+    code = re.search(r"\b(\d{6})\b", phone[-1].data["message"]).group(1)
+    assert code not in str(hass.states.get(SENSOR).attributes)
+    with pytest.raises(Exception, match="4"):
+        await _call(hass, "pin_reset_confirm", {"which": "operator", "code": "000000" if code != "000000" else "111111",
+                                                 "new_pin": "9182"}, admin)
+    # un altro account non può usare il codice
+    other = await _ctx(hass, "system-admin")
+    with pytest.raises(Exception):
+        await _call(hass, "pin_reset_confirm", {"which": "operator", "code": code, "new_pin": "9182"}, other)
+    await _call(hass, "pin_reset_confirm", {"which": "operator", "code": code, "new_pin": "9182"}, admin)
+    assert (await _call(hass, "verify_operator_pin", {"pin": "9182"}, None, response=True))["valid"] is True
+    assert (await _call(hass, "verify_operator_pin", {"pin": "5307"}, None, response=True))["valid"] is False
+    # il codice vale una volta sola
+    with pytest.raises(Exception):
+        await _call(hass, "pin_reset_confirm", {"which": "operator", "code": code, "new_pin": "6655"}, admin)
+    # admin: nuovo PIN uguale all'operatore = rifiutato
+    await _call(hass, "pin_reset_request", {"which": "admin"}, admin, response=True)
+    code = re.search(r"\b(\d{6})\b", phone[-1].data["message"]).group(1)
+    with pytest.raises(Exception):
+        await _call(hass, "pin_reset_confirm", {"which": "admin", "code": code, "new_pin": "9182"}, admin)
+    await _call(hass, "pin_reset_confirm", {"which": "admin", "code": code, "new_pin": "7341"}, admin)
+    assert (await _call(hass, "verify_admin_pin", {"pin": "7341"}, None, response=True))["valid"] is True
+    # utenti normali non possono chiedere il codice
+    user = await _ctx(hass, "system-users")
+    with pytest.raises(Unauthorized):
+        await _call(hass, "pin_reset_request", {"which": "admin"}, user, response=True)
+
+
+async def test_reset_code_locks_after_five_wrong(hass: HomeAssistant, mqtt_mock) -> None:
+    import re
+
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    await _setup(hass)
+    admin = await _with_pins(hass)
+    phone = async_mock_service(hass, "notify", "mobile_app_iphone_marius")
+    MockConfigEntry(domain="mobile_app", data={"user_id": admin.user_id, "device_name": "iPhone Marius"}).add_to_hass(hass)
+    await _call(hass, "pin_reset_request", {"which": "operator"}, admin, response=True)
+    code = re.search(r"\b(\d{6})\b", phone[-1].data["message"]).group(1)
+    wrong = "000000" if code != "000000" else "111111"
+    for _ in range(5):
+        with pytest.raises(Exception):
+            await _call(hass, "pin_reset_confirm", {"which": "operator", "code": wrong, "new_pin": "9182"}, admin)
+    with pytest.raises(Exception):
+        await _call(hass, "pin_reset_confirm", {"which": "operator", "code": code, "new_pin": "9182"}, admin)

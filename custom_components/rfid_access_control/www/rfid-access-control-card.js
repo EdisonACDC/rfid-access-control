@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b16';
+const RFID_CARD_VERSION = '2.0.0b17';
 
 const RFID_CARD_CSS = `
 :host { display: block; }
@@ -527,6 +527,19 @@ const RFID_I18N = {
     'pin.sub.changeAdminConfirm': 'To confirm',
     'pin.title.copyUser': 'Admin PIN of the target keypad',
     'pin.title.default': 'PIN',
+    'pin.title.resetCode': "Code from your phone",
+    'pin.sub.resetCode': "Type the 6 digits that arrived as a notification (valid 10 minutes).",
+    'pin.title.resetNew': "New PIN",
+    'pin.sub.resetNew': "4-8 digits; admin and operator PIN must be different.",
+    'pin.title.resetConfirm': "Repeat the new PIN",
+    'pin.sub.resetConfirm': "Type the new PIN again.",
+    'pin.reset_text': "A 6-digit code will arrive as a notification on the phone linked to your Home Assistant account. With the code you choose the new PIN.",
+    'pin.reset_ask_admin': "Only a Home Assistant administrator can reset a PIN: ask them to open this card with their account.",
+    'pin.reset_send': "Send the code to my phone",
+    'pin.reset_sent': "Code sent to {count} phone(s).",
+    'pin.reset_code_six': "The code has 6 digits.",
+    'pin.forgot_operator': "I forgot the operator PIN",
+    'pin.forgot_admin': "I forgot the admin PIN",
     'pin.enter': 'Enter',
     'pin.delete_aria': 'Delete',
     'pin.digits_aria': '{count} digits entered',
@@ -936,6 +949,19 @@ const RFID_I18N = {
     'pin.sub.changeAdminConfirm': 'Per confermare',
     'pin.title.copyUser': 'PIN admin di destinazione',
     'pin.title.default': 'PIN',
+    'pin.title.resetCode': "Codice dal telefono",
+    'pin.sub.resetCode': "Scrivi le 6 cifre arrivate con la notifica (valgono 10 minuti).",
+    'pin.title.resetNew': "Nuovo PIN",
+    'pin.sub.resetNew': "Da 4 a 8 cifre; PIN admin e operatore devono essere diversi.",
+    'pin.title.resetConfirm': "Ripeti il nuovo PIN",
+    'pin.sub.resetConfirm': "Scrivi di nuovo il nuovo PIN.",
+    'pin.reset_text': "Sul telefono collegato al tuo account di Home Assistant arriva una notifica con un codice di 6 cifre. Con il codice scegli il nuovo PIN.",
+    'pin.reset_ask_admin': "Solo un amministratore di Home Assistant può reimpostare un PIN: chiedigli di aprire questa card con il suo account.",
+    'pin.reset_send': "Invia il codice al mio telefono",
+    'pin.reset_sent': "Codice inviato a {count} telefono/i.",
+    'pin.reset_code_six': "Il codice ha 6 cifre.",
+    'pin.forgot_operator': "Ho dimenticato il PIN operatore",
+    'pin.forgot_admin': "Ho dimenticato il PIN admin",
     'pin.enter': 'Entra',
     'pin.delete_aria': 'Cancella',
     'pin.digits_aria': '{count} cifre inserite',
@@ -1345,6 +1371,19 @@ const RFID_I18N = {
     'pin.sub.changeAdminConfirm': 'Zur Bestätigung',
     'pin.title.copyUser': 'Admin-PIN der Ziel-Tastatur',
     'pin.title.default': 'PIN',
+    'pin.title.resetCode': "Code vom Telefon",
+    'pin.sub.resetCode': "Gib die 6 Ziffern aus der Benachrichtigung ein (10 Minuten gültig).",
+    'pin.title.resetNew': "Neue PIN",
+    'pin.sub.resetNew': "4-8 Ziffern; Admin- und Bediener-PIN müssen verschieden sein.",
+    'pin.title.resetConfirm': "Neue PIN wiederholen",
+    'pin.sub.resetConfirm': "Gib die neue PIN noch einmal ein.",
+    'pin.reset_text': "Auf das mit deinem Home-Assistant-Konto verbundene Telefon kommt eine Benachrichtigung mit einem 6-stelligen Code. Damit wählst du die neue PIN.",
+    'pin.reset_ask_admin': "Nur ein Home-Assistant-Administrator kann eine PIN zurücksetzen: bitte ihn, diese Karte mit seinem Konto zu öffnen.",
+    'pin.reset_send': "Code an mein Telefon senden",
+    'pin.reset_sent': "Code an {count} Telefon(e) gesendet.",
+    'pin.reset_code_six': "Der Code hat 6 Ziffern.",
+    'pin.forgot_operator': "Bediener-PIN vergessen",
+    'pin.forgot_admin': "Admin-PIN vergessen",
     'pin.enter': 'Bestätigen',
     'pin.delete_aria': 'Löschen',
     'pin.digits_aria': '{count} Ziffern eingegeben',
@@ -1734,7 +1773,8 @@ class RFIDAccessControlCard extends HTMLElement {
   _pinTitle() {
     const p = this._pinPurpose;
     const known = ['admin', 'operator', 'unlock', 'newOperator', 'confirmOperator', 'setupAdmin', 'confirmAdmin',
-      'setupOperator', 'confirmSetupOperator', 'revealPin', 'changeAdminCurrent', 'changeAdminNew', 'changeAdminConfirm', 'copyUser'];
+      'setupOperator', 'confirmSetupOperator', 'revealPin', 'changeAdminCurrent', 'changeAdminNew', 'changeAdminConfirm', 'copyUser',
+      'resetCode', 'resetNew', 'resetConfirm'];
     if (!known.includes(p)) return [this._t('pin.title.default'), ''];
     const title = this._t(`pin.title.${p}`);
     const sub = p === 'copyUser' ? this._t('copy.target_sub', { keypad: rfidKeypadLabel(this._copyTarget) }) : this._t(`pin.sub.${p}`);
@@ -1760,12 +1800,41 @@ class RFIDAccessControlCard extends HTMLElement {
         ${this._pinError ? `<div class="msg err" role="alert">${rfidEsc(this._pinError)}</div>` : ''}
         <div class="keys">${keys}</div>
         <button class="btn" data-act="pin-submit" ${ready ? '' : 'disabled'} style="max-width:300px;width:100%">${rfidEsc(this._t('pin.enter'))}</button>
+        ${this._forgotLinkHtml()}
+      </div>`;
+  }
+
+  // "Ho dimenticato il PIN": operatore → si reimposta con il PIN admin; admin → lo azzera un amministratore di HA.
+  _forgotLinkHtml() {
+    const p = this._pinPurpose;
+    if (['operator', 'unlock'].includes(p)) {
+      return `<button class="linkbtn" data-act="pin-forgot" data-v="operator">${rfidEsc(this._t('pin.forgot_operator'))}</button>`;
+    }
+    if (['admin', 'revealPin', 'changeAdminCurrent'].includes(p)) {
+      return `<button class="linkbtn" data-act="pin-forgot" data-v="admin">${rfidEsc(this._t('pin.forgot_admin'))}</button>`;
+    }
+    return '';
+  }
+
+  // PIN dimenticato: un codice arriva come notifica sul telefono dell'account di Home Assistant (2 fattori).
+  _forgotHtml() {
+    const isAdmin = !!(this._hass && this._hass.user && this._hass.user.is_admin);
+    const which = this._resetWhich === 'admin' ? 'admin' : 'operator';
+    return `
+      ${this._topHtml(this._t(which === 'admin' ? 'pin.forgot_admin' : 'pin.forgot_operator'), 'home')}
+      <div class="stack">
+        ${this._msgHtml()}
+        <div class="card-box">
+          <p class="sub" style="margin:0">${rfidEsc(this._t(isAdmin ? 'pin.reset_text' : 'pin.reset_ask_admin'))}</p>
+        </div>
+        ${isAdmin ? `<button class="btn" data-act="pin-sendcode" ${this._busy ? 'disabled' : ''}>${rfidIcon('shield', 20)}<span>${rfidEsc(this._t('pin.reset_send'))}</span></button>` : ''}
+        <button class="btn sec" data-act="nav" data-v="home">${rfidEsc(this._t('actions.cancel'))}</button>
       </div>`;
   }
 
   _pinBack() {
     const back = {
-      admin: 'home', operator: 'home', unlock: 'tamper', newOperator: 'operator', confirmOperator: 'operator',
+      admin: 'home', operator: 'home', unlock: 'tamper', resetCode: 'forgotpin', resetNew: 'forgotpin', resetConfirm: 'forgotpin', newOperator: 'operator', confirmOperator: 'operator',
       setupAdmin: 'home', confirmAdmin: 'home', setupOperator: 'home', confirmSetupOperator: 'home',
       revealPin: 'newuser', copyUser: 'newuser', changeAdminCurrent: 'users', changeAdminNew: 'users', changeAdminConfirm: 'users',
     };
@@ -1791,6 +1860,34 @@ class RFIDAccessControlCard extends HTMLElement {
         this._operatorPin = pin;
         this._unlocked = true;
         return this._go('operator', { _pin: '' });
+      }
+      if (purpose === 'resetCode') {
+        if (pin.length !== 6) return this._pinFail(this._t('pin.reset_code_six'));
+        this._resetCode = pin;
+        this._pin = '';
+        return this._go('pin', { _pinPurpose: 'resetNew' });
+      }
+      if (purpose === 'resetNew') {
+        this._draft = { resetNew: pin };
+        this._pin = '';
+        return this._go('pin', { _pinPurpose: 'resetConfirm' });
+      }
+      if (purpose === 'resetConfirm') {
+        if (pin !== this._draft?.resetNew) return this._pinFail(this._t('pin.mismatch'), 'resetNew');
+        const which = this._resetWhich === 'admin' ? 'admin' : 'operator';
+        try {
+          await this._call('pin_reset_confirm', { which, code: this._resetCode, new_pin: pin });
+        } catch (err) {
+          // Codice sbagliato: si riscrive il codice (il server conta i tentativi)
+          this._resetCode = '';
+          this._draft = null;
+          return this._pinFail(err.message || this._t('pin.op_failed'), 'resetCode');
+        }
+        this._resetCode = '';
+        this._draft = null;
+        this._pin = '';
+        this._setMsg(this._t(which === 'admin' ? 'pin.admin_changed' : 'pin.operator_changed'), 'ok');
+        return this._go('home');
       }
       if (purpose === 'revealPin') {
         // Il server controlla il PIN admin (conta nel blocco) e restituisce il PIN dell'utente.
@@ -1917,6 +2014,8 @@ class RFIDAccessControlCard extends HTMLElement {
       body = `<div class="loading">${rfidEsc(this._t('loading'))}</div>`;
     } else if (this._view === 'pin') {
       body = this._pinHtml();
+    } else if (this._view === 'forgotpin') {
+      body = this._forgotHtml();
     } else if (this._view === 'tamper') {
       body = this._tamperHtml();
     } else if (this._view === 'users') {
@@ -2635,6 +2734,22 @@ class RFIDAccessControlCard extends HTMLElement {
         return this._startPin('operator', 'operator');
       case 'tamper-unlock':
         return this._startPin('unlock', 'tamper');
+      case 'pin-forgot':
+        this._pinError = '';
+        this._resetWhich = el.dataset.v === 'admin' ? 'admin' : 'operator';
+        return this._go('forgotpin');
+      case 'pin-sendcode':
+        if (this._busy) return undefined;
+        this._busy = true;
+        return Promise.resolve(this._resp('pin_reset_request', { which: this._resetWhich })).then((r) => {
+          this._busy = false;
+          this._setMsg(this._t('pin.reset_sent', { count: (r && r.sent_to) || 1 }), 'ok');
+          this._startPin('resetCode', 'home');
+        }).catch((err) => {
+          this._busy = false;
+          this._setMsg(err.message || this._t('pin.op_failed'), 'err');
+          this._render();
+        });
       case 'setup': {
         const a = this._attrs();
         return this._startPin(a.admin_pin_set ? 'setupOperator' : 'setupAdmin', 'home');
@@ -2998,6 +3113,7 @@ const RFID_ALARM_TAG_CSS = `
 .wheel-item { height: 44px; line-height: 44px; text-align: center; font-size: 20px; color: var(--secondary-text-color, #5b6470); scroll-snap-align: center; font-variant-numeric: tabular-nums; cursor: pointer; }
 .wheel-item.on { color: var(--primary-text-color, #1b1f24); font-size: 26px; font-weight: 700; }
 .btn.warn { background: #e37400; color: #fff; }
+.linkbtn { background: none; border: 0; color: #1557b0; font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer; padding: 10px; min-height: 44px; }
 `;
 
 Object.assign(RFIDAccessControlCard.prototype, {

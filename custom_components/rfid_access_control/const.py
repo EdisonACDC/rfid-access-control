@@ -21,7 +21,7 @@ CONF_TAMPER_DELAY = "tamper_delay"
 DEFAULT_TAMPER_DELAY = 3
 
 # Versione dell'integrazione: serve anche per il numero di versione della risorsa Lovelace
-VERSION = "2.0.0b16"
+VERSION = "2.0.0b17"
 
 # Modulo allarme (2.0): opzione del tastierino, spenta di base
 CONF_ALARM = "alarm_enabled"
@@ -48,6 +48,9 @@ SERVICE_VALIDATE_ACCESS = "validate_access"
 SERVICE_LIST_USERS = "list_users"
 SERVICE_SET_ADMIN_PIN = "set_admin_pin"
 SERVICE_SET_OPERATOR_PIN = "set_operator_pin"
+# PIN dimenticato: codice di verifica sul telefono dell'utente di Home Assistant (2 fattori)
+SERVICE_PIN_RESET_REQUEST = "pin_reset_request"
+SERVICE_PIN_RESET_CONFIRM = "pin_reset_confirm"
 SERVICE_CLEAR_TAMPER_LOCK = "clear_tamper_lock"
 SERVICE_VERIFY_ADMIN_PIN = "verify_admin_pin"
 SERVICE_VERIFY_OPERATOR_PIN = "verify_operator_pin"
@@ -162,6 +165,8 @@ ADMIN_SERVICES = (
     "copy_user",
     "set_admin_pin",
     "set_operator_pin",
+    "pin_reset_request",
+    "pin_reset_confirm",
     "get_user_pin",
     "clear_tamper_lock",
     "set_installer_mode",
