@@ -983,6 +983,9 @@
     },
     "pin_reset_invalid": {
       "message": "Wähle die Admin-PIN oder die Bediener-PIN."
+    },
+    "pin_reset_send_failed": {
+      "message": "Der Code hat kein Gerät erreicht ({devices}). Prüfe die Home-Assistant-App auf dem Telefon."
     }
   }
 }

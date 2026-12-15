@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b17';
+const RFID_CARD_VERSION = '2.0.0b18';
 
 const RFID_CARD_CSS = `
 :host { display: block; }
@@ -527,6 +527,9 @@ const RFID_I18N = {
     'pin.sub.changeAdminConfirm': 'To confirm',
     'pin.title.copyUser': 'Admin PIN of the target keypad',
     'pin.title.default': 'PIN',
+    'pin.reset_sent_to': "Code sent to: {devices}.",
+    'pin.reset_failed_to': "Not delivered: {devices}.",
+    'pin.reset_paste': "Paste the code",
     'pin.title.resetCode': "Code from your phone",
     'pin.sub.resetCode': "Type the 6 digits that arrived as a notification (valid 10 minutes).",
     'pin.title.resetNew': "New PIN",
@@ -949,6 +952,9 @@ const RFID_I18N = {
     'pin.sub.changeAdminConfirm': 'Per confermare',
     'pin.title.copyUser': 'PIN admin di destinazione',
     'pin.title.default': 'PIN',
+    'pin.reset_sent_to': "Codice inviato a: {devices}.",
+    'pin.reset_failed_to': "Non riuscito: {devices}.",
+    'pin.reset_paste': "Incolla il codice",
     'pin.title.resetCode': "Codice dal telefono",
     'pin.sub.resetCode': "Scrivi le 6 cifre arrivate con la notifica (valgono 10 minuti).",
     'pin.title.resetNew': "Nuovo PIN",
@@ -1371,6 +1377,9 @@ const RFID_I18N = {
     'pin.sub.changeAdminConfirm': 'Zur Bestätigung',
     'pin.title.copyUser': 'Admin-PIN der Ziel-Tastatur',
     'pin.title.default': 'PIN',
+    'pin.reset_sent_to': "Code gesendet an: {devices}.",
+    'pin.reset_failed_to': "Nicht zugestellt: {devices}.",
+    'pin.reset_paste': "Code einfügen",
     'pin.title.resetCode': "Code vom Telefon",
     'pin.sub.resetCode': "Gib die 6 Ziffern aus der Benachrichtigung ein (10 Minuten gültig).",
     'pin.title.resetNew': "Neue PIN",
@@ -1606,6 +1615,10 @@ class RFIDAccessControlCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    if (!this._resetChecked && this.config) {
+      this._resetRestore();
+      if (this._view === 'pin') this._render();
+    }
     const snapshot = this._statusSnapshot();
     const changed = snapshot !== this._snapshot;
     this._snapshot = snapshot;
@@ -1796,6 +1809,8 @@ class RFIDAccessControlCard extends HTMLElement {
       ${this._topHtml(title, this._pinBack())}
       <div class="center">
         <div class="sub">${rfidEsc(sub)}</div>
+        ${this._pinPurpose === 'resetCode' && this._resetSentTo ? `<div class="hint" style="text-align:center">${rfidEsc(this._resetSentTo)}</div>` : ''}
+        ${this._pinPurpose === 'resetCode' ? `<input class="field" style="max-width:300px;text-align:center;font-size:24px;letter-spacing:6px" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="${rfidEsc(this._t('pin.reset_paste'))}" data-field="reset-code" aria-label="${rfidEsc(this._t('pin.title.resetCode'))}">` : ''}
         <div class="dots" aria-label="${rfidEsc(this._t('pin.digits_aria', { count: n }))}">${dotHtml}</div>
         ${this._pinError ? `<div class="msg err" role="alert">${rfidEsc(this._pinError)}</div>` : ''}
         <div class="keys">${keys}</div>
@@ -1828,8 +1843,36 @@ class RFIDAccessControlCard extends HTMLElement {
           <p class="sub" style="margin:0">${rfidEsc(this._t(isAdmin ? 'pin.reset_text' : 'pin.reset_ask_admin'))}</p>
         </div>
         ${isAdmin ? `<button class="btn" data-act="pin-sendcode" ${this._busy ? 'disabled' : ''}>${rfidIcon('shield', 20)}<span>${rfidEsc(this._t('pin.reset_send'))}</span></button>` : ''}
-        <button class="btn sec" data-act="nav" data-v="home">${rfidEsc(this._t('actions.cancel'))}</button>
+        <button class="btn sec" data-act="pin-resetcancel">${rfidEsc(this._t('actions.cancel'))}</button>
       </div>`;
+  }
+
+  // Il passaggio "codice dal telefono" sopravvive al ricaricamento della card (si va a copiare il codice
+  // in un'altra app e la card riparte da capo): si ricorda per 10 minuti, il codice no.
+  _resetKey() { return `rfid_pin_reset:${this.config ? this.config.entity : ''}`; }
+
+  _resetSave(clear = false) {
+    try {
+      if (clear) localStorage.removeItem(this._resetKey());
+      else localStorage.setItem(this._resetKey(), JSON.stringify({ which: this._resetWhich, until: Date.now() + 600000, sent: this._resetSentTo || '' }));
+    } catch (e) { /* browser senza storage: si rifà la richiesta */ }
+  }
+
+  _resetRestore() {
+    if (this._resetChecked) return;
+    this._resetChecked = true;
+    try {
+      const raw = localStorage.getItem(this._resetKey());
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (!saved || !(saved.until > Date.now())) { localStorage.removeItem(this._resetKey()); return; }
+      this._resetWhich = saved.which === 'admin' ? 'admin' : 'operator';
+      this._resetSentTo = saved.sent || '';
+      this._pin = '';
+      this._pinPurpose = 'resetCode';
+      this._pinTarget = 'home';
+      this._view = 'pin';
+    } catch (e) { /* niente da riprendere */ }
   }
 
   _pinBack() {
@@ -1886,6 +1929,8 @@ class RFIDAccessControlCard extends HTMLElement {
         this._resetCode = '';
         this._draft = null;
         this._pin = '';
+        this._resetSentTo = '';
+        this._resetSave(true);
         this._setMsg(this._t(which === 'admin' ? 'pin.admin_changed' : 'pin.operator_changed'), 'ok');
         return this._go('home');
       }
@@ -2662,6 +2707,14 @@ class RFIDAccessControlCard extends HTMLElement {
       return;
     }
     if (field === 'test-code') return;
+    if (field === 'reset-code') {
+      // Codice incollato o scritto: appena ci sono 6 cifre si va avanti da soli
+      const digits = String(e.target.value || '').replace(/\D/g, '').slice(0, 6);
+      if (digits !== e.target.value) e.target.value = digits;
+      this._pin = digits;
+      if (digits.length === 6) this._submitPin();
+      return;
+    }
     if (field.startsWith('al-')) return this._alarmInput(field, e.target.value, e.target, e.type);
     if (field === 'copy-target') {
       this._copyTarget = e.target.value;
@@ -2734,6 +2787,9 @@ class RFIDAccessControlCard extends HTMLElement {
         return this._startPin('operator', 'operator');
       case 'tamper-unlock':
         return this._startPin('unlock', 'tamper');
+      case 'pin-resetcancel':
+        this._resetSave(true);
+        return this._go('home');
       case 'pin-forgot':
         this._pinError = '';
         this._resetWhich = el.dataset.v === 'admin' ? 'admin' : 'operator';
@@ -2743,7 +2799,11 @@ class RFIDAccessControlCard extends HTMLElement {
         this._busy = true;
         return Promise.resolve(this._resp('pin_reset_request', { which: this._resetWhich })).then((r) => {
           this._busy = false;
-          this._setMsg(this._t('pin.reset_sent', { count: (r && r.sent_to) || 1 }), 'ok');
+          const devices = (r && r.devices) || [];
+          const failed = (r && r.failed) || [];
+          this._resetSentTo = this._t('pin.reset_sent_to', { devices: devices.join(', ') || '—' })
+            + (failed.length ? ' ' + this._t('pin.reset_failed_to', { devices: failed.join(', ') }) : '');
+          this._resetSave();
           this._startPin('resetCode', 'home');
         }).catch((err) => {
           this._busy = false;

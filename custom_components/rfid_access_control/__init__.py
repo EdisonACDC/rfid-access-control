@@ -810,7 +810,7 @@ def _phones_of(hass, user_id) -> list:
         if user_id and entry.data.get("user_id") == user_id and entry.data.get("device_name"):
             service = "mobile_app_" + slugify(entry.data["device_name"])
             if hass.services.has_service("notify", service):
-                phones.append(service)
+                phones.append((service, entry.data["device_name"]))
     return phones
 
 
@@ -835,15 +835,24 @@ async def _svc_pin_reset_request(hass, rt, call):
         "until": time.time() + PIN_RESET_SECONDS, "tries": 0,
     }
     label = "admin" if which == "admin" else "operatore"
-    for service in phones:
-        await hass.services.async_call("notify", service, {
-            "title": "Codice di verifica",
-            "message": f"Codice per reimpostare il PIN {label} di '{rt['device_id']}': {code}. "
-                       "Vale 10 minuti. Se non sei stato tu, non darlo a nessuno.",
-            "data": {"tag": "rfid_pin_reset", "push": {"interruption-level": "time-sensitive"}},
-        }, blocking=True)
-    _LOGGER.warning("Codice per reimpostare il PIN %s di '%s' inviato a %s telefono/i", which, rt["device_id"], len(phones))
-    return {"sent_to": len(phones), "expires_in": PIN_RESET_SECONDS}
+    sent, failed = [], []
+    for service, name in phones:
+        try:
+            await hass.services.async_call("notify", service, {
+                "title": f"Codice {code}",
+                "message": f"Codice per reimpostare il PIN {label} di '{rt['device_id']}'. "
+                           "Vale 10 minuti. Se non sei stato tu, non darlo a nessuno.",
+                "data": {"tag": "rfid_pin_reset", "push": {"interruption-level": "time-sensitive"}},
+            }, blocking=True)
+            sent.append(name)
+        except Exception as error:  # un dispositivo che non risponde non blocca gli altri
+            _LOGGER.warning("Codice PIN non inviato a %s: %s", name, error)
+            failed.append(name)
+    if not sent:
+        rt["pin_reset"].pop(which, None)
+        raise _err("pin_reset_send_failed", devices=", ".join(failed))
+    _LOGGER.warning("Codice per reimpostare il PIN %s di '%s' inviato a: %s", which, rt["device_id"], ", ".join(sent))
+    return {"sent_to": len(sent), "devices": sent, "failed": failed, "expires_in": PIN_RESET_SECONDS}
 
 
 async def _svc_pin_reset_confirm(hass, rt, call):

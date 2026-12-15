@@ -156,7 +156,8 @@ async def test_forgotten_pin_reset_with_phone_code(hass: HomeAssistant, mqtt_moc
     MockConfigEntry(domain="mobile_app", data={"user_id": admin.user_id, "device_name": "iPhone Marius"}).add_to_hass(hass)
     sent = await _call(hass, "pin_reset_request", {"which": "operator"}, admin, response=True)
     assert sent["sent_to"] == 1 and sent["expires_in"] == 600
-    code = re.search(r"\b(\d{6})\b", phone[-1].data["message"]).group(1)
+    assert sent["devices"] == ["iPhone Marius"] and sent["failed"] == []
+    code = re.search(r"\b(\d{6})\b", phone[-1].data["title"]).group(1)
     assert code not in str(hass.states.get(SENSOR).attributes)
     with pytest.raises(Exception, match="4"):
         await _call(hass, "pin_reset_confirm", {"which": "operator", "code": "000000" if code != "000000" else "111111",
@@ -173,7 +174,7 @@ async def test_forgotten_pin_reset_with_phone_code(hass: HomeAssistant, mqtt_moc
         await _call(hass, "pin_reset_confirm", {"which": "operator", "code": code, "new_pin": "6655"}, admin)
     # admin: nuovo PIN uguale all'operatore = rifiutato
     await _call(hass, "pin_reset_request", {"which": "admin"}, admin, response=True)
-    code = re.search(r"\b(\d{6})\b", phone[-1].data["message"]).group(1)
+    code = re.search(r"\b(\d{6})\b", phone[-1].data["title"]).group(1)
     with pytest.raises(Exception):
         await _call(hass, "pin_reset_confirm", {"which": "admin", "code": code, "new_pin": "9182"}, admin)
     await _call(hass, "pin_reset_confirm", {"which": "admin", "code": code, "new_pin": "7341"}, admin)
@@ -194,10 +195,26 @@ async def test_reset_code_locks_after_five_wrong(hass: HomeAssistant, mqtt_mock)
     phone = async_mock_service(hass, "notify", "mobile_app_iphone_marius")
     MockConfigEntry(domain="mobile_app", data={"user_id": admin.user_id, "device_name": "iPhone Marius"}).add_to_hass(hass)
     await _call(hass, "pin_reset_request", {"which": "operator"}, admin, response=True)
-    code = re.search(r"\b(\d{6})\b", phone[-1].data["message"]).group(1)
+    code = re.search(r"\b(\d{6})\b", phone[-1].data["title"]).group(1)
     wrong = "000000" if code != "000000" else "111111"
     for _ in range(5):
         with pytest.raises(Exception):
             await _call(hass, "pin_reset_confirm", {"which": "operator", "code": wrong, "new_pin": "9182"}, admin)
     with pytest.raises(Exception):
         await _call(hass, "pin_reset_confirm", {"which": "operator", "code": code, "new_pin": "9182"}, admin)
+
+
+async def test_reset_code_reports_when_no_device_gets_it(hass: HomeAssistant, mqtt_mock) -> None:
+    """Il dispositivo dell'account non riceve: la card lo dice invece di aspettare un codice che non arriva."""
+    from homeassistant.exceptions import HomeAssistantError
+
+    await _setup(hass)
+    admin = await _with_pins(hass)
+
+    async def broken(call):
+        raise HomeAssistantError("Error sending notification")
+
+    hass.services.async_register("notify", "mobile_app_galaxy_watch4", broken)
+    MockConfigEntry(domain="mobile_app", data={"user_id": admin.user_id, "device_name": "Galaxy Watch4"}).add_to_hass(hass)
+    with pytest.raises(Exception, match="Galaxy Watch4"):
+        await _call(hass, "pin_reset_request", {"which": "operator"}, admin, response=True)

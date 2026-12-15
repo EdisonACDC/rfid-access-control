@@ -983,6 +983,9 @@
     },
     "pin_reset_invalid": {
       "message": "Choose the admin PIN or the operator PIN."
+    },
+    "pin_reset_send_failed": {
+      "message": "The code reached no device ({devices}). Check the Home Assistant app on the phone."
     }
   }
 }
