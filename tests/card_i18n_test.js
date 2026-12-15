@@ -510,6 +510,30 @@ check('PIN dimenticato: link, codice dal telefono, nuovo PIN', () => {
   });
 });
 
+check('codice dal telefono: la card ricaricata riprende dal codice e accetta il codice incollato', () => {
+  const store = {};
+  sandbox.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+  const first = alarmCard('it');
+  first._resetWhich = 'operator';
+  first._resetSentTo = 'Codice inviato a: iPhone Marius.';
+  first._resetSave();
+  const card = new RFIDAccessControlCard();
+  card.setConfig({ entity: 'sensor.rfid_users_porta' });
+  card.hass = first._hass;
+  assert.strictEqual(card._view, 'pin');
+  assert.strictEqual(card._pinPurpose, 'resetCode');
+  const html = card._pinHtml();
+  assert.ok(html.includes('autocomplete="one-time-code"') && html.includes('iPhone Marius'));
+  card._render = function () {};
+  let submitted = '';
+  card._submitPin = function () { submitted = this._pin; };
+  card._onInput({ target: { dataset: { field: 'reset-code' }, value: '48 29 13' }, type: 'input' });
+  assert.strictEqual(submitted, '482913');
+  card._act('pin-resetcancel', { dataset: {} });
+  assert.strictEqual(Object.keys(store).length, 0);
+  delete sandbox.localStorage;
+});
+
 Promise.all(pending).then(() => {
   if (failures.length) {
     console.error(`${failures.length} test falliti:`);
