@@ -1221,3 +1221,25 @@ alarm_arm_preview:
       selector:
         text:
           multiple: true
+
+alarm_phone:
+  name: "Alarm: phones and watches"
+  description: "Alarm notifications on a phone or watch (on/off), test notification (test) or new search (refresh)."
+  fields:
+    device_id:
+      name: Keypad
+      description: Keypad device_id (required only when more than one keypad is configured)
+      required: false
+      selector:
+        text:
+    service:
+      name: "Notify service (e.g. notify.mobile_app_galaxy_watch4)"
+      required: false
+      selector:
+        text:
+    action:
+      name: "Action (on, off, test, refresh)"
+      required: true
+      selector:
+        select:
+          options: ["on", "off", "test", "refresh"]

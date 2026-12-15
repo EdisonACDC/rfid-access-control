@@ -67,6 +67,7 @@ from .const import (
     SERVICE_KEYPAD_PRESS,
     SERVICE_ALARM_TEST,
     SERVICE_ALARM_ARM_PREVIEW,
+    SERVICE_ALARM_PHONE,
     ZIGBEE_DEVICES_TOPIC,
     DISCOVERY_TIMEOUT_SECONDS,
     DEFAULT_CARD_TIMEOUT,
@@ -584,6 +585,7 @@ SERVICE_FIELDS = {
     SERVICE_KEYPAD_PRESS: ("device_id", "code", "keypad_action"),
     SERVICE_ALARM_TEST: ("device_id", "action"),
     SERVICE_ALARM_ARM_PREVIEW: ("device_id", "mode", "zones"),
+    SERVICE_ALARM_PHONE: ("device_id", "service", "action"),
 }
 
 
@@ -635,6 +637,7 @@ def _register_services(hass: HomeAssistant):
         SERVICE_KEYPAD_PRESS: _svc_keypad_press,
         SERVICE_ALARM_TEST: _svc_alarm_test,
         SERVICE_ALARM_ARM_PREVIEW: _svc_alarm_arm_preview,
+        SERVICE_ALARM_PHONE: _svc_alarm_phone,
     }
 
     def _register(service_name: str, func):
@@ -1560,6 +1563,28 @@ async def _svc_alarm_arm_preview(hass, rt, call):
         zones = [z.strip() for z in zones.split(",") if z.strip()] or None
     return {"problems": runtime.arm_preview(mode, list(zones) if zones else None),
             "block": runtime.config.settings.arm_check == alarm_logic.ARM_CHECK_BLOCK}
+
+
+async def _svc_alarm_phone(hass, rt, call):
+    """Telefoni e orologi: action on / off (notifiche dell'allarme), test (notifica di prova), refresh."""
+    from .alarm_runtime import AlarmError
+
+    runtime = _alarm(rt)
+    action = str(call.data.get("action", "") or "")
+    service = str(call.data.get("service", "") or "")
+    user_id = getattr(call.context, "user_id", None)
+    ha_user = await hass.auth.async_get_user(user_id) if user_id else None
+    try:
+        if action == "refresh":
+            await runtime.refresh_phones()
+        elif action in ("on", "off"):
+            await runtime.set_phone(service, action == "on", ha_user.name if ha_user else "")
+        elif action == "test":
+            await runtime.test_phone(service)
+        else:
+            raise AlarmError("alarm_mode_invalid")
+    except AlarmError as error:
+        raise _err(error.key, **error.placeholders) from error
 
 
 def _zone_slug(name: str, taken) -> str:

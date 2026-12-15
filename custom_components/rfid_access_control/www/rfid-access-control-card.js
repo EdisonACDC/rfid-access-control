@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b18';
+const RFID_CARD_VERSION = '2.0.0b19';
 
 const RFID_CARD_CSS = `
 :host { display: block; }
@@ -174,6 +174,18 @@ const RFID_I18N = {
     'home.operator_sub': 'Cover, installer, test a code',
     'home.last_access': 'Last access',
     'alarm.title': 'Alarm',
+    'alarm.ph_title': "Phones and watches",
+    'alarm.ph_phone': "Phone",
+    'alarm.ph_watch': "Watch",
+    'alarm.ph_follows': "Watch · follows the iPhone",
+    'alarm.ph_on': "Notifications on",
+    'alarm.ph_off': "Turn on notifications",
+    'alarm.ph_test': "Test",
+    'alarm.ph_refresh': "Search",
+    'alarm.ph_hint': "Found automatically from the Home Assistant app. An Apple Watch gets what reaches its iPhone. A new phone or watch is offered with a notification.",
+    'alarm.ph_added': "This device now receives the alarm notifications.",
+    'alarm.ph_removed': "This device no longer receives the alarm notifications.",
+    'alarm.ph_sent': "Test notification sent.",
     'alarm.o_save': "Save",
     'alarm.bypassed_ok': "Bypassed ✓",
     'alarm.arm_problems': "Check before arming",
@@ -599,6 +611,18 @@ const RFID_I18N = {
     'home.operator_sub': 'Coperchio, installatore, prova codice',
     'home.last_access': 'Ultimi accessi',
     'alarm.title': 'Allarme',
+    'alarm.ph_title': "Telefoni e orologi",
+    'alarm.ph_phone': "Telefono",
+    'alarm.ph_watch': "Orologio",
+    'alarm.ph_follows': "Orologio · segue l'iPhone",
+    'alarm.ph_on': "Notifiche attive",
+    'alarm.ph_off': "Attiva notifiche",
+    'alarm.ph_test': "Prova",
+    'alarm.ph_refresh': "Cerca",
+    'alarm.ph_hint': "Trovati da soli dall'app Home Assistant. L'Apple Watch riceve quello che arriva al suo iPhone. Un telefono o orologio nuovo viene proposto con una notifica.",
+    'alarm.ph_added': "Ora questo dispositivo riceve le notifiche dell'allarme.",
+    'alarm.ph_removed': "Questo dispositivo non riceve più le notifiche dell'allarme.",
+    'alarm.ph_sent': "Notifica di prova inviata.",
     'alarm.o_save': "Salva",
     'alarm.bypassed_ok': "Escluso ✓",
     'alarm.arm_problems': "Da controllare prima di inserire",
@@ -1024,6 +1048,18 @@ const RFID_I18N = {
     'home.operator_sub': 'Gehäuse, Installateur, Code testen',
     'home.last_access': 'Letzte Zugriffe',
     'alarm.title': 'Alarmanlage',
+    'alarm.ph_title': "Telefone und Uhren",
+    'alarm.ph_phone': "Telefon",
+    'alarm.ph_watch': "Uhr",
+    'alarm.ph_follows': "Uhr · folgt dem iPhone",
+    'alarm.ph_on': "Benachrichtigungen an",
+    'alarm.ph_off': "Benachrichtigungen an",
+    'alarm.ph_test': "Test",
+    'alarm.ph_refresh': "Suchen",
+    'alarm.ph_hint': "Automatisch über die Home-Assistant-App gefunden. Eine Apple Watch bekommt, was ihr iPhone bekommt. Ein neues Telefon oder eine neue Uhr wird per Benachrichtigung angeboten.",
+    'alarm.ph_added': "Dieses Gerät bekommt jetzt die Alarm-Benachrichtigungen.",
+    'alarm.ph_removed': "Dieses Gerät bekommt keine Alarm-Benachrichtigungen mehr.",
+    'alarm.ph_sent': "Testbenachrichtigung gesendet.",
     'alarm.o_save': "Speichern",
     'alarm.bypassed_ok': "Ausgeschlossen ✓",
     'alarm.arm_problems': "Vor dem Scharfschalten prüfen",
@@ -3552,6 +3588,7 @@ Object.assign(RFIDAccessControlCard.prototype, {
             <button class="btn small ${testing ? '' : 'sec'}" data-act="alarm-test" data-v="${testing ? 'stop' : 'start'}" ${this._busy || (!testing && st.state !== 'disarmed') ? 'disabled' : ''}>${rfidEsc(this._t(testing ? 'alarm.test_stop' : 'alarm.test_start'))}</button></div>
           <span class="sub">${rfidEsc(testing ? this._t('alarm.test_running', { done: seen.length, total: sensors.length }) : this._t('alarm.test_text'))}</span>
         </div>
+        ${this._phonesHtml(a)}
         <button class="btn sec" data-act="alarm-opts">${rfidIcon('tool', 20)}<span class="btn-line">${rfidEsc(this._t('alarm.opts_title'))}<small>${rfidEsc(this._t('alarm.opts_sub'))}</small></span></button>
         <div class="card-box">
           <div class="row"><span class="label grow">${rfidEsc(this._t('alarm.patrol_title'))}</span>
@@ -3753,6 +3790,27 @@ Object.assign(RFIDAccessControlCard.prototype, {
     });
   },
 
+  // Telefoni e orologi con l'app Home Assistant: si trovano da soli, un tocco per le notifiche.
+  _phonesHtml(a) {
+    const phones = Array.isArray(a.phones) ? a.phones : [];
+    if (!phones.length) return '';
+    const rows = phones.map((p) => {
+      const kind = p.follows_phone ? 'alarm.ph_follows' : p.watch ? 'alarm.ph_watch' : 'alarm.ph_phone';
+      const svc = rfidEsc(p.service || '');
+      return `<div class="zrow"><div class="grow"><b>${rfidEsc(p.name)}</b>
+          <span class="hint" style="display:block">${rfidEsc(this._t(kind))}${p.owner ? ' · ' + rfidEsc(p.owner) : ''}</span></div>
+        ${p.service ? `<button class="mini" data-act="alarm-phonetest" data-id="${svc}">${rfidEsc(this._t('alarm.ph_test'))}</button>
+          <button class="mini ${p.in_alarm ? 'on' : ''}" data-act="alarm-phone" data-id="${svc}" data-v="${p.in_alarm ? 'off' : 'on'}">${rfidEsc(this._t(p.in_alarm ? 'alarm.ph_on' : 'alarm.ph_off'))}</button>` : ''}
+      </div>`;
+    }).join('');
+    return `<div class="card-box">
+        <div class="row"><span class="label grow">${rfidEsc(this._t('alarm.ph_title'))}</span>
+          <button class="mini" data-act="alarm-phone" data-v="refresh">${rfidEsc(this._t('alarm.ph_refresh'))}</button></div>
+        ${rows}
+        <span class="hint">${rfidEsc(this._t('alarm.ph_hint'))}</span>
+      </div>`;
+  },
+
   _optsDraftGet() {
     if (!this._optsDraft) {
       const st = this._alarmState();
@@ -3941,6 +3999,18 @@ Object.assign(RFIDAccessControlCard.prototype, {
       case 'alarm-armcancel':
         this._armAsk = null;
         return this._go('home');
+      case 'alarm-phone':
+        return this._alarmRun(async () => {
+          const data = { action: v };
+          if (id) data.service = id;
+          await this._call('alarm_phone', data);
+          if (v !== 'refresh') this._setMsg(this._t(v === 'on' ? 'alarm.ph_added' : 'alarm.ph_removed'), 'ok');
+        });
+      case 'alarm-phonetest':
+        return this._alarmRun(async () => {
+          await this._call('alarm_phone', { action: 'test', service: id });
+          this._setMsg(this._t('alarm.ph_sent'), 'ok');
+        });
       case 'alarm-bypass': {
         const ask = this._armAsk;
         if (!ask) return undefined;

@@ -191,6 +191,35 @@ From 2.0 RFID Access Control can also be an **alarm system**, with the same user
 - **Alarm panel** `alarm_control_panel.allarme_<keypad>` with **Away** and **Night**, exit and entry delay.
 - **Arm now or with a delay**: tapping Arm (card or web app) offers *Arm now* or a delay picked on a wheel, from 0:15 to **5:00 minutes**. When the alarm is armed, **"Alarm armed"** is sent to the phones of whoever armed it (RFID users: *Phones of this user* in the permissions; none chosen = all phones). From an automation: `rfid_access_control.alarm_zones` with `action: arm` and `delay: 120`.
 
+### ⌚ Phones and watches (2.0.0b19)
+- *Sensors and zones → Phones and watches* lists every device with the Home Assistant app on its own: phone or watch, whose it is, whether it gets the notifications. One tap on **Turn on notifications**, and **Test** to check they arrive.
+- When a **new phone or watch** is linked, a notification *"New watch found: should it get the alarm notifications?"* arrives with an **Add** button.
+- **Apple Watch**: no own channel, it gets what reaches its iPhone (also the *Disarm* and *Stop siren* buttons). **Galaxy Watch / Wear OS**: own channel, turned on like a phone.
+- **Buttons on the watch**: create three scripts (example below) and add them in the Home Assistant app on the phone (*Settings → Apple Watch*, or *Settings → Wear OS → Favorites* and the *Shortcuts* tile).
+
+```yaml
+script:
+  alarm_arm_away:
+    alias: "Alarm: arm Away"
+    icon: mdi:shield-lock
+    sequence:
+      - action: rfid_access_control.alarm_zones
+        data: {device_id: home_keypad, action: arm, mode: away}
+  alarm_arm_night:
+    alias: "Alarm: arm Night"
+    icon: mdi:shield-moon
+    sequence:
+      - action: rfid_access_control.alarm_zones
+        data: {device_id: home_keypad, action: arm, mode: night}
+  alarm_stop_siren:
+    alias: "Alarm: stop siren"
+    icon: mdi:volume-off
+    sequence:
+      - action: rfid_access_control.alarm_stop_siren
+        data: {device_id: home_keypad}
+```
+Service: `alarm_phone` (`on`, `off`, `test`, `refresh`).
+
 ### 🛡️ Panel features (2.0.0b15)
 Turned on in *Sensors and zones → Panel features* (admin PIN).
 - **Duress code**: your PIN with the last digit +1 (4711 → 4712) disarms as usual but silently sends a **critical** alert to the other alarm phones (not to the threatened user's) and the `rfid_alarm_duress` event. Not shown in the log. Works from card, web app, panel and keypad.

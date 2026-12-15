@@ -206,6 +206,8 @@ class AlarmConfig:
     settings: AlarmSettings = field(default_factory=AlarmSettings)
     sensors: List[AlarmSensor] = field(default_factory=list)
     cameras: List[AlarmCamera] = field(default_factory=list)
+    # Telefoni e orologi (app Companion) già visti: un dispositivo nuovo viene proposto con una notifica
+    known_phones: List[str] = field(default_factory=list)
 
     def zone_ids(self) -> List[str]:
         return [z["id"] for z in self.settings.zones]
@@ -226,6 +228,7 @@ class AlarmConfig:
             "settings": asdict(self.settings),
             "sensors": [asdict(s) for s in self.sensors],
             "cameras": [asdict(c) for c in self.cameras],
+            "known_phones": list(self.known_phones),
         }
 
     @classmethod
@@ -235,6 +238,7 @@ class AlarmConfig:
             settings=AlarmSettings.from_dict(data.get("settings", {})),
             sensors=[AlarmSensor.from_dict(s) for s in data.get("sensors", []) if s.get("entity_id")],
             cameras=[AlarmCamera.from_dict(c) for c in data.get("cameras", []) if c.get("person_entity")],
+            known_phones=_str_list(data.get("known_phones", [])),
         )
 
 
@@ -282,6 +286,12 @@ def pin_from_duress(code: str) -> str:
     if not code or not code[-1].isdigit():
         return ""
     return code[:-1] + str((int(code[-1]) - 1) % 10)
+
+
+def is_watch(name: str, model: str = "", os_name: str = "") -> bool:
+    """Un orologio (Apple Watch, Galaxy Watch, Wear OS…) e non un telefono."""
+    text = f"{name} {model} {os_name}".lower()
+    return "watch" in text or "wear os" in text or "wearos" in text
 
 
 def _str_list(value) -> List[str]:

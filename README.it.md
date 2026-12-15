@@ -193,6 +193,35 @@ Cosa fa:
 - **Pannello d'allarme** `alarm_control_panel.allarme_<tastierino>` con le modalità **Fuori casa** e **Notte**, tempo di uscita e tempo di ingresso.
 - **Inserimento subito o con ritardo**: toccando Inserisci (nella card o nella web app) si sceglie *Inserisci subito* oppure un ritardo con la rotella, da 0:15 a **5:00 minuti**. Quando l'allarme si attiva arriva la notifica **"Allarme inserito"** ai telefoni di chi l'ha inserito (per gli utenti RFID: *Telefoni di questo utente* nei permessi; se non ne è scelto nessuno, a tutti i telefoni). Da un'automazione: `rfid_access_control.alarm_zones` con `action: arm` e `delay: 120`.
 
+### ⌚ Telefoni e orologi (2.0.0b19)
+- In *Sensori e zone → Telefoni e orologi* compaiono da soli tutti i dispositivi con l'app Home Assistant: telefono od orologio, di chi è, se riceve le notifiche. Un tocco su **Attiva notifiche**, e **Prova** per controllare che arrivino.
+- Quando si collega un **telefono o orologio nuovo** arriva la notifica *"Nuovo orologio trovato: vuoi che riceva le notifiche dell'allarme?"* con il pulsante **Aggiungi**.
+- **Apple Watch**: non ha un canale suo, riceve quello che arriva al suo iPhone (anche i pulsanti *Disinserisci* e *Ferma sirena*). **Galaxy Watch / Wear OS**: ha un canale suo e si attiva come un telefono.
+- **Pulsanti sull'orologio**: crea tre script (esempio sotto) e aggiungili nell'app Home Assistant sul telefono (*Impostazioni → Apple Watch*, oppure *Impostazioni → Wear OS → Preferiti* e il riquadro *Scorciatoie*).
+
+```yaml
+script:
+  allarme_inserisci_fuori_casa:
+    alias: "Allarme: inserisci Fuori casa"
+    icon: mdi:shield-lock
+    sequence:
+      - action: rfid_access_control.alarm_zones
+        data: {device_id: tastierino_casa, action: arm, mode: away}
+  allarme_inserisci_notte:
+    alias: "Allarme: inserisci Notte"
+    icon: mdi:shield-moon
+    sequence:
+      - action: rfid_access_control.alarm_zones
+        data: {device_id: tastierino_casa, action: arm, mode: night}
+  allarme_ferma_sirena:
+    alias: "Allarme: ferma sirena"
+    icon: mdi:volume-off
+    sequence:
+      - action: rfid_access_control.alarm_stop_siren
+        data: {device_id: tastierino_casa}
+```
+Servizio: `alarm_phone` (`on`, `off`, `test`, `refresh`).
+
 ### 🛡️ Funzioni da centrale (2.0.0b15)
 Si attivano in *Sensori e zone → Funzioni della centrale* (PIN amministratore).
 - **Codice anti-rapina**: il PIN con l'ultima cifra +1 (4711 → 4712) disinserisce come sempre, ma manda di nascosto un avviso **critico** a tutti gli altri telefoni dell'allarme (non a quelli di chi è minacciato) e l'evento `rfid_alarm_duress` per le automazioni. Non compare nel registro. Vale da card, web app, pannello e tastierino.

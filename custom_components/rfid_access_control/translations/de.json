@@ -771,6 +771,21 @@
           "name": "Neue PIN"
         }
       }
+    },
+    "alarm_phone": {
+      "name": "Alarm: Telefone und Uhren",
+      "description": "Alarm-Benachrichtigungen auf einem Telefon oder einer Uhr (on/off), Testbenachrichtigung (test) oder neue Suche (refresh).",
+      "fields": {
+        "device_id": {
+          "name": "Tastenfeld"
+        },
+        "service": {
+          "name": "Benachrichtigungsdienst (z. B. notify.mobile_app_galaxy_watch4)"
+        },
+        "action": {
+          "name": "Aktion (on, off, test, refresh)"
+        }
+      }
     }
   },
   "exceptions": {
@@ -986,6 +1001,9 @@
     },
     "pin_reset_send_failed": {
       "message": "Der Code hat kein Gerät erreicht ({devices}). Prüfe die Home-Assistant-App auf dem Telefon."
+    },
+    "alarm_phone_unknown": {
+      "message": "Unbekanntes Telefon oder Uhr: {phone}"
     }
   }
 }
