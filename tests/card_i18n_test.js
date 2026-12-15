@@ -534,6 +534,28 @@ check('codice dal telefono: la card ricaricata riprende dal codice e accetta il 
   delete sandbox.localStorage;
 });
 
+check('Telefoni e orologi: elenco, notifiche on/off, prova', () => {
+  const card = alarmCard('it');
+  const a = card._hass.states['alarm_control_panel.allarme_porta'].attributes;
+  a.phones = [
+    { id: '1', name: 'iPhone Marius', owner: 'MARIUS', watch: false, service: 'notify.mobile_app_iphone_marius', follows_phone: false, in_alarm: true },
+    { id: '2', name: 'Galaxy Watch4', owner: 'MARIUS', watch: true, service: 'notify.mobile_app_galaxy_watch4', follows_phone: false, in_alarm: false },
+    { id: '3', name: 'iPhone Marius Apple Watch', owner: 'MARIUS', watch: true, service: '', follows_phone: true, in_alarm: false },
+  ];
+  const html = card._alarmSensorsHtml();
+  assert.ok(html.includes('Telefoni e orologi') && html.includes('Notifiche attive') && html.includes('Attiva notifiche'));
+  assert.ok(html.includes('segue l'));
+  const calls = [];
+  card._call = async (svc, data) => { calls.push([svc, data]); };
+  card._render = function () {};
+  return Promise.resolve(card._alarmAct('alarm-phone', { dataset: { id: 'notify.mobile_app_galaxy_watch4', v: 'on' } }))
+    .then(() => card._alarmAct('alarm-phonetest', { dataset: { id: 'notify.mobile_app_galaxy_watch4' } }))
+    .then(() => {
+    assert.strictEqual(JSON.stringify(calls[0]), JSON.stringify(['alarm_phone', { action: 'on', service: 'notify.mobile_app_galaxy_watch4' }]));
+    assert.strictEqual(JSON.stringify(calls[1]), JSON.stringify(['alarm_phone', { action: 'test', service: 'notify.mobile_app_galaxy_watch4' }]));
+  });
+});
+
 Promise.all(pending).then(() => {
   if (failures.length) {
     console.error(`${failures.length} test falliti:`);

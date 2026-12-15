@@ -128,6 +128,7 @@ class RFIDAlarmPanel(AlarmControlPanelEntity):
             "zone_exit": {z: round(t, 1) for z, t in engine.zone_exit.items()},
             "exit_delay": cfg.settings.exit_delay,
             "notify_targets": list(cfg.settings.notify),
+            "phones": list(getattr(self.runtime, "phones_cache", [])),
             # Funzioni da centrale (card: "Funzioni della centrale")
             "options": {
                 "duress": cfg.settings.duress, "arm_check": cfg.settings.arm_check,

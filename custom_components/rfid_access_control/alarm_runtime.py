@@ -46,6 +46,9 @@ RESOUND_WINDOW_SECONDS = 600
 NOTIFY_ACTION_DISARM = "RFID_ALARM_DISARM"
 NOTIFY_ACTION_SIREN_OFF = "RFID_ALARM_SIREN_OFF"
 NOTIFY_ACTION_ARM = "RFID_ALARM_ARM"
+NOTIFY_ACTION_ADD_PHONE = "RFID_ALARM_ADDPHONE"
+# Un telefono appena collegato registra il suo servizio di notifica dopo qualche secondo
+PHONE_CHECK_DELAY = 30
 EVENT_ALARM_DURESS = "rfid_alarm_duress"
 # Bip d'ingresso: ogni quanti secondi, e volume (0-1) delle sirene che lo fanno
 BEEP_EVERY = 5
@@ -103,6 +106,7 @@ class AlarmRuntime:
         self._beep_timer = None
         self._reminded = False
         self.last_duress = False
+        self.phones_cache: List[Dict[str, Any]] = []
         # Sensori che non rispondono: timer di conferma e quelli già segnalati
         self._missing_timers: Dict[str, Any] = {}
         self._missing_told: set = set()
@@ -126,6 +130,11 @@ class AlarmRuntime:
         self._unsubs.append(async_track_time_interval(self.hass, self._patrol_tick, PATROL_EVERY))
         self._unsubs.append(self.hass.bus.async_listen("mobile_app_notification_action", self._on_notify_action))
         self._unsubs.append(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._on_registry))
+        from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED
+        from homeassistant.helpers.dispatcher import async_dispatcher_connect
+
+        self._unsubs.append(async_dispatcher_connect(self.hass, SIGNAL_CONFIG_ENTRY_CHANGED, self._on_entry_changed))
+        self.hass.async_create_task(self.refresh_phones(first=True))
         settings = self.config.settings
         if settings.persons:
             self._unsubs.append(async_track_state_change_event(self.hass, settings.persons, self._on_person))
@@ -281,6 +290,95 @@ class AlarmRuntime:
             return f"{seconds} s"
         minutes, rest = divmod(seconds, 60)
         return f"{minutes}:{rest:02d} min"
+
+    # ------------------------------------------------------------------ telefoni e orologi
+
+    async def refresh_phones(self, first: bool = False) -> List[Dict[str, Any]]:
+        """Telefoni e orologi con l'app Home Assistant: chi è, se riceve le notifiche, se è nuovo.
+
+        Un dispositivo nuovo (mai visto) viene proposto con una notifica e il pulsante "Aggiungi".
+        Alla prima partenza quelli che ci sono già vengono solo elencati, senza notifiche.
+        """
+        from homeassistant.util import slugify
+
+        found = []
+        for entry in self.hass.config_entries.async_entries("mobile_app"):
+            name = entry.data.get("device_name") or entry.title
+            if not name:
+                continue
+            service = "mobile_app_" + slugify(name)
+            has = self.hass.services.has_service("notify", service)
+            owner = ""
+            if entry.data.get("user_id"):
+                user = await self.hass.auth.async_get_user(entry.data["user_id"])
+                owner = user.name if user else ""
+            watch = logic.is_watch(name, entry.data.get("model", ""), entry.data.get("os_name", ""))
+            found.append({
+                "id": entry.entry_id, "name": name, "owner": owner, "watch": watch,
+                "service": f"notify.{service}" if has else "",
+                # Apple Watch senza canale suo: riceve quello che arriva all'iPhone
+                "follows_phone": watch and not has,
+                "in_alarm": has and f"notify.{service}" in self.config.settings.notify,
+            })
+        self.phones_cache = found
+        known = set(self.config.known_phones)
+        new = [p for p in found if p["id"] not in known and p["service"]]
+        changed = False
+        if first and not known:
+            self.config.known_phones = [p["id"] for p in found]
+            changed = True
+        else:
+            for phone in new:
+                self.config.known_phones.append(phone["id"])
+                changed = True
+                if phone["in_alarm"]:
+                    continue
+                kind = "orologio" if phone["watch"] else "telefono"
+                await self._notify(
+                    f"Nuovo {kind} trovato",
+                    f"{phone['name']}" + (f" di {phone['owner']}" if phone["owner"] else "")
+                    + ": vuoi che riceva le notifiche dell'allarme?",
+                    tag=f"rfid_alarm_phone_{phone['id']}",
+                    actions=[{"action": f"{NOTIFY_ACTION_ADD_PHONE}_{self.rt['entry_id']}_{phone['id']}",
+                              "title": "Aggiungi", "authenticationRequired": True}])
+        if changed:
+            await self._save()
+        self._write()
+        return found
+
+    @callback
+    def _on_entry_changed(self, change, entry):
+        if getattr(entry, "domain", "") != "mobile_app":
+            return
+        self._zone_timers.append(async_call_later(
+            self.hass, PHONE_CHECK_DELAY, lambda _now: self.hass.async_create_task(self.refresh_phones())))
+
+    async def set_phone(self, service: str, on: bool, by: str = "") -> List[str]:
+        """Accende o spegne le notifiche dell'allarme per un telefono o un orologio."""
+        if not service.startswith("notify."):
+            service = f"notify.{service}"
+        if not self.hass.services.has_service("notify", service.split(".", 1)[1]):
+            raise AlarmError("alarm_phone_unknown", phone=service)
+        targets = [t for t in self.config.settings.notify if t != service]
+        if on:
+            targets.append(service)
+        self.config.settings.notify = targets
+        self.log_event("Notifiche", f"{service.split('.', 1)[1]}: {'aggiunto' if on else 'tolto'}" + (f" ({by})" if by else ""), "info")
+        await self._save()
+        await self.refresh_phones()
+        return targets
+
+    async def test_phone(self, service: str):
+        """Notifica di prova a un telefono o orologio (anche se non è tra quelli dell'allarme)."""
+        if not service.startswith("notify."):
+            service = f"notify.{service}"
+        if not self.hass.services.has_service("notify", service.split(".", 1)[1]):
+            raise AlarmError("alarm_phone_unknown", phone=service)
+        await self.hass.services.async_call("notify", service.split(".", 1)[1], {
+            "title": "Prova allarme",
+            "message": "Se leggi questo messaggio, qui arrivano le notifiche dell'allarme.",
+            "data": {"tag": "rfid_alarm_test_phone"},
+        }, blocking=True)
 
     def phones_for_ha_user(self, user_id: Optional[str]) -> List[str]:
         """Telefoni (app Companion) dell'utente di Home Assistant che ha inserito."""
@@ -988,6 +1086,12 @@ class AlarmRuntime:
             await self.disarm("notifica sul telefono")
         elif action == f"{NOTIFY_ACTION_SIREN_OFF}_{entry_id}":
             await self.silence("notifica sul telefono")
+        elif action.startswith(f"{NOTIFY_ACTION_ADD_PHONE}_{entry_id}_"):
+            phone_id = action[len(f"{NOTIFY_ACTION_ADD_PHONE}_{entry_id}_"):]
+            phone = next((p for p in self.phones_cache if p["id"] == phone_id and p["service"]), None)
+            if phone:
+                await self.set_phone(phone["service"], True, "notifica sul telefono")
+                await self.test_phone(phone["service"])
         elif action == f"{NOTIFY_ACTION_ARM}_{entry_id}":
             if self.engine.state == logic.DISARMED:
                 try:

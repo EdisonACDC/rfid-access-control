@@ -771,6 +771,21 @@
           "name": "Nuovo PIN"
         }
       }
+    },
+    "alarm_phone": {
+      "name": "Allarme: telefoni e orologi",
+      "description": "Notifiche dell'allarme su un telefono o orologio (on/off), notifica di prova (test) o nuova ricerca (refresh).",
+      "fields": {
+        "device_id": {
+          "name": "Tastierino"
+        },
+        "service": {
+          "name": "Servizio di notifica (es. notify.mobile_app_galaxy_watch4)"
+        },
+        "action": {
+          "name": "Azione (on, off, test, refresh)"
+        }
+      }
     }
   },
   "exceptions": {
@@ -986,6 +1001,9 @@
     },
     "pin_reset_send_failed": {
       "message": "Il codice non è arrivato a nessun dispositivo ({devices}). Controlla l'app Home Assistant sul telefono."
+    },
+    "alarm_phone_unknown": {
+      "message": "Telefono o orologio sconosciuto: {phone}"
     }
   }
 }

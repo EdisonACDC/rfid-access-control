@@ -987,3 +987,41 @@ async def test_sleeping_sensor_seen_at_once_and_notified_when_disarmed(hass: Hom
     hass.states.async_set(FRONT, "off", {"device_class": "door", "friendly_name": "Portoncino"})
     await hass.async_block_till_done()
     assert notes[-1].data["title"] == "Sensore di nuovo raggiungibile"
+
+
+async def test_phones_and_watches_found_and_offered(hass: HomeAssistant, mqtt_mock) -> None:
+    """Telefoni e orologi: elencati da soli; uno nuovo viene proposto con "Aggiungi"; Apple Watch segue l'iPhone."""
+    await _setup(hass)
+    family = async_mock_service(hass, "notify", "telefono")
+    phone = async_mock_service(hass, "notify", "mobile_app_iphone_marius")
+    admin = await _configured(hass)
+    owner = await hass.auth.async_create_user("MARIUS", group_ids=["system-admin"])
+    MockConfigEntry(domain="mobile_app", data={"user_id": owner.id, "device_name": "iPhone Marius"}).add_to_hass(hass)
+    MockConfigEntry(domain="mobile_app", data={"user_id": owner.id, "device_name": "iPhone Marius Apple Watch"}).add_to_hass(hass)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    runtime = hass.data[DOMAIN][entry.entry_id]["alarm"]
+    runtime.config.known_phones = []
+    await runtime.refresh_phones(first=True)
+    phones = {p["name"]: p for p in hass.states.get(PANEL).attributes["phones"]}
+    assert phones["iPhone Marius"]["service"] == "notify.mobile_app_iphone_marius" and phones["iPhone Marius"]["owner"] == "MARIUS"
+    assert phones["iPhone Marius Apple Watch"]["follows_phone"] is True
+    assert not [n for n in family if "trovato" in n.data["title"]]  # alla prima partenza solo elenco
+    # arriva un orologio nuovo
+    watch = async_mock_service(hass, "notify", "mobile_app_galaxy_watch4")
+    MockConfigEntry(domain="mobile_app", data={"user_id": owner.id, "device_name": "Galaxy Watch4"}).add_to_hass(hass)
+    await runtime.refresh_phones()
+    offer = [n for n in family if n.data["title"] == "Nuovo orologio trovato"]
+    assert offer and "Galaxy Watch4" in offer[-1].data["message"]
+    hass.bus.async_fire("mobile_app_notification_action", {"action": offer[-1].data["data"]["actions"][0]["action"]})
+    await hass.async_block_till_done()
+    assert "notify.mobile_app_galaxy_watch4" in runtime.config.settings.notify
+    assert watch and watch[-1].data["title"] == "Prova allarme"
+    # dalla card: spegni, prova
+    await _call(hass, "alarm_phone", {"action": "off", "service": "notify.mobile_app_galaxy_watch4"}, admin)
+    assert "notify.mobile_app_galaxy_watch4" not in runtime.config.settings.notify
+    await _call(hass, "alarm_phone", {"action": "test", "service": "notify.mobile_app_iphone_marius"}, admin)
+    assert phone[-1].data["title"] == "Prova allarme"
+    with pytest.raises(HomeAssistantError):
+        await _call(hass, "alarm_phone", {"action": "on", "service": "notify.mobile_app_non_esiste"}, admin)
+    await runtime.refresh_phones()
+    assert len([n for n in family if n.data["title"] == "Nuovo orologio trovato"]) == 1  # una volta sola
