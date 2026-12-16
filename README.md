@@ -193,7 +193,7 @@ From 2.0 RFID Access Control can also be an **alarm system**, with the same user
 
 ### ⌚ Phones and watches (2.0.0b19)
 - *Sensors and zones → Phones and watches* lists every device with the Home Assistant app on its own: phone or watch, whose it is, whether it gets the notifications. One tap on **Turn on notifications**, and **Test** to check they arrive.
-- When a **new phone or watch** is linked, a notification *"New watch found: should it get the alarm notifications?"* arrives with an **Add** button.
+- When a **new phone or watch** is linked, a notification *"New watch found: should it get the alarm notifications?"* arrives with an **Add** button, on the new device itself and on the phones that already get the alarm.
 - **Apple Watch**: no own channel, it gets what reaches its iPhone (also the *Disarm* and *Stop siren* buttons). **Galaxy Watch / Wear OS**: own channel, turned on like a phone.
 - **Buttons on the watch**: create three scripts (example below) and add them in the Home Assistant app on the phone (*Settings → Apple Watch*, or *Settings → Wear OS → Favorites* and the *Shortcuts* tile).
 

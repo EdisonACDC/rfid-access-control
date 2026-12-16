@@ -195,7 +195,7 @@ Cosa fa:
 
 ### ⌚ Telefoni e orologi (2.0.0b19)
 - In *Sensori e zone → Telefoni e orologi* compaiono da soli tutti i dispositivi con l'app Home Assistant: telefono od orologio, di chi è, se riceve le notifiche. Un tocco su **Attiva notifiche**, e **Prova** per controllare che arrivino.
-- Quando si collega un **telefono o orologio nuovo** arriva la notifica *"Nuovo orologio trovato: vuoi che riceva le notifiche dell'allarme?"* con il pulsante **Aggiungi**.
+- Quando si collega un **telefono o orologio nuovo** arriva la notifica *"Nuovo orologio trovato: vuoi che riceva le notifiche dell'allarme?"* con il pulsante **Aggiungi**, sul dispositivo nuovo stesso e sui telefoni che ricevono già l'allarme.
 - **Apple Watch**: non ha un canale suo, riceve quello che arriva al suo iPhone (anche i pulsanti *Disinserisci* e *Ferma sirena*). **Galaxy Watch / Wear OS**: ha un canale suo e si attiva come un telefono.
 - **Pulsanti sull'orologio**: crea tre script (esempio sotto) e aggiungili nell'app Home Assistant sul telefono (*Impostazioni → Apple Watch*, oppure *Impostazioni → Wear OS → Preferiti* e il riquadro *Scorciatoie*).
 
