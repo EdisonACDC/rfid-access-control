@@ -194,7 +194,7 @@ function alarmCard(language, alarmState = 'disarmed') {
     state: alarmState,
     attributes: {
       zones: [{ id: 'garage', name: 'Garage' }, { id: 'piano_terra', name: 'Piano terra' }],
-      active_zones: alarmState === 'disarmed' ? [] : ['piano_terra'], changed_by: 'Adrian', mode: 'away',
+      active_zones: alarmState === 'disarmed' ? [] : ['piano_terra'], changed_by: 'Paolo', mode: 'away',
       patrol_problems: [{ entity_id: 'binary_sensor.bagno', problem: 'silent', hours: 4 }],
       sensors: [{ entity_id: 'binary_sensor.bagno', name: 'Finestra <bagno>', zone: 'piano_terra', kind: 'contact',
         modes: ['away', 'night'], entry_delay: false, trigger_on_close: true, last_seen: 0 }],
@@ -404,10 +404,10 @@ check('tastierino virtuale: codice + tasto chiama keypad_press e mostra il risul
   assert.ok(card._vkHtml().includes('data-act="alarm-vkpress" data-v="disarm"'));
   for (const d of '4711') card._alarmAct('alarm-vkkey', { dataset: { v: d } });
   const calls = [];
-  card._resp = async (svc, data) => { calls.push([svc, data]); return { granted: true, user_name: 'Adrian', actions: 1, alarm: 'arming' }; };
+  card._resp = async (svc, data) => { calls.push([svc, data]); return { granted: true, user_name: 'Paolo', actions: 1, alarm: 'arming' }; };
   return card._vkPress('arm_all_zones').then(() => {
     assert.strictEqual(JSON.stringify(calls[0]), JSON.stringify(['keypad_press', { code: '4711', keypad_action: 'arm_all_zones' }]));
-    assert.ok(card._msg.text.includes('Ciao Adrian: 1 azioni eseguite'));
+    assert.ok(card._msg.text.includes('Ciao Paolo: 1 azioni eseguite'));
     assert.strictEqual(card._pin, '');
   });
 });
@@ -435,16 +435,16 @@ check('popup: i sensori aperti si escludono e vanno nel comando', () => {
 
 check('Funzioni della centrale: si salvano anti-rapina, blocco, promemoria, orario, bip', () => {
   const card = alarmCard('it');
-  card._hass.states['person.adrian'] = { state: 'home', attributes: { friendly_name: 'Adrian' } };
+  card._hass.states['person.paolo'] = { state: 'home', attributes: { friendly_name: 'Paolo' } };
   card._hass.states['siren.ingresso'] = { state: 'off', attributes: { friendly_name: 'Sirena ingresso' } };
   const calls = [];
   card._render = function () {};
   card._call = async (svc, data) => { calls.push([svc, data]); };
   const html = card._alarmOptsHtml();
-  assert.ok(html.includes('Codice anti-rapina') && html.includes('Adrian') && html.includes('Sirena ingresso'));
+  assert.ok(html.includes('Codice anti-rapina') && html.includes('Paolo') && html.includes('Sirena ingresso'));
   card._alarmAct('alarm-otoggle', { dataset: { v: 'duress' } });
   card._alarmAct('alarm-otoggle', { dataset: { v: 'arm_check' } });
-  card._alarmAct('alarm-olist', { dataset: { v: 'persons', id: 'person.adrian' } });
+  card._alarmAct('alarm-olist', { dataset: { v: 'persons', id: 'person.paolo' } });
   card._alarmAct('alarm-olist', { dataset: { v: 'auto_arm_days', id: '4' } });
   card._alarmInput('al-otime', '23:30', null, 'input');
   card._alarmAct('alarm-osave', { dataset: {} });
@@ -453,7 +453,7 @@ check('Funzioni della centrale: si salvano anti-rapina, blocco, promemoria, orar
     assert.strictEqual(svc, 'alarm_settings');
     assert.strictEqual(data.duress, true);
     assert.strictEqual(data.arm_check, 'block');
-    assert.strictEqual(JSON.stringify(data.persons), '["person.adrian"]');
+    assert.strictEqual(JSON.stringify(data.persons), '["person.paolo"]');
     assert.strictEqual(JSON.stringify(data.auto_arm_days), '[4]');
     assert.strictEqual(data.auto_arm_time, '23:30');
   });
@@ -515,7 +515,7 @@ check('codice dal telefono: la card ricaricata riprende dal codice e accetta il 
   sandbox.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
   const first = alarmCard('it');
   first._resetWhich = 'operator';
-  first._resetSentTo = 'Codice inviato a: iPhone Marius.';
+  first._resetSentTo = 'Codice inviato a: Telefono Luca.';
   first._resetSave();
   const card = new RFIDAccessControlCard();
   card.setConfig({ entity: 'sensor.rfid_users_porta' });
@@ -523,7 +523,7 @@ check('codice dal telefono: la card ricaricata riprende dal codice e accetta il 
   assert.strictEqual(card._view, 'pin');
   assert.strictEqual(card._pinPurpose, 'resetCode');
   const html = card._pinHtml();
-  assert.ok(html.includes('autocomplete="one-time-code"') && html.includes('iPhone Marius'));
+  assert.ok(html.includes('autocomplete="one-time-code"') && html.includes('Telefono Luca'));
   card._render = function () {};
   let submitted = '';
   card._submitPin = function () { submitted = this._pin; };
@@ -538,9 +538,9 @@ check('Telefoni e orologi: elenco, notifiche on/off, prova', () => {
   const card = alarmCard('it');
   const a = card._hass.states['alarm_control_panel.allarme_porta'].attributes;
   a.phones = [
-    { id: '1', name: 'iPhone Marius', owner: 'MARIUS', watch: false, service: 'notify.mobile_app_iphone_marius', follows_phone: false, in_alarm: true },
-    { id: '2', name: 'Galaxy Watch4', owner: 'MARIUS', watch: true, service: 'notify.mobile_app_galaxy_watch4', follows_phone: false, in_alarm: false },
-    { id: '3', name: 'iPhone Marius Apple Watch', owner: 'MARIUS', watch: true, service: '', follows_phone: true, in_alarm: false },
+    { id: '1', name: 'Telefono Luca', owner: 'LUCA', watch: false, service: 'notify.mobile_app_telefono_luca', follows_phone: false, in_alarm: true },
+    { id: '2', name: 'Galaxy Watch4', owner: 'LUCA', watch: true, service: 'notify.mobile_app_galaxy_watch4', follows_phone: false, in_alarm: false },
+    { id: '3', name: 'Telefono Luca Apple Watch', owner: 'LUCA', watch: true, service: '', follows_phone: true, in_alarm: false },
   ];
   const html = card._alarmSensorsHtml();
   assert.ok(html.includes('Telefoni e orologi') && html.includes('Notifiche attive') && html.includes('Attiva notifiche'));

@@ -313,6 +313,11 @@ class AlarmRuntime:
                 user = await self.hass.auth.async_get_user(entry.data["user_id"])
                 owner = user.name if user else ""
             watch = logic.is_watch(name, entry.data.get("model", ""), entry.data.get("os_name", ""))
+            if has and any(p["service"] == f"notify.{service}" for p in found):
+                # Stesso telefono registrato più volte (app reinstallata): una riga sola
+                continue
+            if not has and any(p["name"] == name and not p["service"] for p in found):
+                continue
             found.append({
                 "id": entry.entry_id, "name": name, "owner": owner, "watch": watch,
                 "service": f"notify.{service}" if has else "",

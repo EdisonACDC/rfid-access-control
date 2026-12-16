@@ -46,13 +46,13 @@ def armed_engine(mode="away", **settings):
 class ArmingTest(unittest.TestCase):
     def test_exit_delay_then_armed(self):
         engine = alarm.AlarmEngine(make_config())
-        engine.arm("away", now=0, by="Adrian")
+        engine.arm("away", now=0, by="Paolo")
         self.assertEqual(engine.state, alarm.ARMING)
         self.assertEqual(engine.tick(30), "")
         self.assertEqual(engine.tick(60), "armed")
         self.assertEqual(engine.state, alarm.ARMED_AWAY)
         self.assertEqual(engine.active_zones, ["garage", "piano_terra", "esterno"])
-        self.assertEqual(engine.changed_by, "Adrian")
+        self.assertEqual(engine.changed_by, "Paolo")
 
     def test_sensors_ignored_while_leaving(self):
         engine = alarm.AlarmEngine(make_config())
@@ -67,10 +67,10 @@ class ArmingTest(unittest.TestCase):
 
     def test_chosen_delay_and_now(self):
         engine = alarm.AlarmEngine(make_config())
-        engine.arm("away", now=0, by="Adrian", seconds=150, notify=["notify.mobile_app_iphone_adrian"])
+        engine.arm("away", now=0, by="Paolo", seconds=150, notify=["notify.mobile_app_iphone_paolo"])
         self.assertEqual(engine.state, alarm.ARMING)
         self.assertEqual(engine.exit_total, 150)
-        self.assertEqual(engine.arming_notify, ["notify.mobile_app_iphone_adrian"])
+        self.assertEqual(engine.arming_notify, ["notify.mobile_app_iphone_paolo"])
         self.assertEqual(engine.tick(149), "")
         self.assertEqual(engine.tick(150), "armed")
         self.assertEqual(engine.exit_total, 0)
@@ -127,7 +127,7 @@ class SensorTest(unittest.TestCase):
     def test_entry_delay_disarm_in_time(self):
         engine = armed_engine()
         engine.sensor_event(FRONT_DOOR, "off", "on", 200)
-        self.assertTrue(engine.disarm(210, by="Fely"))
+        self.assertTrue(engine.disarm(210, by="Sara"))
         self.assertEqual(engine.state, alarm.DISARMED)
         self.assertEqual(engine.tick(300), "")
 
