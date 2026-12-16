@@ -152,11 +152,11 @@ async def test_forgotten_pin_reset_with_phone_code(hass: HomeAssistant, mqtt_moc
     assert no_phone["valid"] is True
     with pytest.raises(Exception, match="telefono|phone"):
         await _call(hass, "pin_reset_request", {"which": "operator"}, admin, response=True)
-    phone = async_mock_service(hass, "notify", "mobile_app_iphone_marius")
-    MockConfigEntry(domain="mobile_app", data={"user_id": admin.user_id, "device_name": "iPhone Marius"}).add_to_hass(hass)
+    phone = async_mock_service(hass, "notify", "mobile_app_telefono_luca")
+    MockConfigEntry(domain="mobile_app", data={"user_id": admin.user_id, "device_name": "Telefono Luca"}).add_to_hass(hass)
     sent = await _call(hass, "pin_reset_request", {"which": "operator"}, admin, response=True)
     assert sent["sent_to"] == 1 and sent["expires_in"] == 600
-    assert sent["devices"] == ["iPhone Marius"] and sent["failed"] == []
+    assert sent["devices"] == ["Telefono Luca"] and sent["failed"] == []
     code = re.search(r"\b(\d{6})\b", phone[-1].data["title"]).group(1)
     assert code not in str(hass.states.get(SENSOR).attributes)
     with pytest.raises(Exception, match="4"):
@@ -192,8 +192,8 @@ async def test_reset_code_locks_after_five_wrong(hass: HomeAssistant, mqtt_mock)
 
     await _setup(hass)
     admin = await _with_pins(hass)
-    phone = async_mock_service(hass, "notify", "mobile_app_iphone_marius")
-    MockConfigEntry(domain="mobile_app", data={"user_id": admin.user_id, "device_name": "iPhone Marius"}).add_to_hass(hass)
+    phone = async_mock_service(hass, "notify", "mobile_app_telefono_luca")
+    MockConfigEntry(domain="mobile_app", data={"user_id": admin.user_id, "device_name": "Telefono Luca"}).add_to_hass(hass)
     await _call(hass, "pin_reset_request", {"which": "operator"}, admin, response=True)
     code = re.search(r"\b(\d{6})\b", phone[-1].data["title"]).group(1)
     wrong = "000000" if code != "000000" else "111111"

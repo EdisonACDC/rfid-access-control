@@ -5,9 +5,9 @@
 <h1 align="center">RFID Access Control</h1>
 
 <p align="center">
-  <b>Turn a Zigbee keypad into a real access-control system for Home Assistant.</b><br>
-  PIN codes and RFID tags per person, temporary access for guests, tamper protection and an SOS button –<br>
-  managed from one touch-friendly card. No YAML.
+  <b>Turn a Zigbee keypad into a real access-control system – and, if you want, an alarm system – for Home Assistant.</b><br>
+  PIN codes and RFID tags per person, temporary access, a web app for family and guests, an alarm with zones,<br>
+  sensors, cameras, phones and watches – managed from one touch-friendly card. No YAML.
 </p>
 
 <p align="center">
@@ -33,11 +33,13 @@
 </p>
 
 <p align="center">
-  ▶️ <a href="https://github.com/EdisonACDC/rfid-access-control/raw/main/docs/video/demo-en.mp4">Full video (MP4, 70 s)</a> ·
-  <a href="https://github.com/EdisonACDC/rfid-access-control/raw/main/docs/video/demo-it.mp4">Video in italiano</a>
+  📘 <a href="docs/guide-en.md"><b>Step-by-step guide</b></a> ·
+  ▶️ <a href="https://github.com/EdisonACDC/rfid-access-control/raw/main/docs/video/tutorial-en.mp4"><b>Guide video (2.0, 96 s)</b></a> ·
+  <a href="https://github.com/EdisonACDC/rfid-access-control/raw/main/docs/video/demo-en.mp4">1.x video (70 s)</a> ·
+  <a href="docs/guida-it.md">Guida in italiano</a>
 </p>
 
-<sub>The demo uses made-up people and codes.</sub>
+<sub>The guide, demos and videos use made-up people, phones and codes.</sub>
 
 ## ✨ Features
 
@@ -52,6 +54,15 @@
 - 🏠 **Several keypads** – find them in Zigbee2MQTT and add them from the card; copy a user from one keypad to another.
 - 🧪 **Test a code** – find out whose code it is without triggering anything.
 - 📡 **Events and services** for your own automations and notifications.
+- 🔑 **Forgotten PIN** – reset it from the card with a code that arrives as a notification on your phone (2-factor check).
+
+**New in 2.0** (optional, see [Alarm module](#-alarm-module)):
+
+- 🚨 **Alarm system** with the same users and PINs: zones, Away and Night, arm now or with a delay (wheel up to 5 minutes).
+- 📱 **Web app** for family and guests: personal link + PIN, only their zones, days and hours, also their actions (open garage…).
+- 🧭 **Sensors and cameras found on their own**, with an instant photo and AI check that it is a person.
+- ⌚ **Phones and watches found on their own**, critical notifications also on the Apple Watch, buttons on the smartwatch.
+- 🛡️ **Panel features**: duress code, bypass of open sensors, low battery, reminders, scheduled arming, sensor test, 24-hour zones, double knock, entry beep and chime.
 
 ## 📸 Screenshots
 
@@ -60,6 +71,10 @@
 | <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/home.png" width="190"> | <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/users.png" width="190"> | <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/new-user-access.png" width="190"> | <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/new-user-actions.png" width="190"> |
 | **Tamper alarm** | **Operator menu** | **Add a keypad** | |
 | <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/tamper.png" width="190"> | <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/operator.png" width="190"> | <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/add-keypad.png" width="190"> | |
+| **Alarm: arming** | **Countdown** | **Sensors and zones** | **Web app** |
+| <img src="docs/guide/en/arm.png" width="190"> | <img src="docs/guide/en/arming.png" width="190"> | <img src="docs/guide/en/sensors.png" width="190"> | <img src="docs/guide/en/webapp.png" width="190"> |
+| **Phones and watches** | **Panel features** | **Alarm rights** | **Forgotten PIN** |
+| <img src="docs/guide/en/phones.png" width="190"> | <img src="docs/guide/en/opts.png" width="190"> | <img src="docs/guide/en/alarmuser.png" width="190"> | <img src="docs/guide/en/code.png" width="190"> |
 
 ## ✅ Requirements
 
@@ -138,6 +153,10 @@ If the resource is not registered (dashboards in YAML mode), add it under **Sett
 | `rfid_tamper_unlocked` | Unlocked after tamper | `device_id`, `source` |
 | `rfid_installer_mode` | Installer mode on/off | `device_id`, `active`, `minutes` |
 | `rfid_user_added` / `rfid_user_removed` | User added / removed | `user_id`, `device_id` |
+| `rfid_alarm_state` | The alarm changes state (alarm module) | `state`, `active_zones`, `changed_by`, `device_id` |
+| `rfid_alarm_triggered` | The alarm goes off | `reason`, `source`, `device_id` |
+| `rfid_alarm_new_sensor` | A new sensor or camera was found | `entity_id`, `name`, `device_id` |
+| `rfid_alarm_duress` | The duress code was used | `user_id`, `user_name`, `source`, `device_id` |
 
 Example – a phone notification when someone comes in:
 
@@ -162,6 +181,7 @@ actions:
 | `rfid_access_control.validate_access` | Check a PIN/tag and run the actions |
 | `rfid_access_control.list_users` | List users |
 | `rfid_access_control.set_admin_pin` / `set_operator_pin` | Set or change the admin / operator PIN |
+| `rfid_access_control.pin_reset_request` / `pin_reset_confirm` | Forgotten PIN: code on the administrator's phone, then the new PIN |
 | `rfid_access_control.verify_admin_pin` / `verify_operator_pin` | Check a PIN (`valid`, `locked_out`, `not_set`) |
 | `rfid_access_control.clear_tamper_lock` | Unlock after tamper (operator PIN) |
 | `rfid_access_control.set_installer_mode` | Installer mode for 0–60 minutes (operator PIN) |
@@ -172,11 +192,11 @@ actions:
 | `rfid_access_control.discover_keypads` | Keypads found in Zigbee2MQTT |
 | `rfid_access_control.read_card` | Wait for the next RFID tag on the keypad and return it in the response only (`timeout`, default 20 s) |
 
-Management services (users, actions, PIN changes, `get_user_pin`, `copy_user`, `clear_tamper_lock`, `set_installer_mode`, `test_access_code`, `read_card`, `discover_keypads`) are **for Home Assistant administrators only**. Actions can use automations, scenes, scripts, locks, lights, switches, covers, alarm panels and sirens. Anything else (e.g. notifications) can be wrapped in a script.
+Management services (users, actions, PIN changes and resets, `get_user_pin`, `copy_user`, `clear_tamper_lock`, `set_installer_mode`, `test_access_code`, `read_card`, `discover_keypads`) are **for Home Assistant administrators only**. Actions can use automations, scenes, scripts, locks, lights, switches, covers, alarm panels and sirens. Anything else (e.g. notifications) can be wrapped in a script.
 
 With several keypads, pass `device_id`; the card does it for you.
 
-## 🚨 Alarm module (2.0 beta)
+## 🚨 Alarm module
 
 > ### ⚠️ Disclaimer
 > The alarm module is **not a certified alarm system** (for example to EN 50131) and **does not replace** a professional alarm installation.
@@ -184,18 +204,32 @@ With several keypads, pass `device_id`; the card does it for you.
 > The software is provided **"as is", without warranty** of any kind (MIT license). **The author and contributors accept no liability** for missed interventions, missed notifications, false alarms, intrusions, theft, damage to property or people, or any other consequence of its use.
 > Turning it on is **at your own risk** and must be accepted in the integration options. For reliable, insurable protection use a qualified installer; this module can sit beside it, not replace it.
 
-From 2.0 RFID Access Control can also be an **alarm system**, with the same users and PINs. It is **optional**: turn it on per keypad in *Settings → Devices & services → RFID Access Control → Configure → Alarm module*, accepting the disclaimer. When off, the integration works exactly like 1.4.
+From 2.0 RFID Access Control can also be an **alarm system**, with the same users and PINs. It is **optional**: turn it on per keypad in *Settings → Devices & services → RFID Access Control → Configure → Alarm module*, accepting the disclaimer. Off, the integration stays identical to 1.4.
 
-**Works without a keypad too.** Add a "keypad" with an MQTT topic that does not exist yet (e.g. `zigbee2mqtt/keypad_home`): users, alarm and web app work right away, the real keypad can come later.
+**It works without a keypad too.** Add a "keypad" with an MQTT topic that does not exist yet (e.g. `zigbee2mqtt/home_keypad`): users, alarm and web app work at once and the real keypad is added when it arrives.
 
-- **Alarm panel** `alarm_control_panel.allarme_<keypad>` with **Away** and **Night**, exit and entry delay.
-- **Arm now or with a delay**: tapping Arm (card or web app) offers *Arm now* or a delay picked on a wheel, from 0:15 to **5:00 minutes**. When the alarm is armed, **"Alarm armed"** is sent to the phones of whoever armed it (RFID users: *Phones of this user* in the permissions; none chosen = all phones). From an automation: `rfid_access_control.alarm_zones` with `action: arm` and `delay: 120`.
+📘 Every step with screenshots is in the **[step-by-step guide](docs/guide-en.md)** and the **[video](https://github.com/EdisonACDC/rfid-access-control/raw/main/docs/video/tutorial-en.mp4)**.
 
-### ⌚ Phones and watches (2.0.0b19)
-- *Sensors and zones → Phones and watches* lists every device with the Home Assistant app on its own: phone or watch, whose it is, whether it gets the notifications. One tap on **Turn on notifications**, and **Test** to check they arrive.
+### Arming and disarming
+- **Alarm panel** `alarm_control_panel.allarme_<keypad>` with **Away** and **Night**, exit (60 s) and entry (30 s) delay by default.
+- **Arm now or with a delay**: tapping Arm (card or web app) offers *Arm now* or a delay on a wheel, from 0:15 to **5:00 minutes**. The red bar (orange for Night) counts down. Once armed, **"Alarm armed"** goes to the phones of whoever armed it.
+- **Arming needs no PIN, disarming does** (card, web app, keypad). Without a PIN only automations and Home Assistant administrators can disarm.
+- **Zones** (by default Garage, Piano terra, Esterno; rename them and add your own). Night arms only the chosen zones. A single zone can be armed or disarmed too.
+- **Stop siren**: silences the siren and the alarm stays armed; another sensor starts it again.
+- After a Home Assistant restart the alarm stays as it was (and sounds again if it had just gone off).
+
+### Sensors, zones and cameras
+- **Sensors found on their own**: every door, window or motion `binary_sensor` (e.g. Sonoff Zigbee) shows up as a "new sensor" and joins a zone with one tap. For each: entry delay, also at night, double knock (motion), always on 24 h.
+- **Trips on close too**: a window left open when arming does nothing, but if it **changes state** while armed the alarm goes off.
+- **Sensor patrol**: every 30 minutes and at every arming each sensor must show signs of life, with battery and signal. A sensor unavailable for more than 2 minutes, silent for too many hours or with a low battery is reported at once, also with the alarm off.
+- **Cameras with person detection** (e.g. Reolink): as soon as the camera sees a person the **photo arrives at once**, then a series of shots. With an **AI Task** entity (Google Gemini, OpenAI or local Ollama) the siren sounds **only if the AI confirms a person**; if the AI does not answer within a few seconds it sounds anyway. Doors and windows never go through the AI.
+- **Sirens**: the smoke detector's siren can be the indoor siren ("burglar" tone; "fire" tone for smoke and gas 24-hour zones).
+
+### ⌚ Phones and watches
+- *Sensors and zones → Phones and watches* lists every device with the Home Assistant app on its own: phone or watch, whose it is, whether it gets the notifications. One tap on **Turn on notifications**, and **Test** to check they arrive. The same phone registered several times shows once.
 - When a **new phone or watch** is linked, a notification *"New watch found: should it get the alarm notifications?"* arrives with an **Add** button, on the new device itself and on the phones that already get the alarm.
 - **Apple Watch**: no own channel, it gets what reaches its iPhone (also the *Disarm* and *Stop siren* buttons). **Galaxy Watch / Wear OS**: own channel, turned on like a phone.
-- **Buttons on the watch**: create three scripts (example below) and add them in the Home Assistant app on the phone (*Settings → Apple Watch*, or *Settings → Wear OS → Favorites* and the *Shortcuts* tile).
+- **Buttons on the watch**: create three scripts and add them in the Home Assistant app on the phone (*Settings → Apple Watch*, or *Settings → Wear OS → Favorites* and the *Shortcuts* tile).
 
 ```yaml
 script:
@@ -204,43 +238,71 @@ script:
     icon: mdi:shield-lock
     sequence:
       - action: rfid_access_control.alarm_zones
-        data: {device_id: home_keypad, action: arm, mode: away}
+        data: {device_id: home, action: arm, mode: away}
   alarm_arm_night:
     alias: "Alarm: arm Night"
     icon: mdi:shield-moon
     sequence:
       - action: rfid_access_control.alarm_zones
-        data: {device_id: home_keypad, action: arm, mode: night}
+        data: {device_id: home, action: arm, mode: night}
   alarm_stop_siren:
     alias: "Alarm: stop siren"
     icon: mdi:volume-off
     sequence:
       - action: rfid_access_control.alarm_stop_siren
-        data: {device_id: home_keypad}
+        data: {device_id: home}
 ```
-Service: `alarm_phone` (`on`, `off`, `test`, `refresh`).
 
-### 🛡️ Panel features (2.0.0b15)
-Turned on in *Sensors and zones → Panel features* (admin PIN).
-- **Duress code**: your PIN with the last digit +1 (4711 → 4712) disarms as usual but silently sends a **critical** alert to the other alarm phones (not to the threatened user's) and the `rfid_alarm_duress` event. Not shown in the log. Works from card, web app, panel and keypad.
-- **Open or unresponsive sensors**: the arming popup lists them with **Bypass** (this arming only, back on at disarm). With *Do not arm with open or faulty sensors* the alarm will not arm until they are closed or bypassed. Service `alarm_arm_preview`; `alarm_zones` gets `bypass` and `force`.
-- **Low battery**: the patrol reports sensors below 20% (configurable).
-- **Reminder** when all chosen people have left and the alarm is off, with an **Arm Away** button. **Arm at a set time** (e.g. Night at 23:30, chosen days), only if the alarm is off.
-- **Sensor test**: for 30 minutes every sensor you open is ticked off and the siren stays silent (`alarm_test`).
-- **24-hour zones**: flood, smoke, gas, panic button trigger even when disarmed; smoke and gas use the fire tone when available.
-- **Double knock** for motion sensors: the first motion only notifies, the second within 2 minutes triggers.
+### 📱 Web app for family and guests
+- Every user gets a **personal link** to open on the phone (*user → Alarm → Create link*; shown only once). The link alone is not enough: **their PIN** is needed too. Lock after 5 mistakes, revoke with one tap, no Home Assistant account for the guest.
+- The user sees only **their zones**, on **their days and hours**, and **their actions** (e.g. *Open garage*), like on the keypad. Countdown bar, arming with a delay, *Stop siren*, latest events. The page is in Italian for now.
+- It goes through Home Assistant's external address (Nabu Casa or external URL), so it is always HTTPS and works away from home.
+
+### 🛡️ Panel features
+Turned on in *Sensors and zones → Panel features* (admin PIN). All off by default.
+- **Duress code**: your PIN with the last digit +1 (2580 → 2581) disarms as usual but silently sends a **critical** alert to the other alarm phones (not to the threatened user's) and the `rfid_alarm_duress` event. Not shown in the log. Works from card, web app, panel and keypad.
+- **Open or unresponsive sensors**: the arming popup lists them with **Bypass** (this arming only). With *Do not arm with open or faulty sensors* the alarm will not arm until they are closed or bypassed, like a real panel.
+- **Low battery** below the chosen percentage (20% by default).
+- **Reminder** when all chosen people have left and the alarm is off, with an **Arm Away** button. **Scheduled arming** (e.g. Night at 23:30, chosen days), only if the alarm is off.
+- **Sensor test**: for 30 minutes every sensor you open is ticked off and the siren stays silent.
+- **24-hour zones**: flood, smoke, gas, panic button trigger even when disarmed.
+- **Double knock** for motion sensors: the first motion only notifies, the second within 2 minutes (configurable) triggers.
 - **Entry beep and chime** on chosen sirens (they need duration or volume support).
-- **Zones** (default Garage, Ground floor, Outdoor). Night arms only the chosen zones; motion sensors are Away-only by default.
-- **Sensors found automatically**: every door, window or motion `binary_sensor` (e.g. Sonoff Zigbee) shows up in the card as a new sensor and is added to a zone with one tap.
-- **Trigger also when closing**: a window left open when arming does nothing, but if it **changes state** while armed the alarm goes off.
-- **Sensor patrol** every 30 minutes and on arming: every Zigbee sensor must show signs of life (battery and signal of its device count). Missing or silent sensors are reported.
-- **Virtual keypad in the card** and **per-user permissions**: arm, disarm, zones, days and hours. A guest limited to the garage disarms only the garage.
-- **Web app for guests and family** (until you have a keypad): a **personal link** plus **the user's PIN**, lockout after 5 wrong PINs, one-tap revoke, no Home Assistant account needed. It uses your external URL (e.g. Nabu Casa), so it is always HTTPS.
-- **Cameras with person detection** (e.g. Reolink): the **photo arrives immediately**. With an **AI Task** entity (Google Gemini, OpenAI or local Ollama) the siren starts **only if the AI confirms a person**; if the AI does not answer within a few seconds the siren starts anyway. Doors and windows never depend on the AI.
-- **Notifications**: arm/disarm, entry, and a **critical** alarm notification on iPhone with *Disarm* / *Stop siren* buttons (Face ID required).
-- After a Home Assistant restart the alarm stays as it was.
 
-Services: `alarm_settings`, `alarm_set_sensor`, `alarm_remove_sensor`, `alarm_set_camera`, `alarm_remove_camera`, `alarm_discover_sensors`, `alarm_patrol`, `alarm_set_user`, `alarm_create_link`, `alarm_revoke_link`, `alarm_silence`. Arm and disarm use the standard `alarm_control_panel` services with `code`; without a PIN only automations and Home Assistant admins can use them.
+### 🔔 Notifications
+Arming started and alarm armed, disarming ("Disinserito da Mario (web app)"), entry, alarm with a **critical** iPhone notification (rings even on silent) with photos and *Disarm* / *Stop siren* buttons (they ask for Face ID), sensor not answering and back again, new phone found. Notification texts are in Italian for now.
+
+### Quick setup
+Everything can be done from the card; from an automation or Developer tools:
+
+```yaml
+action: rfid_access_control.alarm_settings
+data:
+  exit_delay: 60
+  entry_delay: 30
+  sirens: [siren.indoor_siren, siren.outdoor_siren]
+  notify: [notify.mobile_app_luca_phone, notify.mobile_app_sara_phone]
+  ai_task_entity: ai_task.google_ai_task   # optional
+```
+
+| Service | Description |
+|---------|-------------|
+| `alarm_settings` | Delays, sirens, lights, phones, night zones, AI, patrol and panel features |
+| `alarm_zones` | Arm or disarm everything or some zones (`action`, `mode`, `zones`, `delay` 0–300 s, `bypass`, `force`, `code`) |
+| `alarm_arm_preview` | Open or unresponsive sensors before arming |
+| `alarm_stop_siren` / `alarm_silence` | Stop the sirens (the alarm stays armed) |
+| `alarm_set_sensor` / `alarm_remove_sensor` | Add or change a sensor (zone, type, delay, trips on close, night, double knock, 24 h) |
+| `alarm_discover_sensors` / `alarm_discover_cameras` | Sensors and cameras not yet in the alarm |
+| `alarm_set_camera` / `alarm_remove_camera` | Camera with a person sensor |
+| `alarm_zone_save` / `alarm_zone_remove` | Create, rename or remove a zone |
+| `alarm_set_user` | Alarm rights: arm, disarm, zones, days, hours, the user's phones |
+| `alarm_create_link` / `alarm_revoke_link` | Personal web app link (shown only when created) |
+| `alarm_phone` | Phones and watches: `on`, `off`, `test`, `refresh` |
+| `alarm_test` | Sensor test (`start` / `stop`) |
+| `alarm_patrol` | Run the patrol now |
+| `keypad_press` | Virtual keypad: like typing a code on the Zigbee keypad |
+
+Arming and disarming also work with the standard services (`alarm_control_panel.alarm_arm_away` with `code`).
 
 ## ❓ FAQ
 

@@ -39,7 +39,7 @@ async def _call(hass, service, data, ctx, response=False):
 
 
 async def _configured(hass, exit_delay=0, entry_delay=0, **extra):
-    """Allarme con 3 sensori, una telecamera, una sirena e due utenti (Adrian e l'ospite Mario)."""
+    """Allarme con 3 sensori, una telecamera, una sirena e due utenti (Paolo e l'ospite Mario)."""
     hass.states.async_set(KITCHEN, "off", {"device_class": "window", "friendly_name": "Finestra cucina"})
     hass.states.async_set(FRONT, "off", {"device_class": "door", "friendly_name": "Portoncino"})
     hass.states.async_set(GARAGE, "off", {"device_class": "garage_door", "friendly_name": "Portone garage"})
@@ -53,8 +53,8 @@ async def _configured(hass, exit_delay=0, entry_delay=0, **extra):
     await _call(hass, "alarm_set_sensor", {"entity_id": FRONT, "zone": "piano_terra", "entry_delay": True}, admin)
     await _call(hass, "alarm_set_sensor", {"entity_id": GARAGE, "zone": "garage", "entry_delay": True}, admin)
     await _call(hass, "alarm_set_camera", {"person_entity": PERSON, "camera_entity": "camera.ingresso", "zone": "esterno"}, admin)
-    await _call(hass, "add_user", {"user_id": "adrian", "user_name": "Adrian", "user_pin": "4711"}, admin)
-    await _call(hass, "alarm_set_user", {"user_id": "adrian", "alarm_arm": True, "alarm_disarm": True}, admin)
+    await _call(hass, "add_user", {"user_id": "paolo", "user_name": "Paolo", "user_pin": "4711"}, admin)
+    await _call(hass, "alarm_set_user", {"user_id": "paolo", "alarm_arm": True, "alarm_disarm": True}, admin)
     await _call(hass, "add_user", {"user_id": "mario", "user_name": "Mario", "user_pin": "2580"}, admin)
     await _call(hass, "alarm_set_user", {"user_id": "mario", "alarm_arm": True, "alarm_disarm": True,
                                          "alarm_zones": ["garage"]}, admin)
@@ -415,7 +415,7 @@ async def test_zones_from_the_card(hass: HomeAssistant, mqtt_mock) -> None:
     await _setup(hass)
     async_mock_service(hass, "notify", "telefono")
     await _configured(hass, exit_delay=30)
-    user = await hass.auth.async_create_user("Fely HA", group_ids=["system-users"])
+    user = await hass.auth.async_create_user("Sara HA", group_ids=["system-users"])
     ctx = Context(user_id=user.id)
     await hass.services.async_call(DOMAIN, "alarm_zones", {"action": "arm", "zones": ["garage"]}, blocking=True, context=ctx)
     state = hass.states.get(PANEL)
@@ -557,7 +557,7 @@ async def test_stop_siren_keeps_alarm_on(hass: HomeAssistant, mqtt_mock, hass_cl
     async_mock_service(hass, "notify", "telefono")
     admin = await _configured(hass)
     await _call(hass, "alarm_settings", {"photos": 0}, admin)
-    user = await hass.auth.async_create_user("Fely HA", group_ids=["system-users"])
+    user = await hass.auth.async_create_user("Sara HA", group_ids=["system-users"])
     ctx = Context(user_id=user.id)
     await _panel(hass, "alarm_arm_away", code="4711")
     hass.states.async_set(KITCHEN, "on", {"device_class": "window"})
@@ -579,7 +579,7 @@ async def test_stop_siren_keeps_alarm_on(hass: HomeAssistant, mqtt_mock, hass_cl
     titles = [e["title"] for e in hass.states.get(PANEL).attributes["events"]]
     assert "Sirena fermata" in titles
     # Dalla web app
-    link = await _call(hass, "alarm_create_link", {"user_id": "adrian"}, admin, response=True)
+    link = await _call(hass, "alarm_create_link", {"user_id": "paolo"}, admin, response=True)
     api = f"/api/{DOMAIN}/app/" + link["path"].rsplit("/", 1)[1]
     client = await hass_client_no_auth()
     status = await (await client.get(api)).json()
@@ -631,9 +631,9 @@ async def test_virtual_keypad_like_zigbee(hass: HomeAssistant, mqtt_mock) -> Non
     gate = async_mock_service(hass, "switch", "turn_on")
     async_mock_service(hass, "notify", "telefono")
     admin = await _configured(hass)
-    await _call(hass, "add_action", {"user_id": "adrian", "action_name": "Apri cancello", "action_entity": "switch.cancello",
+    await _call(hass, "add_action", {"user_id": "paolo", "action_name": "Apri cancello", "action_entity": "switch.cancello",
                                      "action_service": "switch.turn_on", "keypad_action": "any"}, admin)
-    user = await hass.auth.async_create_user("Fely HA", group_ids=["system-users"])
+    user = await hass.auth.async_create_user("Sara HA", group_ids=["system-users"])
     ctx = Context(user_id=user.id)
 
     async def press(code, key):
@@ -641,7 +641,7 @@ async def test_virtual_keypad_like_zigbee(hass: HomeAssistant, mqtt_mock) -> Non
                                               blocking=True, context=ctx, return_response=True)
 
     r = await press("4711", "any")
-    assert r["granted"] and r["user_name"] == "Adrian" and r["actions"] == 1
+    assert r["granted"] and r["user_name"] == "Paolo" and r["actions"] == 1
     assert gate and gate[-1].data["entity_id"] == "switch.cancello"
     r = await press("4711", "arm_all_zones")
     await hass.async_block_till_done()
@@ -652,8 +652,8 @@ async def test_virtual_keypad_like_zigbee(hass: HomeAssistant, mqtt_mock) -> Non
     r = await press("0001", "any")
     assert r["granted"] is False and r["reason"] == "unknown_code"
     sensor = hass.states.get("sensor.rfid_users_casa")
-    adrian = next(u for u in sensor.attributes["users"] if u["user_id"] == "adrian")
-    assert adrian["access_count"] == 3  # ogni pressione conta una volta sola
+    paolo = next(u for u in sensor.attributes["users"] if u["user_id"] == "paolo")
+    assert paolo["access_count"] == 3  # ogni pressione conta una volta sola
 
 
 async def test_web_app_runs_actions(hass: HomeAssistant, mqtt_mock, hass_client_no_auth) -> None:
@@ -724,10 +724,10 @@ async def test_arm_with_chosen_delay_notifies_who_armed(hass: HomeAssistant, mqt
     """Dalla card: inserimento con ritardo (rotella) e notifica "inserito" al telefono di chi ha inserito."""
     await _setup(hass)
     family = async_mock_service(hass, "notify", "telefono")
-    phone = async_mock_service(hass, "notify", "mobile_app_iphone_adrian")
+    phone = async_mock_service(hass, "notify", "mobile_app_iphone_paolo")
     await _configured(hass, exit_delay=60)
-    ha_user = await hass.auth.async_create_user("Adrian", group_ids=["system-users"])
-    MockConfigEntry(domain="mobile_app", data={"user_id": ha_user.id, "device_name": "iPhone Adrian"}).add_to_hass(hass)
+    ha_user = await hass.auth.async_create_user("Paolo", group_ids=["system-users"])
+    MockConfigEntry(domain="mobile_app", data={"user_id": ha_user.id, "device_name": "iPhone Paolo"}).add_to_hass(hass)
     ctx = Context(user_id=ha_user.id)
     await _call(hass, "alarm_zones", {"action": "arm", "mode": "night", "delay": 120}, ctx)
     await hass.async_block_till_done()
@@ -793,11 +793,11 @@ async def test_duress_code_disarms_and_warns_quietly(hass: HomeAssistant, mqtt_m
     events = []
     hass.bus.async_listen("rfid_alarm_duress", lambda e: events.append(e))
     await _panel(hass, "alarm_arm_away", code="4711")
-    await _panel(hass, "alarm_disarm", code="4712")  # Adrian minacciato
+    await _panel(hass, "alarm_disarm", code="4712")  # Paolo minacciato
     await hass.async_block_till_done()
     assert hass.states.get(PANEL).state == "disarmed"
     assert not sirens
-    assert events and events[-1].data["user_name"] == "Adrian"
+    assert events and events[-1].data["user_name"] == "Paolo"
     duress = [n for n in family if n.data["title"] == "ANTI-RAPINA"]
     assert duress and duress[-1].data["data"]["push"]["interruption-level"] == "critical"
     assert not [e for e in hass.states.get(PANEL).attributes["events"] if "RAPINA" in e["title"].upper()]
@@ -807,7 +807,7 @@ async def test_duress_code_disarms_and_warns_quietly(hass: HomeAssistant, mqtt_m
     client = await hass_client_no_auth()
     await _panel(hass, "alarm_arm_away", code="4711")
     before = len([n for n in mario_phone if n.data["title"] == "ANTI-RAPINA"])
-    assert before == 1  # l'avviso di Adrian arriva anche a Mario
+    assert before == 1  # l'avviso di Paolo arriva anche a Mario
     res = await client.post(api, json={"pin": "2581", "action": "disarm"})
     assert res.status == 200
     await hass.async_block_till_done()
@@ -919,15 +919,15 @@ async def test_entry_beep_and_chime(hass: HomeAssistant, mqtt_mock) -> None:
 async def test_reminder_when_everybody_left_and_auto_arm(hass: HomeAssistant, mqtt_mock) -> None:
     await _setup(hass)
     notes = async_mock_service(hass, "notify", "telefono")
-    hass.states.async_set("person.adrian", "home")
-    hass.states.async_set("person.fely", "home")
+    hass.states.async_set("person.paolo", "home")
+    hass.states.async_set("person.sara", "home")
     admin = await _configured(hass, exit_delay=0)
-    await _call(hass, "alarm_settings", {"persons": ["person.adrian", "person.fely"], "remind_away": True,
+    await _call(hass, "alarm_settings", {"persons": ["person.paolo", "person.sara"], "remind_away": True,
                                          "auto_arm_time": "23:30", "auto_arm_mode": "night"}, admin)
-    hass.states.async_set("person.adrian", "not_home")
+    hass.states.async_set("person.paolo", "not_home")
     await hass.async_block_till_done()
     assert not [n for n in notes if n.data["title"] == "Allarme spento"]
-    hass.states.async_set("person.fely", "not_home")
+    hass.states.async_set("person.sara", "not_home")
     await hass.async_block_till_done()
     reminder = [n for n in notes if n.data["title"] == "Allarme spento"]
     assert len(reminder) == 1
@@ -993,18 +993,18 @@ async def test_phones_and_watches_found_and_offered(hass: HomeAssistant, mqtt_mo
     """Telefoni e orologi: elencati da soli; uno nuovo viene proposto con "Aggiungi"; Apple Watch segue l'iPhone."""
     await _setup(hass)
     family = async_mock_service(hass, "notify", "telefono")
-    phone = async_mock_service(hass, "notify", "mobile_app_iphone_marius")
+    phone = async_mock_service(hass, "notify", "mobile_app_telefono_luca")
     admin = await _configured(hass)
-    owner = await hass.auth.async_create_user("MARIUS", group_ids=["system-admin"])
-    MockConfigEntry(domain="mobile_app", data={"user_id": owner.id, "device_name": "iPhone Marius"}).add_to_hass(hass)
-    MockConfigEntry(domain="mobile_app", data={"user_id": owner.id, "device_name": "iPhone Marius Apple Watch"}).add_to_hass(hass)
+    owner = await hass.auth.async_create_user("LUCA", group_ids=["system-admin"])
+    MockConfigEntry(domain="mobile_app", data={"user_id": owner.id, "device_name": "Telefono Luca"}).add_to_hass(hass)
+    MockConfigEntry(domain="mobile_app", data={"user_id": owner.id, "device_name": "Telefono Luca Apple Watch"}).add_to_hass(hass)
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     runtime = hass.data[DOMAIN][entry.entry_id]["alarm"]
     runtime.config.known_phones = []
     await runtime.refresh_phones(first=True)
     phones = {p["name"]: p for p in hass.states.get(PANEL).attributes["phones"]}
-    assert phones["iPhone Marius"]["service"] == "notify.mobile_app_iphone_marius" and phones["iPhone Marius"]["owner"] == "MARIUS"
-    assert phones["iPhone Marius Apple Watch"]["follows_phone"] is True
+    assert phones["Telefono Luca"]["service"] == "notify.mobile_app_telefono_luca" and phones["Telefono Luca"]["owner"] == "LUCA"
+    assert phones["Telefono Luca Apple Watch"]["follows_phone"] is True
     assert not [n for n in family if "trovato" in n.data["title"]]  # alla prima partenza solo elenco
     # arriva un orologio nuovo
     watch = async_mock_service(hass, "notify", "mobile_app_galaxy_watch4")
@@ -1019,7 +1019,7 @@ async def test_phones_and_watches_found_and_offered(hass: HomeAssistant, mqtt_mo
     # dalla card: spegni, prova
     await _call(hass, "alarm_phone", {"action": "off", "service": "notify.mobile_app_galaxy_watch4"}, admin)
     assert "notify.mobile_app_galaxy_watch4" not in runtime.config.settings.notify
-    await _call(hass, "alarm_phone", {"action": "test", "service": "notify.mobile_app_iphone_marius"}, admin)
+    await _call(hass, "alarm_phone", {"action": "test", "service": "notify.mobile_app_telefono_luca"}, admin)
     assert phone[-1].data["title"] == "Prova allarme"
     with pytest.raises(HomeAssistantError):
         await _call(hass, "alarm_phone", {"action": "on", "service": "notify.mobile_app_non_esiste"}, admin)
@@ -1032,7 +1032,7 @@ async def test_new_watch_offered_even_without_alarm_phones(hass: HomeAssistant, 
     await _setup(hass)
     admin = await _configured(hass)
     await _call(hass, "alarm_settings", {"notify": []}, admin)
-    owner = await hass.auth.async_create_user("MARIUS", group_ids=["system-admin"])
+    owner = await hass.auth.async_create_user("LUCA", group_ids=["system-admin"])
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     runtime = hass.data[DOMAIN][entry.entry_id]["alarm"]
     runtime.config.known_phones = []
@@ -1045,3 +1045,16 @@ async def test_new_watch_offered_even_without_alarm_phones(hass: HomeAssistant, 
     hass.bus.async_fire("mobile_app_notification_action", {"action": offer[-1].data["data"]["actions"][0]["action"]})
     await hass.async_block_till_done()
     assert runtime.config.settings.notify == ["notify.mobile_app_galaxy_watch4"]
+
+
+async def test_same_phone_registered_twice_shows_once(hass: HomeAssistant, mqtt_mock) -> None:
+    await _setup(hass)
+    await _configured(hass)
+    async_mock_service(hass, "notify", "mobile_app_telefono_luca")
+    owner = await hass.auth.async_create_user("Luca", group_ids=["system-admin"])
+    for _ in range(3):
+        MockConfigEntry(domain="mobile_app", data={"user_id": owner.id, "device_name": "Telefono Luca"}).add_to_hass(hass)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    runtime = hass.data[DOMAIN][entry.entry_id]["alarm"]
+    phones = await runtime.refresh_phones()
+    assert [p["name"] for p in phones].count("Telefono Luca") == 1
