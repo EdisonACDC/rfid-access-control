@@ -334,11 +334,14 @@ class AlarmRuntime:
                 if phone["in_alarm"]:
                     continue
                 kind = "orologio" if phone["watch"] else "telefono"
+                # La proposta va ai telefoni dell'allarme e anche al dispositivo nuovo stesso:
+                # così arriva sempre, anche quando nessun telefono riceve ancora l'allarme.
+                targets = list(dict.fromkeys([*self.config.settings.notify, phone["service"]]))
                 await self._notify(
                     f"Nuovo {kind} trovato",
                     f"{phone['name']}" + (f" di {phone['owner']}" if phone["owner"] else "")
                     + ": vuoi che riceva le notifiche dell'allarme?",
-                    tag=f"rfid_alarm_phone_{phone['id']}",
+                    tag=f"rfid_alarm_phone_{phone['id']}", targets=targets,
                     actions=[{"action": f"{NOTIFY_ACTION_ADD_PHONE}_{self.rt['entry_id']}_{phone['id']}",
                               "title": "Aggiungi", "authenticationRequired": True}])
         if changed:

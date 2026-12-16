@@ -1025,3 +1025,23 @@ async def test_phones_and_watches_found_and_offered(hass: HomeAssistant, mqtt_mo
         await _call(hass, "alarm_phone", {"action": "on", "service": "notify.mobile_app_non_esiste"}, admin)
     await runtime.refresh_phones()
     assert len([n for n in family if n.data["title"] == "Nuovo orologio trovato"]) == 1  # una volta sola
+
+
+async def test_new_watch_offered_even_without_alarm_phones(hass: HomeAssistant, mqtt_mock) -> None:
+    """Nessun telefono riceve ancora l'allarme: la proposta arriva al dispositivo nuovo stesso."""
+    await _setup(hass)
+    admin = await _configured(hass)
+    await _call(hass, "alarm_settings", {"notify": []}, admin)
+    owner = await hass.auth.async_create_user("MARIUS", group_ids=["system-admin"])
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    runtime = hass.data[DOMAIN][entry.entry_id]["alarm"]
+    runtime.config.known_phones = []
+    await runtime.refresh_phones(first=True)
+    watch = async_mock_service(hass, "notify", "mobile_app_galaxy_watch4")
+    MockConfigEntry(domain="mobile_app", data={"user_id": owner.id, "device_name": "Galaxy Watch4"}).add_to_hass(hass)
+    await runtime.refresh_phones()
+    offer = [n for n in watch if n.data["title"] == "Nuovo orologio trovato"]
+    assert offer, "la proposta deve arrivare all'orologio nuovo"
+    hass.bus.async_fire("mobile_app_notification_action", {"action": offer[-1].data["data"]["actions"][0]["action"]})
+    await hass.async_block_till_done()
+    assert runtime.config.settings.notify == ["notify.mobile_app_galaxy_watch4"]
