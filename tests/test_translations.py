@@ -96,3 +96,36 @@ class CardI18nTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AlarmTextsTest(unittest.TestCase):
+    """Notifiche e web app: tutte le lingue hanno gli stessi testi e gli stessi segnaposto."""
+
+    def test_same_keys_and_placeholders(self):
+        import importlib.util
+        import re
+        import pathlib
+
+        path = pathlib.Path(__file__).resolve().parents[1] / "custom_components" / "rfid_access_control" / "texts.py"
+        spec = importlib.util.spec_from_file_location("rfid_texts", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        en = mod.TEXTS["en"]
+        for lang, table in mod.TEXTS.items():
+            self.assertEqual(set(table), set(en), f"chiavi diverse in {lang}")
+            for key, text in table.items():
+                self.assertEqual(set(re.findall(r"{(\w+)}", text)), set(re.findall(r"{(\w+)}", en[key])), f"{lang}:{key}")
+            self.assertEqual(len(table["web.days"].split(",")), 7)
+
+    def test_web_app_dictionary_has_same_keys(self):
+        import json
+        import pathlib
+        import re
+
+        html = (pathlib.Path(__file__).resolve().parents[1] / "custom_components" / "rfid_access_control"
+                / "www" / "alarm-app.html").read_text(encoding="utf-8")
+        data = json.loads(re.search(r"var I18N = (\{.*?\});\n", html, re.S).group(1))
+        for lang in ("en", "de"):
+            self.assertEqual(set(data[lang]), set(data["it"]), lang)
+        for key in re.findall(r'T\("(\w+)"', html) + re.findall(r'data-t="(\w+)"', html):
+            self.assertIn(key, data["it"], key)

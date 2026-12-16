@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b21';
+const RFID_CARD_VERSION = '2.0.0b22';
 
 const RFID_CARD_CSS = `
 :host { display: block; }

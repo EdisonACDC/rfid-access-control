@@ -277,6 +277,31 @@ async def test_web_app(hass: HomeAssistant, mqtt_mock, hass_client_no_auth) -> N
     assert gone.status == 404
 
 
+@pytest.mark.parametrize(("lang", "wrong_pin", "bad_link"), [
+    ("en", "Wrong PIN.", "Invalid or revoked link."),
+    ("de", "Falsche PIN.", "Ungültiger oder widerrufener Link."),
+    ("it", "PIN errato.", "Link non valido o revocato."),
+])
+async def test_web_app_follows_home_assistant_language(
+        hass: HomeAssistant, mqtt_mock, hass_client_no_auth, lang, wrong_pin, bad_link) -> None:
+    hass.config.language = lang
+    await _setup(hass)
+    async_mock_service(hass, "notify", "telefono")
+    admin = await _configured(hass)
+    link = await _call(hass, "alarm_create_link", {"user_id": "mario"}, admin, response=True)
+    token = link["path"].rsplit("/", 1)[1]
+    client = await hass_client_no_auth()
+    page = await (await client.get(link["path"])).text()
+    assert f'window.RFID_LANG = "{lang}"' in page and f'<html lang="{lang}">' in page
+    api = f"/api/{DOMAIN}/app/{token}"
+    status = await (await client.get(api)).json()
+    assert status["lang"] == lang
+    wrong = await client.post(api, json={"pin": "4711", "action": "disarm"})
+    assert (await wrong.json())["error"] == wrong_pin
+    gone = await client.get(f"/api/{DOMAIN}/app/sbagliato")
+    assert (await gone.json())["error"] == bad_link
+
+
 async def test_web_app_lockout(hass: HomeAssistant, mqtt_mock, hass_client_no_auth) -> None:
     await _setup(hass)
     admin = await _configured(hass)
@@ -1058,3 +1083,22 @@ async def test_same_phone_registered_twice_shows_once(hass: HomeAssistant, mqtt_
     runtime = hass.data[DOMAIN][entry.entry_id]["alarm"]
     phones = await runtime.refresh_phones()
     assert [p["name"] for p in phones].count("Telefono Luca") == 1
+
+
+@pytest.mark.parametrize("lang,title,word", [("en", "Alarm armed", "Armed by"), ("de", "Anlage scharf", "Scharf geschaltet von"),
+                                             ("it", "Allarme inserito", "Inserito da"), ("fr", "Alarm armed", "Armed by")])
+async def test_notifications_follow_home_assistant_language(hass: HomeAssistant, mqtt_mock, lang, title, word) -> None:
+    hass.config.language = lang
+    await _setup(hass)
+    notes = async_mock_service(hass, "notify", "telefono")
+    admin = await _configured(hass)
+    await _call(hass, "alarm_zones", {"action": "arm", "mode": "away", "delay": 0}, admin)
+    await hass.async_block_till_done()
+    assert notes[-1].data["title"] == title and word in notes[-1].data["message"]
+
+
+async def test_new_alarm_zones_in_home_assistant_language(hass: HomeAssistant, mqtt_mock) -> None:
+    hass.config.language = "en"
+    await _setup(hass, alarm=True)
+    zones = {z["id"]: z["name"] for z in hass.states.get(PANEL).attributes["zones"]}
+    assert zones["piano_terra"] == "Ground floor" and zones["esterno"] == "Outside"
