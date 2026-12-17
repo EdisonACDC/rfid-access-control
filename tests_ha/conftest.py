@@ -24,3 +24,11 @@ def clean_keypad_files(hass):
 def expected_lingering_timers() -> bool:
     """The MQTT mock leaves its periodic timer running after each test."""
     return True
+
+
+@pytest.fixture(autouse=True)
+def italian_home_assistant(hass, request):
+    """I test controllano i testi italiani; quelli multilingua scelgono la lingua da soli."""
+    if "language" not in request.node.name:
+        hass.config.language = "it"
+    yield

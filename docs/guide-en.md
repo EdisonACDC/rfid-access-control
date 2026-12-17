@@ -141,7 +141,7 @@ Open a user → **Alarm**:
 
 <img src="guide/en/webapp.png" width="300" align="right" alt="Web app">
 
-**The web app** opens on the phone without a Home Assistant account. The link alone is not enough: the user's **PIN** is needed too (5 mistakes = lock). The user sees only their zones and, if they have them, their **actions** (e.g. *Open garage*). It goes through Home Assistant's external address (Nabu Casa or external URL), so it also works away from home. The web app is in Italian for now.
+**The web app** opens on the phone without a Home Assistant account. The link alone is not enough: the user's **PIN** is needed too (5 mistakes = lock). The user sees only their zones and, if they have them, their **actions** (e.g. *Open garage*). It goes through Home Assistant's external address (Nabu Casa or external URL), so it also works away from home. The web app speaks the language of Home Assistant (English, Italian or German).
 
 <br clear="right">
 

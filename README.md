@@ -255,7 +255,7 @@ script:
 
 ### 📱 Web app for family and guests
 - Every user gets a **personal link** to open on the phone (*user → Alarm → Create link*; shown only once). The link alone is not enough: **their PIN** is needed too. Lock after 5 mistakes, revoke with one tap, no Home Assistant account for the guest.
-- The user sees only **their zones**, on **their days and hours**, and **their actions** (e.g. *Open garage*), like on the keypad. Countdown bar, arming with a delay, *Stop siren*, latest events. The page is in Italian for now.
+- The user sees only **their zones**, on **their days and hours**, and **their actions** (e.g. *Open garage*), like on the keypad. Countdown bar, arming with a delay, *Stop siren*, latest events. The page speaks the language of Home Assistant (English, Italian or German).
 - It goes through Home Assistant's external address (Nabu Casa or external URL), so it is always HTTPS and works away from home.
 
 ### 🛡️ Panel features
@@ -270,7 +270,7 @@ Turned on in *Sensors and zones → Panel features* (admin PIN). All off by defa
 - **Entry beep and chime** on chosen sirens (they need duration or volume support).
 
 ### 🔔 Notifications
-Arming started and alarm armed, disarming ("Disinserito da Mario (web app)"), entry, alarm with a **critical** iPhone notification (rings even on silent) with photos and *Disarm* / *Stop siren* buttons (they ask for Face ID), sensor not answering and back again, new phone found. Notification texts are in Italian for now.
+Arming started and alarm armed, disarming ("Disarmed by Mario (web app)"), entry, alarm with a **critical** iPhone notification (rings even on silent) with photos and *Disarm* / *Stop siren* buttons (they ask for Face ID), sensor not answering and back again, new phone found. Notifications follow the language of Home Assistant (English, Italian or German).
 
 ### Quick setup
 Everything can be done from the card; from an automation or Developer tools:
@@ -320,7 +320,7 @@ Arming and disarming also work with the standard services (`alarm_control_panel.
 
 ## 🌍 Languages
 
-The card and the messages are available in **English**, **Italiano** and **Deutsch**. The card follows the language of your Home Assistant profile (the first part of the code: `de-DE` becomes `de`), and falls back to English for any other language.
+The card, the web app, the notifications and the messages are available in **English**, **Italiano** and **Deutsch**. The card follows the language of your Home Assistant profile; the web app, the notifications and the starting zone names follow the language set in Home Assistant (*Settings → System → General*). Only the first part of the code counts (`de-DE` becomes `de`), and any other language falls back to English.
 
 To force a language, use the card editor (*Language*) or the YAML option:
 

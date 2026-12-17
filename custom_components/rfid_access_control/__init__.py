@@ -804,6 +804,12 @@ PIN_RESET_SECONDS = 600
 PIN_RESET_TRIES = 5
 
 
+def _by_automation(hass) -> str:
+    from .texts import tr
+
+    return tr(hass, "by.automation")
+
+
 def _phones_of(hass, user_id) -> list:
     """Telefoni (app Companion) collegati a un account di Home Assistant."""
     from homeassistant.util import slugify
@@ -837,14 +843,15 @@ async def _svc_pin_reset_request(hass, rt, call):
         "hash": hashlib.sha256(code.encode()).hexdigest(), "user_id": user_id,
         "until": time.time() + PIN_RESET_SECONDS, "tries": 0,
     }
-    label = "admin" if which == "admin" else "operatore"
+    from .texts import tr
+
+    label = tr(hass, "pin.admin" if which == "admin" else "pin.operator")
     sent, failed = [], []
     for service, name in phones:
         try:
             await hass.services.async_call("notify", service, {
-                "title": f"Codice {code}",
-                "message": f"Codice per reimpostare il PIN {label} di '{rt['device_id']}'. "
-                           "Vale 10 minuti. Se non sei stato tu, non darlo a nessuno.",
+                "title": tr(hass, "pin.code_title", code=code),
+                "message": tr(hass, "pin.code_text", which=label, keypad=rt["device_id"]),
                 "data": {"tag": "rfid_pin_reset", "push": {"interruption-level": "time-sensitive"}},
             }, blocking=True)
             sent.append(name)
@@ -1520,7 +1527,7 @@ async def _svc_alarm_zones(hass, rt, call):
         ha_user = await hass.auth.async_get_user(user_id) if user_id else None
         if action == alarm_logic.ACTION_DISARM and ha_user is not None and not ha_user.is_admin:
             raise AlarmError("alarm_code_required")
-        by = (ha_user.name if ha_user else "") or "automazione"
+        by = (ha_user.name if ha_user else "") or _by_automation(hass)
         phones = runtime.phones_for_ha_user(user_id)
         if action == alarm_logic.ACTION_ARM and not zones:
             # Nessuna zona scelta: tutto l'allarme nella modalità data (Notte = zone della notte)
@@ -1547,7 +1554,7 @@ async def _svc_alarm_test(hass, rt, call):
     user_id = getattr(call.context, "user_id", None)
     ha_user = await hass.auth.async_get_user(user_id) if user_id else None
     try:
-        await runtime.test_mode(action == "start", (ha_user.name if ha_user else "") or "automazione")
+        await runtime.test_mode(action == "start", (ha_user.name if ha_user else "") or _by_automation(hass))
     except AlarmError as error:
         raise _err(error.key) from error
 
@@ -1670,7 +1677,7 @@ async def _svc_alarm_stop_siren(hass, rt, call):
         ha_user = await hass.auth.async_get_user(user_id) if user_id else None
         if ha_user is not None and not ha_user.is_admin:
             raise AlarmError("alarm_code_required")
-        await runtime.silence((ha_user.name if ha_user else "") or "automazione")
+        await runtime.silence((ha_user.name if ha_user else "") or _by_automation(hass))
     except AlarmError as error:
         key = f"alarm_user_{error.key}" if error.key in ("disabled", "not_yet_valid", "expired", "uses_exhausted") else error.key
         raise _err(key, **error.placeholders) from error

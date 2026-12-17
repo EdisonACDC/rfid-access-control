@@ -320,7 +320,7 @@ Inserimento e disinserimento funzionano anche con i servizi standard (`alarm_con
 
 ## 🌍 Lingue
 
-La card e i messaggi sono disponibili in **inglese**, **italiano** e **tedesco**. La card segue la lingua del profilo di Home Assistant (la parte prima del trattino: `de-DE` diventa `de`), e per le altre lingue usa l'inglese.
+La card, la web app, le notifiche e i messaggi sono disponibili in **inglese**, **italiano** e **tedesco**. La card segue la lingua del profilo di Home Assistant; la web app, le notifiche e i nomi delle zone di partenza seguono la lingua impostata in Home Assistant (*Impostazioni → Sistema → Generale*). Conta solo la parte prima del trattino (`de-DE` diventa `de`), e per le altre lingue si usa l'inglese.
 
 Per forzare una lingua usa l'editor della card (*Lingua*) oppure l'opzione YAML:
 

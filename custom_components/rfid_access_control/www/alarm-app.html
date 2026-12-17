@@ -80,9 +80,9 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
 </head>
 <body>
 <div class="wrap">
-  <h1 id="title">Allarme</h1>
+  <h1 id="title" data-t="title">Allarme</h1>
   <div class="sub" id="window"></div>
-  <div class="abar info" id="bar"><div class="abar-row"><b id="btitle">Caricamento…</b><span class="abar-num" id="bnum" hidden></span></div>
+  <div class="abar info" id="bar"><div class="abar-row"><b id="btitle" data-t="loading">Caricamento…</b><span class="abar-num" id="bnum" hidden></span></div>
     <div class="abar-sub" id="bsub"></div><div class="abar-track" id="btrack" hidden><i id="bfill"></i></div></div>
   <div id="pinbox" hidden>
     <div class="dots" id="dots"></div>
@@ -91,39 +91,39 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
   </div>
   <div class="msg" id="msg" hidden></div>
   <div class="modes" id="modes" hidden>
-    <button type="button" class="mode on" data-mode="away">Fuori casa</button>
-    <button type="button" class="mode" data-mode="night">Notte</button>
+    <button type="button" class="mode on" data-mode="away" data-t="away">Fuori casa</button>
+    <button type="button" class="mode" data-mode="night" data-t="night">Notte</button>
   </div>
   <div id="actionbox" hidden>
-    <div class="label" style="margin-bottom:6px">Azioni</div>
+    <div class="label" style="margin-bottom:6px" data-t="actions">Azioni</div>
     <div id="actions" style="display:flex;flex-direction:column;gap:8px"></div>
     <div class="hint" id="actionhint" style="text-align:left;margin-top:4px"></div>
   </div>
   <div id="zonebox" hidden>
-    <div class="label" style="margin-bottom:6px">Zone</div>
+    <div class="label" style="margin-bottom:6px" data-t="zones">Zone</div>
     <div class="zones" id="zones"></div>
   </div>
-  <button type="button" class="btn" id="silence" hidden disabled>Ferma la sirena (l'allarme resta attivo)</button>
+  <button type="button" class="btn" id="silence" hidden disabled data-t="silence">Ferma la sirena (l'allarme resta attivo)</button>
   <button type="button" class="btn" id="go" hidden disabled></button>
   <div id="eventbox" hidden>
-    <div class="label" style="margin-bottom:6px">Ultimi eventi</div>
+    <div class="label" style="margin-bottom:6px" data-t="events">Ultimi eventi</div>
     <div class="zones" id="events"></div>
   </div>
   <div class="hint" id="hint"></div>
   <div class="sheet-bg" id="sheet" hidden>
     <div class="sheet">
-      <h2 id="stitle">Inserisci</h2>
-      <div id="sprob" hidden><div class="label" style="margin-bottom:4px">Da controllare prima di inserire</div>
+      <h2 id="stitle" data-t="arm">Inserisci</h2>
+      <div id="sprob" hidden><div class="label" style="margin-bottom:4px" data-t="check">Da controllare prima di inserire</div>
         <div class="zones" id="sprobs"></div><div class="hint" id="sprobhint" style="text-align:left;margin-top:4px"></div></div>
-      <button type="button" class="btn" id="snow">Inserisci subito</button>
-      <div class="label" style="text-align:center">Oppure con un ritardo (massimo 5 minuti)</div>
+      <button type="button" class="btn" id="snow" data-t="arm_now">Inserisci subito</button>
+      <div class="label" style="text-align:center" data-t="or_delay">Oppure con un ritardo (massimo 5 minuti)</div>
       <div class="wheel-box"><div class="wheel-mark"></div><div class="wheel" id="wheel"></div></div>
       <button type="button" class="btn sec" id="slater">Inserisci tra 1:00</button>
-      <div class="hint">Quando l'allarme si attiva arriva una notifica.</div>
-      <button type="button" class="btn sec" id="scancel" style="min-height:44px">Annulla</button>
+      <div class="hint" data-t="notify_hint">Quando l'allarme si attiva arriva una notifica.</div>
+      <button type="button" class="btn sec" id="scancel" style="min-height:44px" data-t="cancel">Annulla</button>
     </div>
   </div>
-  <div class="foot">RFID Access Control · Modulo allarme<br>Allarme non certificato, fornito così com'è: nessuna responsabilità per mancati interventi o falsi allarmi.</div>
+  <div class="foot"><span data-t="foot">RFID Access Control · Modulo allarme</span><br><span data-t="disclaimer">Allarme non certificato, fornito così com'è: nessuna responsabilità per mancati interventi o falsi allarmi.</span></div>
 </div>
 <script>
 (function () {
@@ -133,7 +133,18 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
   var pin = "", mode = "away", data = null, busy = false, skew = 0, timer = null;
   var ask = null, delay = 60, bypass = [], problems = [], blockArm = false;
   var $ = function (id) { return document.getElementById(id); };
-  var MODE = { away: "Fuori casa", night: "Notte" };
+  // Lingua: quella di Home Assistant (la mette il server nella pagina)
+  var I18N = {"it": {"title": "Allarme", "loading": "Caricamento…", "away": "Fuori casa", "night": "Notte", "actions": "Azioni", "zones": "Zone", "silence": "Ferma la sirena (l'allarme resta attivo)", "events": "Ultimi eventi", "arm": "Inserisci", "check": "Da controllare prima di inserire", "arm_now": "Inserisci subito", "or_delay": "Oppure con un ritardo (massimo 5 minuti)", "notify_hint": "Quando l'allarme si attiva arriva una notifica.", "cancel": "Annulla", "foot": "RFID Access Control · Modulo allarme", "disclaimer": "Allarme non certificato, fornito così com'è: nessuna responsabilità per mancati interventi o falsi allarmi.", "triggered": "Allarme scattato", "triggered_sub": "Digita il PIN: ferma la sirena o disinserisci.", "disarm_now": "Disinserisci adesso", "disarm_now_sub": "Digita il PIN prima che parta la sirena.", "arming": "Inserimento: {m}", "arming_sub": "Esci e chiudi la porta: si attiva quando il conto arriva a 0.", "armed": "Allarme attivo · {m}", "zones_on": "Zone attive: {z}", "disarmed": "Allarme disinserito", "mine_disarmed": "Le tue zone sono disinserite", "hello": "Ciao {name}", "access": "Accesso: {w}", "leaving": "In uscita…", "zone_armed": "Inserita", "zone_disarmed": "Disinserita", "disarm": "Disinserisci", "disarm_all": "Disinserisci tutte le mie zone", "arm_all": "Inserisci tutte le mie zone", "hint": "Digita il tuo PIN, poi scegli cosa fare.", "action_hint": "Digita il PIN e tocca l'azione, come sul tastierino.", "bad_link": "Link non valido", "new_link": "Chiedi un nuovo link.", "offline": "Nessuna connessione", "retry": "Riprovo tra poco.", "arm_in": "Inserisci tra {t}", "arm_what": "Inserisci: {w}", "error": "Errore.", "open": "Aperto", "no_answer": "Non risponde", "bypassed": "Escluso ✓", "bypass": "Escludi", "block": "Chiudili o escludili: così l'allarme non si inserisce.", "bypass_hint": "I sensori esclusi restano spenti fino al disinserimento.", "done": "Fatto.", "offline_retry": "Nessuna connessione: riprova.", "clear": "Cancella"}, "en": {"title": "Alarm", "loading": "Loading…", "away": "Away", "night": "Night", "actions": "Actions", "zones": "Zones", "silence": "Stop the siren (the alarm stays on)", "events": "Latest events", "arm": "Arm", "check": "Check before arming", "arm_now": "Arm now", "or_delay": "Or with a delay (max 5 minutes)", "notify_hint": "When the alarm is armed a notification arrives.", "cancel": "Cancel", "foot": "RFID Access Control · Alarm module", "disclaimer": "Not a certified alarm, provided as is: no liability for missed interventions or false alarms.", "triggered": "Alarm triggered", "triggered_sub": "Type the PIN: stop the siren or disarm.", "disarm_now": "Disarm now", "disarm_now_sub": "Type the PIN before the siren starts.", "arming": "Arming: {m}", "arming_sub": "Go out and close the door: it arms when the count reaches 0.", "armed": "Alarm on · {m}", "zones_on": "Armed zones: {z}", "disarmed": "Alarm disarmed", "mine_disarmed": "Your zones are disarmed", "hello": "Hi {name}", "access": "Access: {w}", "leaving": "Leaving…", "zone_armed": "Armed", "zone_disarmed": "Disarmed", "disarm": "Disarm", "disarm_all": "Disarm all my zones", "arm_all": "Arm all my zones", "hint": "Type your PIN, then choose what to do.", "action_hint": "Type the PIN and tap the action, like on the keypad.", "bad_link": "Invalid link", "new_link": "Ask for a new link.", "offline": "No connection", "retry": "Trying again shortly.", "arm_in": "Arm in {t}", "arm_what": "Arm: {w}", "error": "Error.", "open": "Open", "no_answer": "Not answering", "bypassed": "Bypassed ✓", "bypass": "Bypass", "block": "Close them or bypass them: with these the alarm does not arm.", "bypass_hint": "Bypassed sensors stay off until you disarm.", "done": "Done.", "offline_retry": "No connection: try again.", "clear": "Clear"}, "de": {"title": "Alarm", "loading": "Lädt…", "away": "Abwesend", "night": "Nacht", "actions": "Aktionen", "zones": "Zonen", "silence": "Sirene stoppen (Anlage bleibt scharf)", "events": "Letzte Ereignisse", "arm": "Scharf schalten", "check": "Vor dem Scharfschalten prüfen", "arm_now": "Sofort scharf", "or_delay": "Oder mit Verzögerung (max. 5 Minuten)", "notify_hint": "Sobald die Anlage scharf ist, kommt eine Benachrichtigung.", "cancel": "Abbrechen", "foot": "RFID Access Control · Alarmmodul", "disclaimer": "Keine zertifizierte Alarmanlage, ohne Gewähr: keine Haftung für ausgebliebene Auslösungen oder Fehlalarme.", "triggered": "Alarm ausgelöst", "triggered_sub": "PIN eingeben: Sirene stoppen oder unscharf schalten.", "disarm_now": "Jetzt unscharf schalten", "disarm_now_sub": "PIN eingeben, bevor die Sirene startet.", "arming": "Scharfschalten: {m}", "arming_sub": "Hinausgehen und Tür schließen: scharf, wenn der Zähler 0 erreicht.", "armed": "Anlage scharf · {m}", "zones_on": "Scharfe Zonen: {z}", "disarmed": "Anlage unscharf", "mine_disarmed": "Deine Zonen sind unscharf", "hello": "Hallo {name}", "access": "Zugang: {w}", "leaving": "Ausgang…", "zone_armed": "Scharf", "zone_disarmed": "Unscharf", "disarm": "Unscharf schalten", "disarm_all": "Alle meine Zonen unscharf", "arm_all": "Alle meine Zonen scharf", "hint": "PIN eingeben, dann auswählen.", "action_hint": "PIN eingeben und Aktion antippen, wie am Tastenfeld.", "bad_link": "Ungültiger Link", "new_link": "Bitte um einen neuen Link.", "offline": "Keine Verbindung", "retry": "Neuer Versuch gleich.", "arm_in": "Scharf in {t}", "arm_what": "Scharf schalten: {w}", "error": "Fehler.", "open": "Offen", "no_answer": "Antwortet nicht", "bypassed": "Ausgeschlossen ✓", "bypass": "Ausschließen", "block": "Schließen oder ausschließen: so wird die Anlage nicht scharf.", "bypass_hint": "Ausgeschlossene Sensoren bleiben bis zum Unscharfschalten aus.", "done": "Erledigt.", "offline_retry": "Keine Verbindung: bitte erneut.", "clear": "Löschen"}};
+  var LANG = I18N[window.RFID_LANG] ? window.RFID_LANG : "it";
+  var LOCALE = { it: "it-IT", en: "en-GB", de: "de-DE" }[LANG];
+  function T(key, vals) {
+    var text = (I18N[LANG] && I18N[LANG][key]) || I18N.it[key] || key;
+    Object.keys(vals || {}).forEach(function (k) { text = text.split("{" + k + "}").join(vals[k]); });
+    return text;
+  }
+  document.documentElement.lang = LANG;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-t]"), function (el) { el.textContent = T(el.getAttribute("data-t")); });
+  var MODE = { away: T("away"), night: T("night") };
 
   function message(text, ok) {
     var el = $("msg");
@@ -184,19 +195,19 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
   }
   function renderBar() {
     var zonesOn = data.zone_list.filter(function (z) { return z.armed; }).map(function (z) { return z.name; });
-    var m = MODE[data.mode] || "Fuori casa";
+    var m = MODE[data.mode] || MODE.away;
     if (data.blocked) return bar("info", data.blocked, "");
-    if (data.state === "triggered") return bar("alarm blink", "Allarme scattato", "Digita il PIN: ferma la sirena o disinserisci.");
-    if (data.state === "pending") return bar("alarm", "Disinserisci adesso", "Digita il PIN prima che parta la sirena.", data.entry_until);
-    if (data.state === "arming") return bar(data.mode === "night" ? "night" : "away", "Inserimento: " + m,
-      "Esci e chiudi la porta: si attiva quando il conto arriva a 0.", data.exit_until, data.exit_total);
-    if (zonesOn.length) return bar(data.mode === "night" ? "night" : "away", "Allarme attivo · " + m, "Zone attive: " + zonesOn.join(", "));
-    return bar("ok", data.full ? "Allarme disinserito" : "Le tue zone sono disinserite", "");
+    if (data.state === "triggered") return bar("alarm blink", T("triggered"), T("triggered_sub"));
+    if (data.state === "pending") return bar("alarm", T("disarm_now"), T("disarm_now_sub"), data.entry_until);
+    if (data.state === "arming") return bar(data.mode === "night" ? "night" : "away", T("arming", { m: m }),
+      T("arming_sub"), data.exit_until, data.exit_total);
+    if (zonesOn.length) return bar(data.mode === "night" ? "night" : "away", T("armed", { m: m }), T("zones_on", { z: zonesOn.join(", ") }));
+    return bar("ok", data.full ? T("disarmed") : T("mine_disarmed"), "");
   }
   function render() {
     if (!data) return;
-    $("title").textContent = "Ciao " + data.name;
-    $("window").textContent = "Accesso: " + data.window;
+    $("title").textContent = T("hello", { name: data.name });
+    $("window").textContent = T("access", { w: data.window });
     renderBar();
     var blocked = !!data.blocked;
     $("pinbox").hidden = blocked;
@@ -212,27 +223,27 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
       var b = document.createElement("b"); b.textContent = z.name;
       var st = document.createElement("span");
       st.className = z.armed ? "on" : "off";
-      st.textContent = z.armed ? (data.state === "arming" ? "In uscita…" : "Inserita") : "Disinserita";
+      st.textContent = z.armed ? (data.state === "arming" ? T("leaving") : T("zone_armed")) : T("zone_disarmed");
       n.appendChild(b); n.appendChild(st);
       var btn = document.createElement("button");
       btn.type = "button";
       btn.className = "zbtn " + (z.armed ? "disarm" : "arm");
       btn.setAttribute("data-action", z.armed ? "disarm" : "arm");
-      btn.textContent = z.armed ? "Disinserisci" : "Inserisci";
+      btn.textContent = z.armed ? T("disarm") : T("arm");
       btn.addEventListener("click", function () { if (z.armed) send("disarm", [z.id]); else askArm([z.id]); });
       row.appendChild(n); row.appendChild(btn);
       rows.appendChild(row);
     });
     $("modes").hidden = blocked || data.armed || data.modes.length < 2;
     $("go").hidden = blocked;
-    $("go").textContent = data.armed ? (many ? "Disinserisci tutte le mie zone" : "Disinserisci")
-      : (many ? "Inserisci tutte le mie zone" : "Inserisci");
+    $("go").textContent = data.armed ? (many ? T("disarm_all") : T("disarm"))
+      : (many ? T("arm_all") : T("arm"));
     $("go").className = "btn" + (data.armed ? " green" : "");
-    $("hint").textContent = blocked ? "" : "Digita il tuo PIN, poi scegli cosa fare.";
+    $("hint").textContent = blocked ? "" : T("hint");
     $("silence").hidden = blocked || !data.can_silence;
     var acts = data.actions || [];
     $("actionbox").hidden = !acts.length;
-    $("actionhint").textContent = data.actions_blocked || "Digita il PIN e tocca l'azione, come sul tastierino.";
+    $("actionhint").textContent = data.actions_blocked || T("action_hint");
     var box = $("actions");
     box.textContent = "";
     acts.forEach(function (name) {
@@ -255,7 +266,7 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
       box.appendChild(t); box.appendChild(x);
       var when = document.createElement("time");
       var d = new Date(Number(e.time) * 1000);
-      when.textContent = d.toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit" }) + " " + d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+      when.textContent = d.toLocaleDateString(LOCALE, { day: "2-digit", month: "2-digit" }) + " " + d.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
       row.appendChild(dot); row.appendChild(box); row.appendChild(when);
       list.appendChild(row);
     });
@@ -270,9 +281,9 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
   }
   function load() {
     fetch(api, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
-      if (!j.ok) { bar("alarm", j.error || "Link non valido", "Chiedi un nuovo link."); $("pinbox").hidden = true; $("go").hidden = true; $("zonebox").hidden = true; return; }
+      if (!j.ok) { bar("alarm", j.error || T("bad_link"), T("new_link")); $("pinbox").hidden = true; $("go").hidden = true; $("zonebox").hidden = true; return; }
       accept(j);
-    }).catch(function () { bar("info", "Nessuna connessione", "Riprovo tra poco."); setTimeout(load, 5000); });
+    }).catch(function () { bar("info", T("offline"), T("retry")); setTimeout(load, 5000); });
   }
   function fmt(sec) { return Math.floor(sec / 60) + ":" + ("0" + (sec % 60)).slice(-2); }
   function wheelItems() { return Array.prototype.slice.call(document.querySelectorAll("#wheel .wi")); }
@@ -281,15 +292,15 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
     var i = Math.max(0, Math.min(items.length - 1, Math.round(w.scrollTop / h)));
     items.forEach(function (el, n) { el.classList.toggle("on", n === i); });
     delay = Number(items[i].getAttribute("data-sec"));
-    $("slater").textContent = "Inserisci tra " + fmt(delay);
+    $("slater").textContent = T("arm_in", { t: fmt(delay) });
   }
   // Inserire: prima si sceglie se subito o con un ritardo (rotella fino a 5 minuti)
   function askArm(zones) {
     if (busy || pin.length < 4) return;
     ask = { zones: zones || [] };
     var names = (zones && zones.length) ? data.zone_list.filter(function (z) { return zones.indexOf(z.id) >= 0; })
-      .map(function (z) { return z.name; }).join(", ") : (MODE[mode] || "Fuori casa");
-    $("stitle").textContent = "Inserisci: " + names;
+      .map(function (z) { return z.name; }).join(", ") : (MODE[mode] || MODE.away);
+    $("stitle").textContent = T("arm_what", { w: names });
     $("snow").className = "btn" + (mode === "night" && !(zones && zones.length) ? " night" : "");
     var def = Math.max(15, Math.min(300, Math.round((Number(data.exit_delay) || 60) / 15) * 15));
     problems = []; bypass = []; blockArm = false; renderProblems();
@@ -299,7 +310,7 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
       body: JSON.stringify({ pin: pin, action: "preview", mode: mode, zones: zones || [] })
     }).then(function (r) { return r.json(); }).then(function (j) {
       if (!ask) return;
-      if (!j.ok) { closeSheet(); message(j.error || "Errore.", false); pin = ""; dots(); return; }
+      if (!j.ok) { closeSheet(); message(j.error || T("error"), false); pin = ""; dots(); return; }
       problems = j.problems || []; blockArm = !!j.block;
       bypass = problems.map(function (p) { return p.entity_id; });
       renderProblems();
@@ -318,12 +329,12 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
       var row = document.createElement("div"); row.className = "zrow";
       var n = document.createElement("div"); n.className = "n";
       var b = document.createElement("b"); b.textContent = p.name;
-      var t = document.createElement("span"); t.className = "on"; t.textContent = p.problem === "open" ? "Aperto" : "Non risponde";
+      var t = document.createElement("span"); t.className = "on"; t.textContent = p.problem === "open" ? T("open") : T("no_answer");
       n.appendChild(b); n.appendChild(t);
       var btn = document.createElement("button"); btn.type = "button";
       var on = bypass.indexOf(p.entity_id) >= 0;
       btn.className = "zbtn" + (on ? " disarm" : " arm");
-      btn.textContent = on ? "Escluso ✓" : "Escludi";
+      btn.textContent = on ? T("bypassed") : T("bypass");
       btn.addEventListener("click", function () {
         var i = bypass.indexOf(p.entity_id);
         if (i >= 0) bypass.splice(i, 1); else bypass.push(p.entity_id);
@@ -334,8 +345,7 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
     var left = problems.filter(function (p) { return bypass.indexOf(p.entity_id) < 0; }).length;
     var stop = blockArm && left > 0;
     $("snow").disabled = stop; $("slater").disabled = stop;
-    $("sprobhint").textContent = stop ? "Chiudili o escludili: così l'allarme non si inserisce."
-      : "I sensori esclusi restano spenti fino al disinserimento.";
+    $("sprobhint").textContent = stop ? T("block") : T("bypass_hint");
   }
   function send(action, zones, name, seconds, skip) {
     if (busy || pin.length < 4) return;
@@ -346,14 +356,14 @@ h1{font-size:22px;font-weight:700;margin:6px 0 0}
                              delay: typeof seconds === "number" ? seconds : null, bypass: skip || [] })
     }).then(function (r) { return r.json(); }).then(function (j) {
       pin = ""; busy = false;
-      if (j.ok) { message(j.message || "Fatto.", true); accept(j); }
-      else { message(j.error || "Errore.", false); dots(); }
-    }).catch(function () { busy = false; pin = ""; message("Nessuna connessione: riprova.", false); dots(); });
+      if (j.ok) { message(j.message || T("done"), true); accept(j); }
+      else { message(j.error || T("error"), false); dots(); }
+    }).catch(function () { busy = false; pin = ""; message(T("offline_retry"), false); dots(); });
   }
   ["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "⌫"].forEach(function (k) {
     var b = document.createElement("button");
     b.type = "button"; b.className = "key" + (k === "C" || k === "⌫" ? " fn" : "");
-    b.textContent = k === "C" ? "Cancella" : k;
+    b.textContent = k === "C" ? T("clear") : k;
     b.addEventListener("click", function () {
       if (busy) return;
       if (k === "C") pin = "";
