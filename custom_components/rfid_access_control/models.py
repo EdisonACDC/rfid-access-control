@@ -1,4 +1,4 @@
-"""Data models for RFID Access Control.
+"""Data models for RFID Access & Alarm.
 
 Questo modulo non dipende da Home Assistant: la logica di accesso è testabile da sola.
 """

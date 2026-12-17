@@ -1,4 +1,4 @@
-"""Modulo allarme di RFID Access Control: la logica, senza Home Assistant.
+"""Modulo allarme di RFID Access & Alarm: la logica, senza Home Assistant.
 
 Tutto quello che decide se l'allarme scatta sta qui, così si può provare con i test
 senza un Home Assistant vero. Il collegamento a Home Assistant (sensori, sirene,

@@ -1,4 +1,4 @@
-"""RFID Access Control on a real Home Assistant: services, permissions, MQTT, options."""
+"""RFID Access & Alarm on a real Home Assistant: services, permissions, MQTT, options."""
 import asyncio
 import json
 

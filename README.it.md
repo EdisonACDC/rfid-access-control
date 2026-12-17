@@ -1,8 +1,9 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/icon.png" alt="RFID Access Control" width="110" />
+  <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/icon.png" alt="RFID Access & Alarm" width="110" />
 </p>
 
-<h1 align="center">RFID Access Control</h1>
+<h1 align="center">RFID Access & Alarm</h1>
+<p align="center"><i>Prima si chiamava <b>RFID Access Control</b>: è cambiato solo il nome. Stesso repository, stessa installazione, niente da rifare.</i></p>
 
 <p align="center">
   <b>Trasforma un tastierino Zigbee in un vero controllo accessi – e, se vuoi, in un sistema d'allarme – per Home Assistant.</b><br>
@@ -86,16 +87,16 @@
 
 ### Con HACS (consigliato)
 
-RFID Access Control è nello **store ufficiale di HACS**.
+RFID Access & Alarm è nello **store ufficiale di HACS**.
 
-1. Apri **HACS** e cerca **RFID Access Control**, oppure premi il pulsante:
+1. Apri **HACS** e cerca **RFID Access & Alarm**, oppure premi il pulsante:
 
    <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=EdisonACDC&repository=rfid-access-control&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Apri in HACS"></a>
 2. Premi **Scarica** e **riavvia Home Assistant**.
 
 <sub>Non compare ancora? In HACS apri ⋮ → **Aggiorna le informazioni** e cerca di nuovo.</sub>
 
-<p><img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/install-hacs.png" alt="RFID Access Control in HACS" width="560"></p>
+<p><img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/install-hacs.png" alt="RFID Access & Alarm in HACS" width="560"></p>
 
 ### Manuale
 
@@ -103,7 +104,7 @@ Copia la cartella `custom_components/rfid_access_control/` in `config/custom_com
 
 ## ⚙️ Configurazione
 
-1. **Impostazioni → Dispositivi e servizi → Aggiungi integrazione → RFID Access Control** (oppure il pulsante).
+1. **Impostazioni → Dispositivi e servizi → Aggiungi integrazione → RFID Access & Alarm** (oppure il pulsante).
 
    <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=rfid_access_control"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Aggiungi integrazione"></a>
 2. Scrivi l'**ID del tastierino** (es. `portoncino`) e il suo **topic Zigbee2MQTT** (es. `zigbee2mqtt/tastierino_portoncino`).
@@ -122,7 +123,7 @@ Copia la cartella `custom_components/rfid_access_control/` in `config/custom_com
 
 **Altri tastierini:** card → *Menu operatore* → *Aggiungi tastierino*. La card mostra i tastierini trovati in Zigbee2MQTT.
 
-**Opzioni** (Impostazioni → Dispositivi e servizi → RFID Access Control → Configura): topic MQTT e ritardo del coperchio (0–60 s, predefinito 3 s).
+**Opzioni** (Impostazioni → Dispositivi e servizi → RFID Access & Alarm → Configura): topic MQTT e ritardo del coperchio (0–60 s, predefinito 3 s).
 
 | Opzione della card | Obbligatoria | Predefinito | Descrizione |
 |--------------------|--------------|-------------|-------------|
@@ -204,7 +205,7 @@ Con più tastierini si passa `device_id`; la card lo fa da sola.
 > Il software è fornito **"così com'è", senza garanzie** di alcun tipo (licenza MIT). **L'autore e chi contribuisce al progetto non si assumono alcuna responsabilità** per mancati interventi, mancate notifiche, falsi allarmi, intrusioni, furti, danni a cose o persone, o altre conseguenze del suo uso.
 > Chi lo attiva lo fa **a proprio rischio** e deve accettarlo nelle opzioni dell'integrazione. Per una protezione affidabile e assicurabile rivolgiti a un installatore qualificato; questo modulo può affiancarlo, non sostituirlo.
 
-Dalla 2.0 RFID Access Control può fare anche da **sistema d'allarme**, con gli stessi utenti e gli stessi PIN. È **facoltativo**: si accende per ogni tastierino in *Impostazioni → Dispositivi e servizi → RFID Access Control → Configura → Modulo allarme*, accettando l'esclusione di responsabilità. Spento, l'integrazione resta identica alla 1.4.
+Dalla 2.0 RFID Access & Alarm può fare anche da **sistema d'allarme**, con gli stessi utenti e gli stessi PIN. È **facoltativo**: si accende per ogni tastierino in *Impostazioni → Dispositivi e servizi → RFID Access & Alarm → Configura → Modulo allarme*, accettando l'esclusione di responsabilità. Spento, l'integrazione resta identica alla 1.4.
 
 **Serve anche senza tastierino.** Puoi aggiungere un "tastierino" con un topic MQTT che ancora non esiste (es. `zigbee2mqtt/tastierino_casa`): utenti, allarme e web app funzionano subito e il tastierino vero si aggiunge quando arriva.
 
@@ -340,17 +341,17 @@ language: it   # en, it, de, oppure auto (predefinito)
 
 ## 🧪 Versioni beta
 
-Le versioni di prova sono **pre-release GitHub** di questo repository (es. `v1.3.2-beta.1`). In HACS apri RFID Access Control → ⋮ → attiva le **versioni beta (preliminari)** per questo repository. Allo stesso modo puoi sempre tornare all'ultima stabile.
+Le versioni di prova sono **pre-release GitHub** di questo repository (es. `v1.3.2-beta.1`). In HACS apri RFID Access & Alarm → ⋮ → attiva le **versioni beta (preliminari)** per questo repository. Allo stesso modo puoi sempre tornare all'ultima stabile.
 
 ## ❤️ Supporto
 
-Se RFID Access Control ti è utile, **lascia una ⭐ al repository**: aiuta altri utenti di Home Assistant a trovarlo.
+Se RFID Access & Alarm ti è utile, **lascia una ⭐ al repository**: aiuta altri utenti di Home Assistant a trovarlo.
 
 Un problema o un'idea? [Apri una segnalazione](https://github.com/EdisonACDC/rfid-access-control/issues). 
 
 ## ☕ Supporta il progetto
 
-RFID Access Control è gratuito e lo sviluppo nel tempo libero. Se ti è utile e vuoi dire grazie, puoi offrirmi un caffè – e anche una ⭐ su GitHub aiuta tanto!
+RFID Access & Alarm è gratuito e lo sviluppo nel tempo libero. Se ti è utile e vuoi dire grazie, puoi offrirmi un caffè – e anche una ⭐ su GitHub aiuta tanto!
 
 <a href="https://ko-fi.com/edisonacdc"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Offrimi un caffè su Ko-fi"></a>
 

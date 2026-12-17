@@ -1,4 +1,4 @@
-"""Sensor platform for RFID Access Control."""
+"""Sensor platform for RFID Access & Alarm."""
 import logging
 import time
 from datetime import datetime
@@ -19,7 +19,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up RFID Access Control sensors."""
+    """Set up RFID Access & Alarm sensors."""
     data = hass.data[DOMAIN][entry.entry_id]
     device_id = data.get("coordinator", "rfid")
     db = data.get(DATA_USERS_DB)

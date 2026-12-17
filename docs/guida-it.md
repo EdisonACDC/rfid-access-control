@@ -1,4 +1,4 @@
-# 📘 Guida passo passo – RFID Access Control 2.0
+# 📘 Guida passo passo – RFID Access & Alarm 2.0
 
 <p align="center"><a href="guide-en.md">🇬🇧 English</a> · 🇮🇹 Italiano · <a href="../README.it.md">⬅️ Torna al README</a></p>
 
@@ -41,8 +41,8 @@
 
 ## 2. Installazione
 
-1. **HACS** → cerca **RFID Access Control** → **Scarica** → **riavvia Home Assistant**.
-2. **Impostazioni → Dispositivi e servizi → Aggiungi integrazione → RFID Access Control**.
+1. **HACS** → cerca **RFID Access & Alarm** → **Scarica** → **riavvia Home Assistant**.
+2. **Impostazioni → Dispositivi e servizi → Aggiungi integrazione → RFID Access & Alarm**.
 3. Scrivi l'**ID del tastierino** (esempio `casa`) e il suo **topic Zigbee2MQTT** (esempio `zigbee2mqtt/tastierino_casa`). Il topic può anche non esistere ancora.
 4. Aggiungi la card a una dashboard:
 
@@ -90,7 +90,7 @@ Il codice funziona **subito**, non serve nessuna automazione.
 
 ## 6. Accendere il modulo allarme
 
-*Impostazioni → Dispositivi e servizi → RFID Access Control → il tuo tastierino → Configura (⚙️)*:
+*Impostazioni → Dispositivi e servizi → RFID Access & Alarm → il tuo tastierino → Configura (⚙️)*:
 
 1. spunta **Modulo allarme**;
 2. spunta **"Ho letto e accetto: non è un allarme certificato"** (obbligatoria);
