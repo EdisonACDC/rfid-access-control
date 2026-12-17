@@ -20,7 +20,7 @@
 ## ============================================================
 
 alias: "Tastierino - Valida accesso RFID"
-description: "Intercetta PIN dal tastierino KEPZB-110 via Zigbee2MQTT e valida tramite RFID Access Control"
+description: "Intercetta PIN dal tastierino KEPZB-110 via Zigbee2MQTT e valida tramite RFID Access & Alarm"
 trigger:
   - platform: mqtt
     topic: "zigbee2mqtt/tastierino_portoncino"

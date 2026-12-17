@@ -1,8 +1,9 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/icon.png" alt="RFID Access Control" width="110" />
+  <img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/icon.png" alt="RFID Access & Alarm" width="110" />
 </p>
 
-<h1 align="center">RFID Access Control</h1>
+<h1 align="center">RFID Access & Alarm</h1>
+<p align="center"><i>Formerly <b>RFID Access Control</b>: only the name changed. Same repository, same installation, nothing to redo.</i></p>
 
 <p align="center">
   <b>Turn a Zigbee keypad into a real access-control system – and, if you want, an alarm system – for Home Assistant.</b><br>
@@ -86,16 +87,16 @@
 
 ### With HACS (recommended)
 
-RFID Access Control is in the **default HACS store**.
+RFID Access & Alarm is in the **default HACS store**.
 
-1. Open **HACS**, search for **RFID Access Control** – or click the button:
+1. Open **HACS**, search for **RFID Access & Alarm** – or click the button:
 
    <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=EdisonACDC&repository=rfid-access-control&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open in HACS"></a>
 2. Click **Download** and **restart Home Assistant**.
 
 <sub>Not showing up yet? In HACS open ⋮ → **Update information**, then search again.</sub>
 
-<p><img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/install-hacs.png" alt="RFID Access Control in HACS" width="560"></p>
+<p><img src="https://raw.githubusercontent.com/EdisonACDC/rfid-access-control/main/docs/images/install-hacs.png" alt="RFID Access & Alarm in HACS" width="560"></p>
 
 ### Manual
 
@@ -103,7 +104,7 @@ Copy `custom_components/rfid_access_control/` into `config/custom_components/` a
 
 ## ⚙️ Setup
 
-1. **Settings → Devices & services → Add integration → RFID Access Control** (or use the button).
+1. **Settings → Devices & services → Add integration → RFID Access & Alarm** (or use the button).
 
    <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=rfid_access_control"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Add integration"></a>
 2. Enter the **keypad ID** (e.g. `portoncino`) and its **Zigbee2MQTT topic** (e.g. `zigbee2mqtt/tastierino_portoncino`).
@@ -122,7 +123,7 @@ Copy `custom_components/rfid_access_control/` into `config/custom_components/` a
 
 **More keypads:** card → *Menu operatore* → *Aggiungi tastierino*. The card lists the keypads found in Zigbee2MQTT.
 
-**Options** (Settings → Devices & services → RFID Access Control → Configure): MQTT topic and tamper delay (0–60 s, default 3 s).
+**Options** (Settings → Devices & services → RFID Access & Alarm → Configure): MQTT topic and tamper delay (0–60 s, default 3 s).
 
 | Card option | Required | Default | Description |
 |-------------|----------|---------|-------------|
@@ -204,7 +205,7 @@ With several keypads, pass `device_id`; the card does it for you.
 > The software is provided **"as is", without warranty** of any kind (MIT license). **The author and contributors accept no liability** for missed interventions, missed notifications, false alarms, intrusions, theft, damage to property or people, or any other consequence of its use.
 > Turning it on is **at your own risk** and must be accepted in the integration options. For reliable, insurable protection use a qualified installer; this module can sit beside it, not replace it.
 
-From 2.0 RFID Access Control can also be an **alarm system**, with the same users and PINs. It is **optional**: turn it on per keypad in *Settings → Devices & services → RFID Access Control → Configure → Alarm module*, accepting the disclaimer. Off, the integration stays identical to 1.4.
+From 2.0 RFID Access & Alarm can also be an **alarm system**, with the same users and PINs. It is **optional**: turn it on per keypad in *Settings → Devices & services → RFID Access & Alarm → Configure → Alarm module*, accepting the disclaimer. Off, the integration stays identical to 1.4.
 
 **It works without a keypad too.** Add a "keypad" with an MQTT topic that does not exist yet (e.g. `zigbee2mqtt/home_keypad`): users, alarm and web app work at once and the real keypad is added when it arrives.
 
@@ -340,17 +341,17 @@ language: de   # en, it, de, or auto (default)
 
 ## 🧪 Beta versions
 
-Test versions are **GitHub pre-releases** of this repository (e.g. `v1.3.2-beta.1`). In HACS open RFID Access Control → ⋮ → enable **beta (pre-release) versions** for this repository. You can always go back to the latest stable version the same way.
+Test versions are **GitHub pre-releases** of this repository (e.g. `v1.3.2-beta.1`). In HACS open RFID Access & Alarm → ⋮ → enable **beta (pre-release) versions** for this repository. You can always go back to the latest stable version the same way.
 
 ## ❤️ Support
 
-If RFID Access Control keeps your door in order, **please give the repo a ⭐** – it helps other Home Assistant users find it.
+If RFID Access & Alarm keeps your door in order, **please give the repo a ⭐** – it helps other Home Assistant users find it.
 
 Bug or idea? [Open an issue](https://github.com/EdisonACDC/rfid-access-control/issues). 
 
 ## ☕ Support the project
 
-RFID Access Control is free and built in my spare time. If it keeps your door safe and you want to say thanks, you can buy me a coffee – and a ⭐ on GitHub helps too!
+RFID Access & Alarm is free and built in my spare time. If it keeps your door safe and you want to say thanks, you can buy me a coffee – and a ⭐ on GitHub helps too!
 
 <a href="https://ko-fi.com/edisonacdc"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a>
 

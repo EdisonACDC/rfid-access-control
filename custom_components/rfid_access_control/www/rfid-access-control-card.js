@@ -1,5 +1,5 @@
 /*
- * RFID Access Control - card Lovelace
+ * RFID Access & Alarm - card Lovelace
  * Versione 2.0.0b14
  *
  * La card usa solo i servizi e gli attributi del sensore dell'integrazione.
@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b22';
+const RFID_CARD_VERSION = '2.0.0b23';
 
 const RFID_CARD_CSS = `
 :host { display: block; }
@@ -140,9 +140,9 @@ const RFID_LANGS = ['en', 'it', 'de'];
 const RFID_I18N = {
   en: {
     'card.default_title': 'Access Control',
-    'footer': 'RFID Access Control v{version}',
+    'footer': 'RFID Access & Alarm v{version}',
     'loading': 'Loading…',
-    'error.entity_required': 'Set "entity" to the sensor of the RFID Access Control integration',
+    'error.entity_required': 'Set "entity" to the sensor of the RFID Access & Alarm integration',
     'lock_exit': 'Lock and exit',
     'back': 'Back',
     'status.tamper_open_title': 'Cover open',
@@ -577,9 +577,9 @@ const RFID_I18N = {
   },
   it: {
     'card.default_title': 'Controllo Accessi',
-    'footer': 'RFID Access Control v{version}',
+    'footer': 'RFID Access & Alarm v{version}',
     'loading': 'Caricamento…',
-    'error.entity_required': 'Indica "entity": il sensore dell\'integrazione RFID Access Control',
+    'error.entity_required': 'Indica "entity": il sensore dell\'integrazione RFID Access & Alarm',
     'lock_exit': 'Blocca e esci',
     'back': 'Indietro',
     'status.tamper_open_title': 'Coperchio aperto',
@@ -4343,7 +4343,7 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === 'rfid-access-control-card')) {
   window.customCards.push({
     type: 'rfid-access-control-card',
-    name: 'RFID Access Control',
+    name: 'RFID Access & Alarm',
     description: 'Access control with a Zigbee keypad: users, cover alarm, installer mode.',
   });
 }

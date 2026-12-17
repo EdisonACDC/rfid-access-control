@@ -1,4 +1,4 @@
-# 📘 Step-by-step guide – RFID Access Control 2.0
+# 📘 Step-by-step guide – RFID Access & Alarm 2.0
 
 <p align="center">🇬🇧 English · <a href="guida-it.md">🇮🇹 Italiano</a> · <a href="../README.md">⬅️ Back to the README</a></p>
 
@@ -41,8 +41,8 @@
 
 ## 2. Installation
 
-1. **HACS** → search **RFID Access Control** → **Download** → **restart Home Assistant**.
-2. **Settings → Devices & services → Add integration → RFID Access Control**.
+1. **HACS** → search **RFID Access & Alarm** → **Download** → **restart Home Assistant**.
+2. **Settings → Devices & services → Add integration → RFID Access & Alarm**.
 3. Type the **keypad ID** (e.g. `home`) and its **Zigbee2MQTT topic** (e.g. `zigbee2mqtt/home_keypad`). The topic may not exist yet.
 4. Add the card to a dashboard:
 
@@ -90,7 +90,7 @@ The code works **at once**, no automation needed.
 
 ## 6. Turning on the alarm module
 
-*Settings → Devices & services → RFID Access Control → your keypad → Configure (⚙️)*:
+*Settings → Devices & services → RFID Access & Alarm → your keypad → Configure (⚙️)*:
 
 1. tick **Alarm module**;
 2. tick **"I have read and accept: this is not a certified alarm"** (required);

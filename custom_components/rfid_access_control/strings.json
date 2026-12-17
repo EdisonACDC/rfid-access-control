@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Set up RFID Access Control",
+        "title": "Set up RFID Access & Alarm",
         "description": "Enter the keypad ID and its Zigbee2MQTT topic. You can add more from the operator menu of the card.",
         "data": {
           "device_id": "Keypad ID (e.g. front_door)",

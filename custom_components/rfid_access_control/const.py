@@ -1,4 +1,4 @@
-"""Constants for RFID Access Control."""
+"""Constants for RFID Access & Alarm."""
 
 DOMAIN = "rfid_access_control"
 
@@ -21,7 +21,7 @@ CONF_TAMPER_DELAY = "tamper_delay"
 DEFAULT_TAMPER_DELAY = 3
 
 # Versione dell'integrazione: serve anche per il numero di versione della risorsa Lovelace
-VERSION = "2.0.0b22"
+VERSION = "2.0.0b23"
 
 # Modulo allarme (2.0): opzione del tastierino, spenta di base
 CONF_ALARM = "alarm_enabled"

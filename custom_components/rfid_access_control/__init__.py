@@ -1,4 +1,4 @@
-"""RFID Access Control integration for Home Assistant - v2.0 (con modulo allarme)."""
+"""RFID Access & Alarm integration for Home Assistant - v2.0 (con modulo allarme)."""
 import asyncio
 import copy
 import hashlib
@@ -475,7 +475,7 @@ async def _options_changed(hass: HomeAssistant, entry: ConfigEntry):
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up RFID Access Control component and its services once."""
+    """Set up RFID Access & Alarm component and its services once."""
     hass.data.setdefault(DOMAIN, {})
     _register_services(hass)
     if getattr(hass, "http", None) is not None:
@@ -1111,11 +1111,11 @@ async def _discover_keypads(hass: HomeAssistant) -> dict:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up RFID Access Control from a config entry."""
+    """Set up RFID Access & Alarm from a config entry."""
     try:
         device_id = entry.data.get(CONF_DEVICE_ID)
         mqtt_topic = entry.options.get(CONF_MQTT_TOPIC) or entry.data.get(CONF_MQTT_TOPIC, "")
-        _LOGGER.info("Setting up RFID Access Control v%s for device: %s", VERSION, device_id)
+        _LOGGER.info("Setting up RFID Access & Alarm v%s for device: %s", VERSION, device_id)
 
         db = AccessDatabase()
         store_path = Path(hass.config.config_dir) / DOMAIN / f"{device_id}.json"
@@ -1225,11 +1225,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await rt["alarm"].async_start()
             _LOGGER.info("Modulo allarme attivo per '%s' (%s sensori)", device_id, len(rt["alarm"].config.sensors))
 
-        _LOGGER.info("RFID Access Control v%s setup complete for '%s' (MQTT: %s)", VERSION, device_id, mqtt_topic)
+        _LOGGER.info("RFID Access & Alarm v%s setup complete for '%s' (MQTT: %s)", VERSION, device_id, mqtt_topic)
         return True
 
     except Exception as error:
-        _LOGGER.error("Failed to setup RFID Access Control: %s", error)
+        _LOGGER.error("Failed to setup RFID Access & Alarm: %s", error)
         return False
 
 
