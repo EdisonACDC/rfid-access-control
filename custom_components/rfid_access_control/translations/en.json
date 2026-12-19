@@ -451,6 +451,12 @@
         },
         "beep_sirens": {
           "name": "Sirens for beep and chime"
+        },
+        "covers": {
+          "name": "Covers to close when the alarm goes off"
+        },
+        "lights_off_on_disarm": {
+          "name": "Turn the alarm lights off again when disarmed"
         }
       }
     },

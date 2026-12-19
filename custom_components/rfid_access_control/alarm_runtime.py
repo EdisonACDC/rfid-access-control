@@ -103,6 +103,8 @@ class AlarmRuntime:
         self.entity = None
         # Chi vuole sapere quando cambia qualcosa (i pulsanti: zone nuove, icone)
         self.listeners = []
+        # Luci accese dall'allarme (erano spente): al disinserimento si rispengono
+        self._lights_by_alarm: List[str] = []
         self.patrol_problems: List[Dict[str, Any]] = []
         self._reported: set = set()
         self.last_open: List[str] = []
@@ -434,6 +436,8 @@ class AlarmRuntime:
         self._schedule()
         if all_off or self.engine.state != logic.TRIGGERED:
             await self._sirens_off()
+        if all_off:
+            await self._lights_back_off()
         self._write()
         self._fire_state(by)
         text = self._t("disarm.all", by=by) if all_off else self._t("disarm.zones", by=by, zones=self._zones_label(zones or []))
@@ -833,6 +837,7 @@ class AlarmRuntime:
             self._beep_timer()
             self._beep_timer = None
         await self._sirens_on(fire)
+        await self._covers_down(fire)
         if not camera_entity:
             camera_entity = self._camera_for_zone(sensor.zone if sensor else "")
         await self._notify(self._t("alarm.title"), reason, camera=camera_entity, critical=True, tag="rfid_alarm_triggered")
@@ -980,11 +985,32 @@ class AlarmRuntime:
             elif domain in ("switch", "light"):
                 await self._call(domain, "turn_on", {"entity_id": entity_id})
         for entity_id in settings.lights:
+            state = self.hass.states.get(entity_id)
+            if state is not None and state.state == "off" and entity_id not in self._lights_by_alarm:
+                self._lights_by_alarm.append(entity_id)
             await self._call(entity_id.split(".")[0], "turn_on", {"entity_id": entity_id})
         if self._siren_timer:
             self._siren_timer()
         self._siren_timer = async_call_later(
             self.hass, settings.siren_seconds, lambda _now: self.hass.async_create_task(self._sirens_off()))
+
+    async def _covers_down(self, fire: bool):
+        """Abbassa le tapparelle scelte. Con fumo, gas o calore no: le finestre servono per uscire."""
+        covers = self.config.settings.covers
+        if not covers:
+            return
+        if fire or self._fire_alarm_active():
+            _LOGGER.warning("Allarme: tapparelle lasciate come sono, allarme fumo/gas attivo")
+            return
+        await self._call("cover", "close_cover", {"entity_id": list(covers)})
+
+    async def _lights_back_off(self):
+        """Al disinserimento: spegne solo le luci che aveva acceso l'allarme."""
+        lights, self._lights_by_alarm = self._lights_by_alarm, []
+        if not lights or not self.config.settings.lights_off_on_disarm:
+            return
+        for entity_id in lights:
+            await self._call(entity_id.split(".")[0], "turn_off", {"entity_id": entity_id})
 
     def log_event(self, title: str, text: str = "", kind: str = "info"):
         """Aggiunge una riga al registro (la più recente in cima)."""

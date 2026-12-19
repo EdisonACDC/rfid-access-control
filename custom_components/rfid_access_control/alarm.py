@@ -162,6 +162,10 @@ class AlarmSettings:
     entry_beep: bool = False
     chime: bool = False
     beep_sirens: List[str] = field(default_factory=list)
+    # Quando scatta l'allarme: tapparelle da abbassare (mai con un allarme fumo/gas) e luci da accendere
+    covers: List[str] = field(default_factory=list)
+    # Al disinserimento si spengono le luci che l'allarme aveva acceso (quelle già accese restano)
+    lights_off_on_disarm: bool = True
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "AlarmSettings":
@@ -191,6 +195,8 @@ class AlarmSettings:
             entry_beep=bool(data.get("entry_beep", False)),
             chime=bool(data.get("chime", False)),
             beep_sirens=_str_list(data.get("beep_sirens", [])),
+            covers=_str_list(data.get("covers", [])),
+            lights_off_on_disarm=bool(data.get("lights_off_on_disarm", True)),
         )
         zones = data.get("zones")
         if isinstance(zones, list) and zones:

@@ -451,6 +451,12 @@
         },
         "beep_sirens": {
           "name": "Sirene per bip e gong"
+        },
+        "covers": {
+          "name": "Tapparelle da abbassare quando scatta l'allarme"
+        },
+        "lights_off_on_disarm": {
+          "name": "Rispegni le luci dell'allarme al disinserimento"
         }
       }
     },
