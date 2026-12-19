@@ -404,12 +404,20 @@ check('Sensori e zone: schede, zone che si aprono, Stato con i problemi', () => 
   a.patrol_problems = [{ entity_id: 'binary_sensor.bagno', problem: 'battery', battery: 9 }];
   let html = card._alarmSensorsHtml();
   // Con un problema si apre da sola la scheda Stato, con il sensore da controllare
-  assert.ok(html.includes('data-act="alarm-stab" data-v="overview"') && html.includes('Da controllare (1)'));
+  assert.ok(html.includes('data-act="sens-tab" data-v="overview"') && html.includes('Da controllare (1)'));
   card._sensTab = 'zones';
   html = card._alarmSensorsHtml();
-  assert.ok(html.includes('data-act="alarm-zopen"') && !html.includes('data-field="al-sz"'));
+  assert.ok(html.includes('data-act="zone-open"') && !html.includes('data-field="al-sz"'));
   card._zoneOpen = Object.fromEntries(card._alarmZones().map((z) => [z.id, true]));
   assert.ok(card._alarmSensorsHtml().includes('data-field="al-sz"'));
+  // I tasti funzionano davvero, passando dal gestore dei clic
+  card._render = () => {};
+  card._zoneOpen = {};
+  card._act('sens-tab', { dataset: { v: 'phones' } });
+  assert.strictEqual(card._sensTab, 'phones');
+  const zone = card._alarmZones()[0].id;
+  card._act('zone-open', { dataset: { v: zone } });
+  assert.strictEqual(card._zoneOpen[zone], true);
 });
 
 check('tastierino virtuale: codice + tasto chiama keypad_press e mostra il risultato', () => {
