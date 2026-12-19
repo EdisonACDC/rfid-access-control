@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b28';
+const RFID_CARD_VERSION = '2.0.0b29';
 
 const RFID_CARD_CSS = `
 .stabs{flex-wrap:nowrap;overflow-x:auto;margin:0 0 10px;padding-bottom:2px;scrollbar-width:none}
@@ -2920,10 +2920,10 @@ class RFIDAccessControlCard extends HTMLElement {
     switch (name) {
       case 'go':
         return this._go(el.dataset.v);
-      case 'alarm-stab':
+      case 'sens-tab':
         this._sensTab = el.dataset.v;
         return this._render();
-      case 'alarm-zopen': {
+      case 'zone-open': {
         this._zoneOpen = { ...(this._zoneOpen || {}) };
         this._zoneOpen[el.dataset.v] = !this._zoneOpen[el.dataset.v];
         return this._render();
@@ -3700,7 +3700,7 @@ Object.assign(RFIDAccessControlCard.prototype, {
       const zcams = (Array.isArray(a.cameras) ? a.cameras : []).filter((c) => c.zone === z.id).length;
       const nightZones = Array.isArray(a.night_zones) ? a.night_zones : zones.map((x) => x.id);
       return `<div class="card-box">
-        <button class="zhead" data-act="alarm-zopen" data-v="${rfidEsc(z.id)}" aria-expanded="${open}">
+        <button class="zhead" data-act="zone-open" data-v="${rfidEsc(z.id)}" aria-expanded="${open}">
           <span class="grow"><strong>${rfidEsc(z.name)}</strong>
             <span class="sub" style="display:block">${rfidEsc(this._t('alarm.zone_sensors', { count: items.length }))}${zcams ? ` · ${rfidEsc(this._t('alarm.cameras', { count: zcams }))}` : ''}</span></span>
           ${bad ? `<span class="tag" style="background:#fde7e7;color:#c5221f">${rfidEsc(this._t('alarm.zone_problems', { count: bad }))}</span>` : ''}
@@ -3715,7 +3715,7 @@ Object.assign(RFIDAccessControlCard.prototype, {
     // Schede: senza scelta si apre "Stato" se c'è qualcosa da controllare o di nuovo, altrimenti "Zone e sensori"
     const tab = this._sensTab || (bad || (found && found.length) ? 'overview' : 'zones');
     const tabs = [['overview', '📋', bad], ['zones', '🧭', 0], ['cameras', '📷', 0], ['phones', '📱', 0], ['tests', '🧪', testing ? 1 : 0]];
-    const tabBar = `<div class="chips stabs">${tabs.map(([k, icon, n]) => `<button class="chip ${tab === k ? 'on' : ''}" data-act="alarm-stab" data-v="${k}">${icon} ${rfidEsc(this._t(`alarm.tab_${k}`))}${n ? ` <span class="badge">${n}</span>` : ''}</button>`).join('')}</div>`;
+    const tabBar = `<div class="chips stabs">${tabs.map(([k, icon, n]) => `<button class="chip ${tab === k ? 'on' : ''}" data-act="sens-tab" data-v="${k}">${icon} ${rfidEsc(this._t(`alarm.tab_${k}`))}${n ? ` <span class="badge">${n}</span>` : ''}</button>`).join('')}</div>`;
     const search = `<button class="btn ${found && found.length ? 'sec' : ''}" data-act="alarm-search" ${this._busy ? 'disabled' : ''}>${rfidIcon('sensor', 20)}${rfidEsc(this._t('alarm.search'))}</button>`;
     const problemRows = Object.values(problems).map((p) => {
       const s = sensors.find((x) => x.entity_id === p.entity_id) || { name: p.entity_id, zone: '' };
