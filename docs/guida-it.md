@@ -194,6 +194,18 @@ Durante l'uscita la **barra rossa** (arancione per la Notte) conta il tempo. Qua
 
 ## 13. Pulsanti sullo smartwatch
 
+### La pagina per lo smartwatch (senza script)
+
+Nei permessi d'allarme dell'utente tocca **Crea link** (o *Nuovo link*): sotto il link della web app compare **⌚ Link per lo smartwatch** con *Copia*. Mandalo a te stesso con **Messaggi** e toccalo sull'Apple Watch; su Galaxy Watch / Wear OS aprilo nel browser dell'orologio.
+
+- Pulsanti grandi: **Inserisci Fuori casa**, **Inserisci Notte**, **Disinserisci tutto** e uno per ogni zona (*Garage · inserisci* / *Garage · disinserisci*).
+- Le zone sono sempre quelle attuali: se ne crei una nuova, compare subito.
+- Serve il PIN dell'utente. Con **Ricorda su questo orologio** lo chiede solo la prima volta, per 30 giorni; poi la pagina si aggiorna da sola ogni 15 secondi. *Dimentica questo orologio* lo toglie.
+- Valgono i permessi, le zone, i giorni e gli orari dell'utente, il blocco dopo 5 errori e il codice anti-rapina (con quello l'orologio non si ricorda niente).
+- Smette di valere se revochi o rifai il link, se cambia il PIN o se l'utente viene disattivato.
+
+### Oppure con gli script
+
 Crea tre script (in *Impostazioni → Automazioni e scene → Script*, oppure in YAML):
 
 ```yaml
@@ -221,7 +233,7 @@ script:
 - **Apple Watch**: app Home Assistant sull'iPhone → *Impostazioni → Apple Watch* (nelle versioni vecchie *Azioni*) → aggiungi i tre script.
 - **Galaxy Watch / Wear OS**: app Home Assistant sul telefono → *Impostazioni → Wear OS → Preferiti*, oppure il riquadro *Scorciatoie* sull'orologio.
 
-Il disinserimento dall'orologio non è incluso apposta: senza PIN è meno sicuro.
+Con gli script il disinserimento non c'è apposta (senza PIN è meno sicuro): per disinserire dall'orologio usa la pagina per lo smartwatch, che chiede il PIN.
 
 ## 14. PIN dimenticato
 

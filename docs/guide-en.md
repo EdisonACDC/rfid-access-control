@@ -194,6 +194,18 @@ During the exit time the **red bar** (orange for Night) counts down. When the al
 
 ## 13. Buttons on the smartwatch
 
+### The smartwatch page (no scripts)
+
+In the user's alarm rights tap **Create link** (or *New link*): under the web app link you get **⌚ Smartwatch link** with *Copy*. Send it to yourself with **Messages** and tap it on the Apple Watch; on Galaxy Watch / Wear OS open it in the watch browser.
+
+- Big buttons: **Arm Away**, **Arm Night**, **Disarm all** and one per zone (*Garage · arm* / *Garage · disarm*).
+- The zones are always the current ones: create a new one and it shows up at once.
+- It needs the user's PIN. With **Remember on this watch** it asks only the first time, for 30 days; then the page refreshes itself every 15 seconds. *Forget this watch* removes it.
+- The user's rights, zones, days and hours apply, the lock after 5 mistakes and the duress code (with it the watch remembers nothing).
+- It stops working if you revoke or renew the link, if the PIN changes or if the user is turned off.
+
+### Or with scripts
+
 Create three scripts (*Settings → Automations & scenes → Scripts*, or YAML):
 
 ```yaml
@@ -221,7 +233,7 @@ script:
 - **Apple Watch**: Home Assistant app on the iPhone → *Settings → Apple Watch* (older versions: *Actions*) → add the three scripts.
 - **Galaxy Watch / Wear OS**: Home Assistant app on the phone → *Settings → Wear OS → Favorites*, or the *Shortcuts* tile on the watch.
 
-Disarming from the watch is left out on purpose: without a PIN it is less safe.
+With scripts there is no disarm on purpose (without a PIN it is less safe): to disarm from the watch use the smartwatch page, which asks for the PIN.
 
 ## 14. Forgotten PIN
 
