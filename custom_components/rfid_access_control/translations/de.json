@@ -451,6 +451,12 @@
         },
         "beep_sirens": {
           "name": "Sirenen für Piepton und Gong"
+        },
+        "covers": {
+          "name": "Rollläden, die beim Alarm schließen"
+        },
+        "lights_off_on_disarm": {
+          "name": "Alarm-Lichter beim Unscharfschalten wieder aus"
         }
       }
     },

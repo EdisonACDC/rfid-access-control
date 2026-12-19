@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b26';
+const RFID_CARD_VERSION = '2.0.0b27';
 
 const RFID_CARD_CSS = `
 .helpbtn{display:block;margin:14px auto 0;width:auto}
@@ -235,6 +235,14 @@ const RFID_I18N = {
     'alarm.o_chime': "Chime",
     'alarm.o_chime_sub': "Alarm off: a beep when a door or window opens.",
     'alarm.o_beep_sirens': "Sirens for beep and chime",
+    'alarm.o_trigger': 'When the alarm goes off',
+    'alarm.o_covers': 'Covers to close',
+    'alarm.o_lights': 'Lights to turn on',
+    'alarm.o_lights_off': 'Turn them off again when disarmed',
+    'alarm.o_lights_off_sub': 'Only the lights the alarm turned on; the ones already on stay on.',
+    'alarm.o_trigger_hint': 'With smoke, gas or heat the covers stay as they are: windows are needed to get out.',
+    'alarm.o_none': 'None in Home Assistant.',
+    'alarm.o_search': 'Search…',
     'alarm.o_confirm': "Double check window (s)",
     'alarm.o_battery': "Low battery below (%)",
     'alarm.arm_title': "Arm: {what}",
@@ -681,6 +689,14 @@ const RFID_I18N = {
     'alarm.o_chime': "Gong",
     'alarm.o_chime_sub': "Allarme spento: un bip quando si apre una porta o una finestra.",
     'alarm.o_beep_sirens': "Sirene per bip e gong",
+    'alarm.o_trigger': 'Quando scatta l’allarme',
+    'alarm.o_covers': 'Tapparelle da abbassare',
+    'alarm.o_lights': 'Luci da accendere',
+    'alarm.o_lights_off': 'Rispegnile al disinserimento',
+    'alarm.o_lights_off_sub': 'Solo le luci accese dall’allarme; quelle già accese restano accese.',
+    'alarm.o_trigger_hint': 'Con fumo, gas o calore le tapparelle restano come sono: le finestre servono per uscire.',
+    'alarm.o_none': 'Nessuna in Home Assistant.',
+    'alarm.o_search': 'Cerca…',
     'alarm.o_confirm': "Doppia conferma entro (s)",
     'alarm.o_battery': "Batteria scarica sotto (%)",
     'alarm.arm_title': "Inserisci: {what}",
@@ -1127,6 +1143,14 @@ const RFID_I18N = {
     'alarm.o_chime': "Gong",
     'alarm.o_chime_sub': "Anlage aus: ein Piepton, wenn sich eine Tür oder ein Fenster öffnet.",
     'alarm.o_beep_sirens': "Sirenen für Piepton und Gong",
+    'alarm.o_trigger': 'Wenn der Alarm auslöst',
+    'alarm.o_covers': 'Rollläden schließen',
+    'alarm.o_lights': 'Lichter einschalten',
+    'alarm.o_lights_off': 'Beim Unscharfschalten wieder aus',
+    'alarm.o_lights_off_sub': 'Nur die Lichter, die der Alarm eingeschaltet hat; die anderen bleiben an.',
+    'alarm.o_trigger_hint': 'Bei Rauch, Gas oder Hitze bleiben die Rollläden, wie sie sind: die Fenster braucht man zur Flucht.',
+    'alarm.o_none': 'Keine in Home Assistant.',
+    'alarm.o_search': 'Suchen…',
     'alarm.o_confirm': "Doppelte Bestätigung innerhalb (s)",
     'alarm.o_battery': "Batterie schwach unter (%)",
     'alarm.arm_title': "Scharf schalten: {what}",
@@ -3886,6 +3910,8 @@ Object.assign(RFIDAccessControlCard.prototype, {
         auto_arm_mode: o.auto_arm_mode || 'night', auto_arm_days: [...(o.auto_arm_days || [])],
         confirm_window: o.confirm_window || 120, entry_beep: !!o.entry_beep, chime: !!o.chime,
         beep_sirens: [...(o.beep_sirens || [])],
+        covers: [...(o.covers || [])], lights: [...(o.lights || [])],
+        lights_off_on_disarm: o.lights_off_on_disarm !== false,
       };
     }
     return this._optsDraft;
@@ -3898,6 +3924,14 @@ Object.assign(RFIDAccessControlCard.prototype, {
     const persons = Object.keys(states).filter((e) => e.startsWith('person.'));
     const sirens = Object.keys(states).filter((e) => e.startsWith('siren.'));
     const nameOf = (e) => (states[e] && states[e].attributes.friendly_name) || e;
+    // Tapparelle e luci: quelle scelte sempre, le altre filtrate dalla ricerca
+    const find = String(this._optsFind || '').trim().toLowerCase();
+    const pick = (prefixes, key) => Object.keys(states)
+      .filter((e) => prefixes.some((p) => e.startsWith(p)))
+      .filter((e) => (d[key] || []).includes(e) || !find || nameOf(e).toLowerCase().includes(find) || e.includes(find))
+      .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+    const covers = pick(['cover.'], 'covers');
+    const lights = pick(['light.'], 'lights');
     const sw = (key, title, sub, on) => `<button class="state ${on ? 'ok' : ''}" style="width:100%;text-align:left;border:1px solid var(--divider-color,#d5dbe2);cursor:pointer;font:inherit;color:inherit" data-act="alarm-otoggle" data-v="${key}">
         <div class="grow"><strong>${rfidEsc(title)}</strong><span class="sub" style="display:block">${rfidEsc(sub)}</span></div>
         <span class="tag ${on ? 'web' : 'off'}">${rfidEsc(this._t(on ? 'alarm.on' : 'alarm.off'))}</span></button>`;
@@ -3928,6 +3962,16 @@ Object.assign(RFIDAccessControlCard.prototype, {
           ${sw('chime', this._t('alarm.o_chime'), this._t('alarm.o_chime_sub'), d.chime)}
           <div class="label" style="margin-top:8px">${rfidEsc(this._t('alarm.o_beep_sirens'))}</div>
           ${sirens.length ? chips('beep_sirens', sirens, nameOf) : ''}
+        </div>
+        <div class="card-box">
+          <div class="label">${rfidEsc(this._t('alarm.o_trigger'))}</div>
+          <input class="field" type="search" data-field="al-ofind" placeholder="${rfidEsc(this._t('alarm.o_search'))}" value="${rfidEsc(this._optsFind || '')}">
+          <div class="label" style="margin-top:8px">🪟 ${rfidEsc(this._t('alarm.o_covers'))}</div>
+          ${covers.length ? chips('covers', covers, nameOf) : `<p class="sub">${rfidEsc(this._t('alarm.o_none'))}</p>`}
+          <div class="label" style="margin-top:8px">💡 ${rfidEsc(this._t('alarm.o_lights'))}</div>
+          ${lights.length ? chips('lights', lights, nameOf) : `<p class="sub">${rfidEsc(this._t('alarm.o_none'))}</p>`}
+          ${sw('lights_off_on_disarm', this._t('alarm.o_lights_off'), this._t('alarm.o_lights_off_sub'), d.lights_off_on_disarm)}
+          <span class="hint">${rfidEsc(this._t('alarm.o_trigger_hint'))}</span>
         </div>
         <div class="row">
           <label class="grow"><span class="label">${rfidEsc(this._t('alarm.o_confirm'))}</span><input class="field" type="number" min="30" max="900" step="30" data-field="al-oconfirm" value="${rfidEsc(String(d.confirm_window))}"></label>
@@ -4011,6 +4055,13 @@ Object.assign(RFIDAccessControlCard.prototype, {
   _alarmInput(field, value, el, type) {
     if (field === 'al-znew') { this._zoneNew = value; return; }
     if (field === 'al-otime') { this._optsDraftGet().auto_arm_time = value; return; }
+    if (field === 'al-ofind') {
+      this._optsFind = value;
+      this._render();
+      const box = this.shadowRoot.querySelector('[data-field="al-ofind"]');
+      if (box) { box.focus(); box.setSelectionRange(value.length, value.length); }
+      return;
+    }
     if (field === 'al-oconfirm') { this._optsDraftGet().confirm_window = value; return; }
     if (field === 'al-obattery') { this._optsDraftGet().battery_low = value; return; }
     if (field === 'al-zname') { this._zoneDraft = value; return; }
@@ -4117,6 +4168,7 @@ Object.assign(RFIDAccessControlCard.prototype, {
             persons: d.persons, remind_away: !!d.remind_away, auto_arm_time: d.auto_arm_time || '',
             auto_arm_mode: d.auto_arm_mode, auto_arm_days: d.auto_arm_days, confirm_window: Number(d.confirm_window) || 120,
             entry_beep: !!d.entry_beep, chime: !!d.chime, beep_sirens: d.beep_sirens,
+            covers: d.covers, lights: d.lights, lights_off_on_disarm: !!d.lights_off_on_disarm,
           });
           this._optsDraft = null;
           this._setMsg(this._t('alarm.saved'), 'ok');

@@ -62,6 +62,7 @@
 - 🚨 **Sistema d'allarme** con gli stessi utenti e PIN: zone, Fuori casa e Notte, inserimento subito o con ritardo (rotella fino a 5 minuti).
 - 📱 **Web app** per famiglia e ospiti: link personale + PIN, solo le loro zone, giorni e orari, anche le loro azioni (apri garage…).
 - 🧭 **Sensori e telecamere trovati da soli**, con foto immediata e conferma IA che è una persona.
+- 🪟 **Quando scatta l'allarme**: abbassa le tapparelle e accende le luci che scegli tu; al disinserimento rispegne solo quelle accese dall'allarme. Con fumo o gas le tapparelle non si abbassano (le finestre servono per uscire).
 - ⌚ **Smartwatch**: pulsanti dell'allarme creati da soli (Fuori casa, Notte, Disinserisci e una zona per pulsante) da mettere sull'Apple Watch o su Wear OS, notifiche critiche anche al polso. Vedi [Allarme dallo smartwatch](#-allarme-dallo-smartwatch).
 - ❓ **Aiuto nella card**: un pulsante *Aiuto · video* con un video breve per ogni sezione della configurazione.
 - 🛡️ **Funzioni da centrale**: anti-rapina, esclusione dei sensori aperti, batteria scarica, promemoria, inserimento a orario, prova sensori, zone 24 ore, doppia conferma, bip d'ingresso e gong.

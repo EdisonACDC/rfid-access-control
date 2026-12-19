@@ -138,6 +138,8 @@ class RFIDAlarmPanel(AlarmControlPanelEntity):
                 "auto_arm_mode": cfg.settings.auto_arm_mode, "auto_arm_days": cfg.settings.auto_arm_days,
                 "confirm_window": cfg.settings.confirm_window, "entry_beep": cfg.settings.entry_beep,
                 "chime": cfg.settings.chime, "beep_sirens": cfg.settings.beep_sirens, "sirens": cfg.settings.sirens,
+                "lights": cfg.settings.lights, "covers": cfg.settings.covers,
+                "lights_off_on_disarm": cfg.settings.lights_off_on_disarm,
             },
             "bypassed": list(engine.bypassed),
             "test_until": round(engine.test_until, 1) if engine.testing(time.time()) else None,

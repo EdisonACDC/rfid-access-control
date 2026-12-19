@@ -570,7 +570,7 @@ SERVICE_FIELDS = {
                              "night_zones", "ai_task_entity", "ai_timeout", "patrol_hours", "zones", "photos",
                              "photo_interval", "duress", "arm_check", "battery_low", "persons", "remind_away",
                              "auto_arm_time", "auto_arm_mode", "auto_arm_days", "confirm_window", "entry_beep",
-                             "chime", "beep_sirens"),
+                             "chime", "beep_sirens", "covers", "lights_off_on_disarm"),
     SERVICE_ALARM_SET_SENSOR: ("device_id", "entity_id", "name", "zone", "kind", "modes", "entry_delay", "trigger_on_close",
                                "confirm"),
     SERVICE_ALARM_REMOVE_SENSOR: ("device_id", "entity_id"),
@@ -1311,6 +1311,11 @@ async def _svc_alarm_settings(hass, rt, call):
         _check_entity(entity_id, "person")
     for entity_id in settings.beep_sirens:
         _check_entity(entity_id, "siren")
+    for entity_id in settings.lights:
+        if entity_id.split(".")[0] not in ("light", "switch"):
+            raise _err("alarm_entity_invalid", entity_id=entity_id, domain="light")
+    for entity_id in settings.covers:
+        _check_entity(entity_id, "cover")
     if "auto_arm_time" in call.data and call.data["auto_arm_time"] and not settings.auto_arm_time:
         raise _err("alarm_time_invalid")
     runtime.config.settings = settings
