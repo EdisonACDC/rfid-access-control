@@ -40,10 +40,27 @@ FIXED = {
 
 
 def device_info(hass, device_id: str) -> DeviceInfo:
-    """Il dispositivo dell'allarme: alla prima creazione Home Assistant gli crea anche l'area "Allarme"."""
+    """Il dispositivo dei pulsanti (l'area "Allarme" gli viene data dopo, vedi _put_in_area)."""
     name = tr(hass, "button.area")
     return DeviceInfo(identifiers={(DOMAIN, f"{device_id}_alarm")}, name=f"{name} {device_id}",
-                      manufacturer="RFID Access & Alarm", model="Alarm", suggested_area=name)
+                      manufacturer="RFID Access & Alarm", model="Alarm")
+
+
+@callback
+def _put_in_area(hass, device_id: str):
+    """La prima volta mette il dispositivo nell'area "Allarme" (creata se non c'è).
+
+    Si fa dopo aver registrato i pulsanti: così i loro nomi (button.allarme_casa_fuori_casa)
+    non prendono anche il nome dell'area. Se poi l'utente sposta il dispositivo, resta dove l'ha messo.
+    """
+    from homeassistant.helpers import area_registry as ar, device_registry as dr
+
+    devices = dr.async_get(hass)
+    device = devices.async_get_device(identifiers={(DOMAIN, f"{device_id}_alarm")})
+    if device is None or device.area_id:
+        return
+    area = ar.async_get(hass).async_get_or_create(tr(hass, "button.area"))
+    devices.async_update_device(device.id, area_id=area.id)
 
 
 def _error(key: str, **placeholders) -> HomeAssistantError:
@@ -81,6 +98,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             if button.hass is not None:
                 button.refresh()
 
+    first_time = er.async_get(hass).async_get_entity_id("button", DOMAIN, fixed[0].unique_id) is None
+    if first_time:
+        # Prima di aggiungerli: Home Assistant può aggiungerli subito (eager task)
+        fixed[0].on_added = lambda: _put_in_area(hass, device_id)
     async_add_entities(fixed)
     sync()
     runtime.listeners.append(sync)
@@ -99,6 +120,14 @@ class AlarmButton(ButtonEntity):
         self._attr_unique_id = f"rfid_access_control_{device_id}_button_{'zone_' + zone if zone else key}"
         self._attr_device_info = device_info(runtime.hass, device_id)
         self._set_look()
+
+    on_added = None
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if self.on_added is not None:
+            self.on_added()
+            self.on_added = None
 
     def _set_look(self):
         hass = self.runtime.hass

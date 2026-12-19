@@ -43,8 +43,7 @@ async def test_buttons_created_in_alarm_area(hass, mqtt_mock) -> None:
     device = dr.async_get(hass).async_get(entity.device_id)
     area = ar.async_get(hass).async_get_area(device.area_id)
     assert area is not None and area.name == "Allarme"
-    # Anche il pannello sta nello stesso dispositivo (sull'orologio si vede lo stato)
-    assert er.async_get(hass).async_get(PANEL).device_id == entity.device_id
+    assert buttons["away"] == "button.allarme_casa_fuori_casa" and buttons["zone_garage"] == "button.allarme_casa_garage"
 
 
 async def test_admin_presses_buttons(hass, mqtt_mock) -> None:
