@@ -570,11 +570,11 @@ SERVICE_FIELDS = {
                              "night_zones", "ai_task_entity", "ai_timeout", "patrol_hours", "zones", "photos",
                              "photo_interval", "duress", "arm_check", "battery_low", "persons", "remind_away",
                              "auto_arm_time", "auto_arm_mode", "auto_arm_days", "confirm_window", "entry_beep",
-                             "chime", "beep_sirens", "covers", "lights_off_on_disarm"),
+                             "chime", "beep_sirens", "covers", "lights_off_on_disarm", "ai_frames", "courier_quiet"),
     SERVICE_ALARM_SET_SENSOR: ("device_id", "entity_id", "name", "zone", "kind", "modes", "entry_delay", "trigger_on_close",
                                "confirm"),
     SERVICE_ALARM_REMOVE_SENSOR: ("device_id", "entity_id"),
-    SERVICE_ALARM_SET_CAMERA: ("device_id", "person_entity", "camera_entity", "name", "zone", "modes"),
+    SERVICE_ALARM_SET_CAMERA: ("device_id", "person_entity", "camera_entity", "name", "zone", "modes", "hint"),
     SERVICE_ALARM_REMOVE_CAMERA: ("device_id", "person_entity"),
     SERVICE_ALARM_DISCOVER: ("device_id",),
     SERVICE_ALARM_PATROL: ("device_id",),
@@ -1377,6 +1377,7 @@ async def _svc_alarm_set_camera(hass, rt, call):
     camera = alarm_logic.AlarmCamera(
         person_entity=person, camera_entity=camera_entity, name=name, zone=zone,
         modes=_modes(call.data.get("modes"), list(alarm_logic.MODES)),
+        hint=str(call.data.get("hint", "") or "").strip()[:200],
     )
     runtime.config.cameras = [c for c in runtime.config.cameras if c.person_entity != person] + [camera]
     await runtime.async_reload_config()

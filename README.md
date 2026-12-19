@@ -62,6 +62,7 @@
 - 🚨 **Alarm system** with the same users and PINs: zones, Away and Night, arm now or with a delay (wheel up to 5 minutes).
 - 📱 **Web app** for family and guests: personal link + PIN, only their zones, days and hours, also their actions (open garage…).
 - 🧭 **Sensors and cameras found on their own**, with an instant photo and AI check that it is a person.
+- 🤖 **Cameras without false alarms**: the AI (e.g. Google Gemini) looks at 3 frames before the siren; for each camera write *where a person counts* (e.g. "only inside the gate"); **courier or postman**: just a notification with the photo to everyone, no siren.
 - 🪟 **When the alarm goes off**: closes the covers and turns on the lights you choose; when disarmed it turns off only the lights it turned on. With smoke or gas the covers stay up (windows are needed to get out).
 - ⌚ **Smartwatch**: alarm buttons created by themselves (Away, Night, Disarm and one button per zone) to put on the Apple Watch or Wear OS, critical notifications on the wrist too. See [Alarm from the smartwatch](#-alarm-from-the-smartwatch).
 - ❓ **Help in the card**: a *Help · videos* button with a short video for each configuration section.

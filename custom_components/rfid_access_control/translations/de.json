@@ -457,6 +457,12 @@
         },
         "lights_off_on_disarm": {
           "name": "Alarm-Lichter beim Unscharfschalten wieder aus"
+        },
+        "ai_frames": {
+          "name": "Bilder an die KI"
+        },
+        "courier_quiet": {
+          "name": "Kurier oder Postbote: nur Benachrichtigung"
         }
       }
     },
@@ -526,6 +532,9 @@
         },
         "modes": {
           "name": "Modi"
+        },
+        "hint": {
+          "name": "Wo eine Person zählt (für die KI)"
         }
       }
     },

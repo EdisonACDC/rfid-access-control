@@ -109,6 +109,8 @@ class AlarmCamera:
     name: str = ""
     zone: str = "esterno"
     modes: List[str] = field(default_factory=lambda: [MODE_AWAY, MODE_NIGHT])
+    # Dove conta una persona, detto all'IA (es. "solo dentro il cancello")
+    hint: str = ""
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "AlarmCamera":
@@ -118,6 +120,7 @@ class AlarmCamera:
             name=str(data.get("name", "")),
             zone=str(data.get("zone", "esterno")),
             modes=[m for m in data.get("modes", list(MODES)) if m in MODES],
+            hint=str(data.get("hint", "") or "")[:200],
         )
 
 
@@ -136,6 +139,10 @@ class AlarmSettings:
     # IA: entità AI Task (vuota = nessuna conferma IA, si usa solo la telecamera)
     ai_task_entity: str = ""
     ai_timeout: int = 8
+    # Fotogrammi mandati all'IA (a circa un secondo l'uno dall'altro)
+    ai_frames: int = 3
+    # Corriere o postino riconosciuto dall'IA: solo una notifica con la foto, niente sirena
+    courier_quiet: bool = True
     # Ronda: un sensore che tace più di così viene segnalato
     patrol_hours: float = 3.0
     # Foto in serie quando scatta l'allarme: quante per telecamera e ogni quanti secondi
@@ -180,6 +187,8 @@ class AlarmSettings:
             night_zones=_str_list(data.get("night_zones", base.night_zones)),
             ai_task_entity=str(data.get("ai_task_entity", "") or ""),
             ai_timeout=_int(data.get("ai_timeout"), base.ai_timeout, 2, 30),
+            ai_frames=_int(data.get("ai_frames"), base.ai_frames, 1, 3),
+            courier_quiet=bool(data.get("courier_quiet", True)),
             patrol_hours=_float(data.get("patrol_hours"), base.patrol_hours, 0.5, 48),
             photos=_int(data.get("photos"), base.photos, 0, 10),
             photo_interval=_int(data.get("photo_interval"), base.photo_interval, 1, 10),
