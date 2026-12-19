@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b29';
+const RFID_CARD_VERSION = '2.0.0b30';
 
 const RFID_CARD_CSS = `
 .stabs{flex-wrap:nowrap;overflow-x:auto;margin:0 0 10px;padding-bottom:2px;scrollbar-width:none}
@@ -316,7 +316,14 @@ const RFID_I18N = {
     'alarm.mode_night': 'Night',
     'alarm.mode_off': 'Disarm',
     'alarm.sensors_btn': 'Sensors and zones',
-    'alarm.tab_overview': 'Status', 'alarm.tab_zones': 'Zones and sensors', 'alarm.tab_cameras': 'Cameras',
+    'alarm.tab_overview': 'Status', 'alarm.tab_zones': 'Zones and sensors',
+    'alarm.ai_title': 'AI check before the siren',
+    'alarm.ai_text': 'The AI looks at the photos when a camera sees a person: no person → no siren. If it does not answer in time, the siren sounds anyway.',
+    'alarm.ai_off': 'No AI (siren at once)', 'alarm.ai_missing': 'No AI in Home Assistant yet: add for example Google Gemini (it creates an AI Task entity).',
+    'alarm.ai_frames': 'Frames sent to the AI', 'alarm.ai_courier': 'Courier or postman: notification only',
+    'alarm.ai_courier_sub': 'Everyone gets the photo, the siren does not sound. A real intruder disguised as a courier would not set off the siren: turn it off if you prefer.',
+    'alarm.cam_hint': 'Where a person counts', 'alarm.cam_hint_ph': 'e.g. only inside the gate, not who looks from outside',
+    'alarm.cam_hint_save': 'Save', 'alarm.cam_hint_saved': 'Saved: the AI will use it.', 'alarm.tab_cameras': 'Cameras',
     'alarm.tab_phones': 'Phones', 'alarm.tab_tests': 'Tests',
     'alarm.ov_count': '{sensors} sensors · {zones} zones · {cameras} cameras',
     'alarm.ov_all_ok': 'All sensors answer', 'alarm.ov_check': 'To check ({count})',
@@ -777,7 +784,14 @@ const RFID_I18N = {
     'alarm.mode_night': 'Notte',
     'alarm.mode_off': 'Disinserisci',
     'alarm.sensors_btn': 'Sensori e zone',
-    'alarm.tab_overview': 'Stato', 'alarm.tab_zones': 'Zone e sensori', 'alarm.tab_cameras': 'Telecamere',
+    'alarm.tab_overview': 'Stato', 'alarm.tab_zones': 'Zone e sensori',
+    'alarm.ai_title': 'Conferma con l’IA prima della sirena',
+    'alarm.ai_text': 'Quando una telecamera vede una persona, l’IA guarda le foto: nessuna persona → niente sirena. Se non risponde in tempo, la sirena suona comunque.',
+    'alarm.ai_off': 'Nessuna IA (sirena subito)', 'alarm.ai_missing': 'Nessuna IA in Home Assistant: aggiungi per esempio Google Gemini (crea un’entità AI Task).',
+    'alarm.ai_frames': 'Fotogrammi all’IA', 'alarm.ai_courier': 'Corriere o postino: solo notifica',
+    'alarm.ai_courier_sub': 'Tutti ricevono la foto, la sirena non suona. Un ladro travestito da corriere non farebbe suonare la sirena: spegnilo se preferisci.',
+    'alarm.cam_hint': 'Dove conta una persona', 'alarm.cam_hint_ph': 'es. solo dentro il cancello, non chi guarda da fuori',
+    'alarm.cam_hint_save': 'Salva', 'alarm.cam_hint_saved': 'Salvato: l’IA lo userà.', 'alarm.tab_cameras': 'Telecamere',
     'alarm.tab_phones': 'Telefoni', 'alarm.tab_tests': 'Prove',
     'alarm.ov_count': '{sensors} sensori · {zones} zone · {cameras} telecamere',
     'alarm.ov_all_ok': 'Tutti i sensori rispondono', 'alarm.ov_check': 'Da controllare ({count})',
@@ -1238,7 +1252,14 @@ const RFID_I18N = {
     'alarm.mode_night': 'Nacht',
     'alarm.mode_off': 'Unscharf',
     'alarm.sensors_btn': 'Sensoren und Zonen',
-    'alarm.tab_overview': 'Status', 'alarm.tab_zones': 'Zonen und Sensoren', 'alarm.tab_cameras': 'Kameras',
+    'alarm.tab_overview': 'Status', 'alarm.tab_zones': 'Zonen und Sensoren',
+    'alarm.ai_title': 'KI-Prüfung vor der Sirene',
+    'alarm.ai_text': 'Sieht eine Kamera eine Person, schaut die KI die Fotos an: keine Person → keine Sirene. Antwortet sie nicht rechtzeitig, ertönt die Sirene trotzdem.',
+    'alarm.ai_off': 'Keine KI (Sirene sofort)', 'alarm.ai_missing': 'Noch keine KI in Home Assistant: füge z. B. Google Gemini hinzu (erstellt eine AI-Task-Entität).',
+    'alarm.ai_frames': 'Bilder an die KI', 'alarm.ai_courier': 'Kurier oder Postbote: nur Benachrichtigung',
+    'alarm.ai_courier_sub': 'Alle bekommen das Foto, die Sirene ertönt nicht. Ein als Kurier verkleideter Einbrecher würde keine Sirene auslösen: ausschalten, wenn du willst.',
+    'alarm.cam_hint': 'Wo eine Person zählt', 'alarm.cam_hint_ph': 'z. B. nur innerhalb des Tors, nicht wer von außen schaut',
+    'alarm.cam_hint_save': 'Speichern', 'alarm.cam_hint_saved': 'Gespeichert: die KI nutzt es.', 'alarm.tab_cameras': 'Kameras',
     'alarm.tab_phones': 'Handys', 'alarm.tab_tests': 'Tests',
     'alarm.ov_count': '{sensors} Sensoren · {zones} Zonen · {cameras} Kameras',
     'alarm.ov_all_ok': 'Alle Sensoren antworten', 'alarm.ov_check': 'Zu prüfen ({count})',
@@ -1750,7 +1771,16 @@ class RFIDAccessControlCard extends HTMLElement {
 
     // Lingua cambiata nel profilo: si ridisegna tutto. Altrimenti solo le schermate di stato.
     if (langChanged) this._render();
-    else if (changed && ['home', 'tamper', 'alarmsensors', 'alarmlog'].includes(this._view)) this._render();
+    else if (changed && ['home', 'tamper', 'alarmsensors', 'alarmlog'].includes(this._view)) {
+      // Mentre si scrive in un campo non si ridisegna (si perderebbe il cursore): si fa quando si esce dal campo
+      const f = this.shadowRoot && this.shadowRoot.activeElement;
+      if (f && ['INPUT', 'TEXTAREA', 'SELECT'].includes(f.tagName)) {
+        if (!this._pendingRender) {
+          this._pendingRender = true;
+          f.addEventListener('blur', () => { if (this._pendingRender) { this._pendingRender = false; this._render(); } }, { once: true });
+        }
+      } else this._render();
+    }
     else if (!this.shadowRoot.innerHTML) this._render();
   }
 
@@ -3786,6 +3816,12 @@ Object.assign(RFIDAccessControlCard.prototype, {
               ${zones.map((z) => `<option value="${rfidEsc(z.id)}" ${z.id === c.zone ? 'selected' : ''}>${rfidEsc(z.name)}</option>`).join('')}
             </select></div>
           <div class="hint" style="color:${offline ? '#c5221f' : '#1a7a35'}">${rfidEsc(this._t(offline ? 'alarm.cam_offline' : 'alarm.cam_online'))}</div>
+          <div class="row" style="gap:6px;margin-top:6px">
+            <input class="field grow" style="min-height:36px;font-size:14px" data-field="al-chint" data-id="${id}" maxlength="200"
+              value="${rfidEsc((this._camHint || {})[c.person_entity] ?? (c.hint || ''))}" placeholder="${rfidEsc(this._t('alarm.cam_hint_ph'))}" aria-label="${rfidEsc(this._t('alarm.cam_hint'))}">
+            <button class="mini" data-act="alarm-chint" data-id="${id}">${rfidEsc(this._t('alarm.cam_hint_save'))}</button>
+          </div>
+          <span class="hint">${rfidEsc(this._t('alarm.cam_hint'))}</span>
           <div class="chips" style="margin-top:6px">
             <button class="mini ${night ? 'on' : ''}" data-act="alarm-cnight" data-id="${id}">${rfidEsc(this._t('alarm.rule_night'))}</button>
             <button class="mini" data-act="alarm-cdel" data-id="${id}">${rfidEsc(this._t('alarm.remove'))}</button>
@@ -3796,11 +3832,33 @@ Object.assign(RFIDAccessControlCard.prototype, {
       <div class="label" style="margin-top:8px">${rfidEsc(this._t('alarm.cam_found'))}</div>
       <div class="chips">${zones.map((z) => `<button class="chip ${z.id === pick ? 'on' : ''}" data-act="alarm-czonepick" data-v="${rfidEsc(z.id)}">${rfidEsc(z.name)}</button>`).join('')}</div>
       ${found.map((f) => `<button class="btn small" data-act="alarm-cadd" data-id="${rfidEsc(f.person_entity)}" style="width:100%">${rfidIcon('plus', 18)}${rfidEsc(f.name)} → ${rfidEsc(this._zoneName(pick))}</button>`).join('')}` : '';
+    const states = (this._hass && this._hass.states) || {};
+    const ais = Object.keys(states).filter((e) => e.startsWith('ai_task.'));
+    const cur = a.ai_task_entity || '';
+    const o = a.options || {};
+    const frames = o.ai_frames || 3;
+    const aiName = (e) => (states[e] && states[e].attributes.friendly_name) || e;
+    const aiBox = `<div class="card-box">
+      <div class="label">🤖 ${rfidEsc(this._t('alarm.ai_title'))}</div>
+      <span class="hint">${rfidEsc(this._t('alarm.ai_text'))}</span>
+      ${ais.length ? `<div class="chips" style="margin-top:6px">
+        <button class="chip ${cur ? '' : 'on'}" data-act="alarm-aient" data-v="">${rfidEsc(this._t('alarm.ai_off'))}</button>
+        ${ais.map((e) => `<button class="chip ${e === cur ? 'on' : ''}" data-act="alarm-aient" data-v="${rfidEsc(e)}">${rfidEsc(aiName(e))}</button>`).join('')}
+      </div>` : `<p class="sub">${rfidEsc(this._t('alarm.ai_missing'))}</p>`}
+      ${cur ? `
+        <div class="label" style="margin-top:8px">${rfidEsc(this._t('alarm.ai_frames'))}</div>
+        <div class="chips">${[1, 2, 3].map((n) => `<button class="chip ${n === frames ? 'on' : ''}" data-act="alarm-aiframes" data-v="${n}">${n}</button>`).join('')}</div>
+        <div class="row" style="margin-top:8px">
+          <label class="grow"><span class="label">📦 ${rfidEsc(this._t('alarm.ai_courier'))}</span>
+            <span class="sub" style="display:block">${rfidEsc(this._t('alarm.ai_courier_sub'))}</span></label>
+          <button class="mini ${o.courier_quiet !== false ? 'on' : ''}" data-act="alarm-aicourier">${o.courier_quiet !== false ? '✓' : '—'}</button>
+        </div>` : ''}
+    </div>`;
     return `<div class="card-box">
       <div class="label">${rfidEsc(this._t('alarm.cameras', { count: cams.length }))}</div>
       ${rows || `<p class="sub">${rfidEsc(this._t('alarm.cam_none'))}</p>`}
       ${foundHtml}
-    </div>`;
+    </div>${cams.length ? aiBox : ''}`;
   },
 
   async _alarmDiscover() {
@@ -4132,6 +4190,7 @@ Object.assign(RFIDAccessControlCard.prototype, {
   _alarmInput(field, value, el, type) {
     if (field === 'al-znew') { this._zoneNew = value; return; }
     if (field === 'al-otime') { this._optsDraftGet().auto_arm_time = value; return; }
+    if (field === 'al-chint') { this._camHint = { ...(this._camHint || {}), [el.dataset.id]: value }; return; }
     if (field === 'al-ofind') {
       this._optsFind = value;
       this._render();
@@ -4145,7 +4204,7 @@ Object.assign(RFIDAccessControlCard.prototype, {
     if (field === 'al-cz') {
       if (type !== 'change') return;
       const c = this._cameraData(el && el.dataset ? el.dataset.id : '');
-      if (c) this._alarmRun(() => this._call('alarm_set_camera', { person_entity: c.person_entity, camera_entity: c.camera_entity, name: c.name, zone: value, modes: c.modes }));
+      if (c) this._alarmRun(() => this._call('alarm_set_camera', { person_entity: c.person_entity, camera_entity: c.camera_entity, name: c.name, zone: value, modes: c.modes, hint: c.hint || '' }));
       return;
     }
     if (field === 'al-sz') {
@@ -4276,7 +4335,26 @@ Object.assign(RFIDAccessControlCard.prototype, {
         const modes = new Set(c.modes || []);
         if (modes.has('night')) modes.delete('night'); else modes.add('night');
         if (!modes.size) modes.add('away');
-        return this._alarmRun(() => this._call('alarm_set_camera', { person_entity: c.person_entity, camera_entity: c.camera_entity, name: c.name, zone: c.zone, modes: [...modes] }));
+        return this._alarmRun(() => this._call('alarm_set_camera', { person_entity: c.person_entity, camera_entity: c.camera_entity, name: c.name, zone: c.zone, modes: [...modes], hint: c.hint || '' }));
+      }
+      case 'alarm-aient':
+        return this._alarmRun(() => this._call('alarm_settings', { ai_task_entity: el.dataset.v || '' }));
+      case 'alarm-aiframes':
+        return this._alarmRun(() => this._call('alarm_settings', { ai_frames: Number(el.dataset.v) }));
+      case 'alarm-aicourier': {
+        const st = this._alarmState();
+        const on = !(st && st.attributes.options && st.attributes.options.courier_quiet === false);
+        return this._alarmRun(() => this._call('alarm_settings', { courier_quiet: !on }));
+      }
+      case 'alarm-chint': {
+        const c = this._cameraData(id);
+        if (!c) return undefined;
+        const hint = String(((this._camHint || {})[id] ?? c.hint) || '').trim();
+        return this._alarmRun(async () => {
+          await this._call('alarm_set_camera', { person_entity: c.person_entity, camera_entity: c.camera_entity, name: c.name, zone: c.zone, modes: c.modes, hint });
+          if (this._camHint) delete this._camHint[id];
+          this._setMsg(this._t('alarm.cam_hint_saved'), 'ok');
+        });
       }
       case 'alarm-cdel':
         return this._alarmRun(() => this._call('alarm_remove_camera', { person_entity: id }));

@@ -457,6 +457,12 @@
         },
         "lights_off_on_disarm": {
           "name": "Rispegni le luci dell'allarme al disinserimento"
+        },
+        "ai_frames": {
+          "name": "Fotogrammi mandati all'IA"
+        },
+        "courier_quiet": {
+          "name": "Corriere o postino: solo notifica"
         }
       }
     },
@@ -526,6 +532,9 @@
         },
         "modes": {
           "name": "Modalità"
+        },
+        "hint": {
+          "name": "Dove conta una persona (per l'IA)"
         }
       }
     },

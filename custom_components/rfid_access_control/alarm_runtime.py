@@ -66,10 +66,18 @@ FIRE_CLASSES = ("smoke", "gas", "carbon_monoxide", "heat")
 SKIP_PLATFORMS = ("browser_mod",)
 
 AI_INSTRUCTIONS = (
-    "Questa è l'immagine di una telecamera di sicurezza di una casa. "
-    "C'è almeno una persona (un essere umano) nell'immagine? Animali, ombre, "
-    "veicoli vuoti e riflessi NON sono persone. Rispondi con person=true solo se "
-    "sei ragionevolmente sicuro che ci sia una persona, e descrivi la scena in breve."
+    "Queste sono {frames} immagini di una telecamera di sicurezza di una casa, prese a circa un secondo "
+    "l'una dall'altra. C'è almeno una persona (un essere umano) in almeno una immagine? Animali, ombre, "
+    "veicoli vuoti, piante mosse dal vento e riflessi NON sono persone. Rispondi person=true solo se sei "
+    "ragionevolmente sicuro che ci sia una persona. "
+    "courier=true se la persona è chiaramente un corriere o un postino: divisa o giubbotto di un corriere "
+    "(es. Poste, DHL, GLS, BRT, SDA, Amazon, UPS) o che consegna un pacco o la posta. Nel dubbio courier=false. "
+    "Descrivi la scena in breve.{hint}"
+)
+
+AI_HINT = (
+    " Conta come persona SOLO chi si trova qui: {hint}. Chi è fuori da quest'area (per esempio guarda "
+    "da oltre il cancello o passa in strada) NON conta: in quel caso person=false."
 )
 
 
@@ -769,9 +777,18 @@ class AlarmRuntime:
         if not ai_entity or not camera.camera_entity:
             await self._camera_trigger(camera, label, "")
             return
-        verdict = await self._ask_ai(ai_entity, camera.camera_entity)
+        verdict = await self._ask_ai(ai_entity, camera.camera_entity, camera.hint)
         self.last_ai = {"camera": camera.camera_entity, "time": datetime.now().isoformat(timespec="seconds"), **verdict}
         self._write()
+        if verdict["result"] == "courier" and self.config.settings.courier_quiet:
+            # Corriere o postino: tutti lo sanno subito con la foto, ma niente sirena
+            await self._notify(self._t("cam.courier_title", name=label),
+                               (verdict.get("description") or self._t("cam.courier")) + self._t("cam.no_siren"),
+                               camera=camera.camera_entity, image=verdict.get("photo") or "",
+                               tag=f"rfid_alarm_cam_{person_entity}")
+            return
+        if verdict["result"] == "courier":
+            verdict["result"] = "person"
         if verdict["result"] == "no_person":
             await self._notify(self._t("cam.no_person_title", name=label),
                                (verdict.get("description") or self._t("cam.false")) + self._t("cam.no_siren"),
@@ -793,18 +810,56 @@ class AlarmRuntime:
             self._write()
         await self._alarm_triggered(f"{self._t('cam.person', name=label)}. {note}".strip(), camera.person_entity, camera.camera_entity)
 
-    async def _ask_ai(self, ai_entity: str, camera_entity: str) -> Dict[str, Any]:
-        """Chiede all'IA se nella foto c'è una persona. Mai più di ai_timeout secondi."""
+    async def _ai_frames(self, camera_entity: str) -> List[Dict[str, str]]:
+        """Fotogrammi per l'IA: N foto a circa un secondo di distanza, salvate in /media.
+
+        Se non c'è una cartella media, o le foto non riescono, si usa la telecamera dal vivo (1 foto).
+        """
+        live = [{"media_content_id": f"media-source://camera/{camera_entity}", "media_content_type": "image/jpeg"}]
+        frames = self.config.settings.ai_frames
+        folder, url = self._media_base()
+        if frames <= 1 or not folder:
+            return live
+        source = url.split("/")[2] if url.count("/") >= 3 else "local"
+        try:
+            await self.hass.async_add_executor_job(lambda: os.makedirs(folder, exist_ok=True))
+        except OSError:
+            return live
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        slug = camera_entity.split(".", 1)[-1]
+        out = []
+        for index in range(1, frames + 1):
+            if index > 1:
+                await asyncio.sleep(1)
+            filename = f"ai_{stamp}_{slug}_{index}.jpg"
+            try:
+                await asyncio.wait_for(self.hass.services.async_call(
+                    "camera", "snapshot", {"entity_id": camera_entity, "filename": os.path.join(folder, filename)},
+                    blocking=True, context=Context()), timeout=5)
+            except Exception as error:  # una foto che non riesce non ferma le altre
+                _LOGGER.debug("Allarme: fotogramma %s per l'IA non riuscito (%s)", index, error)
+                continue
+            out.append({"media_content_id": f"media-source://media_source/{source}/{PHOTO_FOLDER}/{filename}",
+                        "media_content_type": "image/jpeg", "_url": f"{url}/{filename}"})
+        return out or live
+
+    async def _ask_ai(self, ai_entity: str, camera_entity: str, hint: str = "") -> Dict[str, Any]:
+        """Chiede all'IA se nei fotogrammi c'è una persona, e se è un corriere. Mai più di ai_timeout secondi."""
+        frames = await self._ai_frames(camera_entity)
+        photo = next((f["_url"] for f in frames if "_url" in f), "")
+        attachments = [{k: v for k, v in f.items() if not k.startswith("_")} for f in frames]
+        hint_text = AI_HINT.format(hint=hint.strip()) if hint.strip() else ""
         data = {
             "task_name": "Allarme: persona o animale",
             "entity_id": ai_entity,
-            "instructions": AI_INSTRUCTIONS,
+            "instructions": AI_INSTRUCTIONS.format(frames=len(attachments), hint=hint_text),
             "structure": {
                 "person": {"description": "true se c'è almeno una persona", "required": True, "selector": {"boolean": {}}},
+                "courier": {"description": "true se la persona è un corriere o un postino", "selector": {"boolean": {}}},
                 "description": {"description": f"Scena in meno di 120 caratteri, in lingua {self._t('ai.language')}",
                                 "selector": {"text": {}}},
             },
-            "attachments": [{"media_content_id": f"media-source://camera/{camera_entity}", "media_content_type": "image/jpeg"}],
+            "attachments": attachments,
         }
         try:
             response = await asyncio.wait_for(
@@ -815,13 +870,19 @@ class AlarmRuntime:
             answer = (response or {}).get("data") or {}
             if not isinstance(answer, dict) or "person" not in answer:
                 raise ValueError("risposta senza campo person")
-            person = answer["person"]
-            if isinstance(person, str):
-                person = person.strip().lower() in ("true", "yes", "si", "sì", "1")
-            return {"result": "person" if person else "no_person", "description": str(answer.get("description", ""))[:200]}
+
+            def yes(value):
+                if isinstance(value, str):
+                    return value.strip().lower() in ("true", "yes", "si", "sì", "1")
+                return bool(value)
+
+            person, courier = yes(answer["person"]), yes(answer.get("courier", False))
+            result = ("courier" if courier else "person") if person else "no_person"
+            return {"result": result, "description": str(answer.get("description", ""))[:200], "photo": photo,
+                    "frames": len(attachments)}
         except Exception as error:  # timeout, servizio assente, budget finito...
             _LOGGER.warning("Allarme: conferma IA non riuscita (%s), si usa la telecamera", error)
-            return {"result": "error", "description": ""}
+            return {"result": "error", "description": "", "photo": photo, "frames": len(attachments)}
 
     async def _alarm_triggered(self, reason: str, source: str, camera_entity: str = ""):
         """Sirene e luci prima di tutto, poi la notifica critica."""

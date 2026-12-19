@@ -457,6 +457,12 @@
         },
         "lights_off_on_disarm": {
           "name": "Turn the alarm lights off again when disarmed"
+        },
+        "ai_frames": {
+          "name": "Frames sent to the AI"
+        },
+        "courier_quiet": {
+          "name": "Courier or postman: notification only"
         }
       }
     },
@@ -526,6 +532,9 @@
         },
         "modes": {
           "name": "Modes"
+        },
+        "hint": {
+          "name": "Where a person counts (for the AI)"
         }
       }
     },

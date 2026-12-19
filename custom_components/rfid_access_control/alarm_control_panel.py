@@ -116,7 +116,7 @@ class RFIDAlarmPanel(AlarmControlPanelEntity):
             ],
             "cameras": [
                 {"person_entity": c.person_entity, "camera_entity": c.camera_entity, "name": rt._name(c.person_entity),
-                 "zone": c.zone, "modes": c.modes,
+                 "zone": c.zone, "modes": c.modes, "hint": c.hint,
                  "state": states_all.get(c.person_entity), "camera_state": states_all.get(c.camera_entity)}
                 for c in cfg.cameras
             ],
@@ -140,6 +140,7 @@ class RFIDAlarmPanel(AlarmControlPanelEntity):
                 "chime": cfg.settings.chime, "beep_sirens": cfg.settings.beep_sirens, "sirens": cfg.settings.sirens,
                 "lights": cfg.settings.lights, "covers": cfg.settings.covers,
                 "lights_off_on_disarm": cfg.settings.lights_off_on_disarm,
+                "ai_frames": cfg.settings.ai_frames, "courier_quiet": cfg.settings.courier_quiet,
             },
             "bypassed": list(engine.bypassed),
             "test_until": round(engine.test_until, 1) if engine.testing(time.time()) else None,
