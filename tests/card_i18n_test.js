@@ -344,6 +344,7 @@ check('righe delle zone: Inserisci senza PIN, Disinserisci chiede il PIN', () =>
 check('Sensori e zone: si creano e si gestiscono le zone, ogni sensore ha la sua zona', () => {
   const card = alarmCard('it');
   card._hass.states['alarm_control_panel.allarme_porta'].attributes.night_zones = ['garage'];
+  card._sensTab = 'zones'; card._zoneOpen = Object.fromEntries(card._alarmZones().map((z) => [z.id, true])); 
   const html = card._alarmSensorsHtml();
   assert.ok(html.includes('Le tue zone'));
   assert.ok(html.includes('data-act="alarm-zadd"'));
@@ -389,11 +390,26 @@ check('Sensori e zone: elenco telecamere e telecamere trovate da aggiungere', ()
   const a = card._hass.states['alarm_control_panel.allarme_porta'].attributes;
   a.cameras = [{ person_entity: 'binary_sensor.ingresso_persona', camera_entity: 'camera.ingresso', name: 'Ingresso', zone: 'garage', modes: ['away'], state: 'off', camera_state: 'idle' }];
   card._camFound = [{ person_entity: 'binary_sensor.cortile_persona', camera_entity: 'camera.cortile', name: 'Cortile' }];
+  card._sensTab = 'cameras';
   const html = card._alarmSensorsHtml();
   assert.ok(html.includes('Telecamere (1)'));
   assert.ok(html.includes('Collegata'));
   assert.ok(html.includes('data-act="alarm-cadd" data-id="binary_sensor.cortile_persona"'));
   assert.ok(html.includes('data-field="al-cz" data-id="binary_sensor.ingresso_persona"'));
+});
+
+check('Sensori e zone: schede, zone che si aprono, Stato con i problemi', () => {
+  const card = alarmCard('it');
+  const a = card._hass.states['alarm_control_panel.allarme_porta'].attributes;
+  a.patrol_problems = [{ entity_id: 'binary_sensor.bagno', problem: 'battery', battery: 9 }];
+  let html = card._alarmSensorsHtml();
+  // Con un problema si apre da sola la scheda Stato, con il sensore da controllare
+  assert.ok(html.includes('data-act="alarm-stab" data-v="overview"') && html.includes('Da controllare (1)'));
+  card._sensTab = 'zones';
+  html = card._alarmSensorsHtml();
+  assert.ok(html.includes('data-act="alarm-zopen"') && !html.includes('data-field="al-sz"'));
+  card._zoneOpen = Object.fromEntries(card._alarmZones().map((z) => [z.id, true]));
+  assert.ok(card._alarmSensorsHtml().includes('data-field="al-sz"'));
 });
 
 check('tastierino virtuale: codice + tasto chiama keypad_press e mostra il risultato', () => {
@@ -465,6 +481,7 @@ check('Sensori e zone: prova sensori, 24 ore, batteria', () => {
   a.test_until = Date.now() / 1000 + 600;
   a.test_seen = ['binary_sensor.bagno'];
   a.patrol_problems = [{ entity_id: 'binary_sensor.bagno', problem: 'battery', battery: 9 }];
+  card._sensTab = 'tests'; card._zoneOpen = Object.fromEntries(card._alarmZones().map((z) => [z.id, true])); 
   const html = card._alarmSensorsHtml();
   assert.ok(html.includes('Prova in corso: 1 sensori su 1'));
   assert.ok(html.includes('✓ risponde'));
@@ -542,6 +559,7 @@ check('Telefoni e orologi: elenco, notifiche on/off, prova', () => {
     { id: '2', name: 'Galaxy Watch4', owner: 'LUCA', watch: true, service: 'notify.mobile_app_galaxy_watch4', follows_phone: false, in_alarm: false },
     { id: '3', name: 'Telefono Luca Apple Watch', owner: 'LUCA', watch: true, service: '', follows_phone: true, in_alarm: false },
   ];
+  card._sensTab = 'phones';
   const html = card._alarmSensorsHtml();
   assert.ok(html.includes('Telefoni e orologi') && html.includes('Notifiche attive') && html.includes('Attiva notifiche'));
   assert.ok(html.includes('segue l'));
