@@ -10,9 +10,14 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b27';
+const RFID_CARD_VERSION = '2.0.0b28';
 
 const RFID_CARD_CSS = `
+.stabs{flex-wrap:nowrap;overflow-x:auto;margin:0 0 10px;padding-bottom:2px;scrollbar-width:none}
+.stabs .chip{flex:0 0 auto;padding:0 12px;white-space:nowrap}
+.stabs .badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#c5221f;color:#fff;font-size:12px;line-height:18px}
+.zhead{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:2px 0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.zhead .chev{font-size:18px;opacity:.6}
 .helpbtn{display:block;margin:14px auto 0;width:auto}
 .helplist{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .helpvid{width:100%;border-radius:12px;background:#000;margin:2px 0 8px}
@@ -311,6 +316,13 @@ const RFID_I18N = {
     'alarm.mode_night': 'Night',
     'alarm.mode_off': 'Disarm',
     'alarm.sensors_btn': 'Sensors and zones',
+    'alarm.tab_overview': 'Status', 'alarm.tab_zones': 'Zones and sensors', 'alarm.tab_cameras': 'Cameras',
+    'alarm.tab_phones': 'Phones', 'alarm.tab_tests': 'Tests',
+    'alarm.ov_count': '{sensors} sensors · {zones} zones · {cameras} cameras',
+    'alarm.ov_all_ok': 'All sensors answer', 'alarm.ov_check': 'To check ({count})',
+    'alarm.ov_phones': '{count} phones receive the alarm', 'alarm.ov_no_phones': 'No phone receives the alarm yet',
+    'alarm.ov_new': 'Find new sensors and cameras',
+    'alarm.zone_sensors': '{count} sensors', 'alarm.zone_problems': '{count} to check',
     'alarm.sensors_sub': 'Patrol, rules, new sensors',
     'alarm.pin_title_arm': 'Arm: {mode}',
     'alarm.pin_title_disarm': 'Disarm',
@@ -765,6 +777,13 @@ const RFID_I18N = {
     'alarm.mode_night': 'Notte',
     'alarm.mode_off': 'Disinserisci',
     'alarm.sensors_btn': 'Sensori e zone',
+    'alarm.tab_overview': 'Stato', 'alarm.tab_zones': 'Zone e sensori', 'alarm.tab_cameras': 'Telecamere',
+    'alarm.tab_phones': 'Telefoni', 'alarm.tab_tests': 'Prove',
+    'alarm.ov_count': '{sensors} sensori · {zones} zone · {cameras} telecamere',
+    'alarm.ov_all_ok': 'Tutti i sensori rispondono', 'alarm.ov_check': 'Da controllare ({count})',
+    'alarm.ov_phones': '{count} telefoni ricevono l’allarme', 'alarm.ov_no_phones': 'Nessun telefono riceve ancora l’allarme',
+    'alarm.ov_new': 'Cerca nuovi sensori e telecamere',
+    'alarm.zone_sensors': '{count} sensori', 'alarm.zone_problems': '{count} da controllare',
     'alarm.sensors_sub': 'Ronda, regole, nuovi sensori',
     'alarm.pin_title_arm': 'Inserisci: {mode}',
     'alarm.pin_title_disarm': 'Disinserisci',
@@ -1219,6 +1238,13 @@ const RFID_I18N = {
     'alarm.mode_night': 'Nacht',
     'alarm.mode_off': 'Unscharf',
     'alarm.sensors_btn': 'Sensoren und Zonen',
+    'alarm.tab_overview': 'Status', 'alarm.tab_zones': 'Zonen und Sensoren', 'alarm.tab_cameras': 'Kameras',
+    'alarm.tab_phones': 'Handys', 'alarm.tab_tests': 'Tests',
+    'alarm.ov_count': '{sensors} Sensoren · {zones} Zonen · {cameras} Kameras',
+    'alarm.ov_all_ok': 'Alle Sensoren antworten', 'alarm.ov_check': 'Zu prüfen ({count})',
+    'alarm.ov_phones': '{count} Handys erhalten den Alarm', 'alarm.ov_no_phones': 'Noch kein Handy erhält den Alarm',
+    'alarm.ov_new': 'Neue Sensoren und Kameras suchen',
+    'alarm.zone_sensors': '{count} Sensoren', 'alarm.zone_problems': '{count} zu prüfen',
     'alarm.sensors_sub': 'Rundgang, Regeln, neue Sensoren',
     'alarm.pin_title_arm': 'Scharf: {mode}',
     'alarm.pin_title_disarm': 'Unscharf schalten',
@@ -2894,6 +2920,14 @@ class RFIDAccessControlCard extends HTMLElement {
     switch (name) {
       case 'go':
         return this._go(el.dataset.v);
+      case 'alarm-stab':
+        this._sensTab = el.dataset.v;
+        return this._render();
+      case 'alarm-zopen': {
+        this._zoneOpen = { ...(this._zoneOpen || {}) };
+        this._zoneOpen[el.dataset.v] = !this._zoneOpen[el.dataset.v];
+        return this._render();
+      }
       case 'help':
         // Si apre sul video della sezione in cui si è
         return this._go('help', { _helpBack: this._view, _helpPick: RFID_HELP_OF[this._view] || 0 });
@@ -3661,30 +3695,76 @@ Object.assign(RFIDAccessControlCard.prototype, {
             <span class="hint" style="color:${p ? '#c5221f' : 'inherit'};white-space:nowrap">${rfidEsc(seenTxt)}</span>
           </div>`;
       }).join('');
-      return `<div class="card-box"><div class="label" style="margin-bottom:4px">${rfidEsc(z.name)}</div>${rows || `<p class="sub">${rfidEsc(this._t('alarm.no_sensors'))}</p>`}</div>`;
+      const bad = items.filter((x) => problems[x.entity_id]).length;
+      const open = !!(this._zoneOpen || {})[z.id];
+      const zcams = (Array.isArray(a.cameras) ? a.cameras : []).filter((c) => c.zone === z.id).length;
+      const nightZones = Array.isArray(a.night_zones) ? a.night_zones : zones.map((x) => x.id);
+      return `<div class="card-box">
+        <button class="zhead" data-act="alarm-zopen" data-v="${rfidEsc(z.id)}" aria-expanded="${open}">
+          <span class="grow"><strong>${rfidEsc(z.name)}</strong>
+            <span class="sub" style="display:block">${rfidEsc(this._t('alarm.zone_sensors', { count: items.length }))}${zcams ? ` · ${rfidEsc(this._t('alarm.cameras', { count: zcams }))}` : ''}</span></span>
+          ${bad ? `<span class="tag" style="background:#fde7e7;color:#c5221f">${rfidEsc(this._t('alarm.zone_problems', { count: bad }))}</span>` : ''}
+          <span class="chev">${open ? '▾' : '▸'}</span>
+        </button>
+        ${this._zoneActionsHtml(z, items.length + zcams, nightZones)}
+        ${open ? (rows || `<p class="sub">${rfidEsc(this._t('alarm.no_sensors'))}</p>`) : ''}</div>`;
     }).join('');
     const bad = Object.keys(problems).length;
-    return `
-      ${this._topHtml(this._t('alarm.sensors_btn'), 'home')}
-      <div class="stack">
-        ${this._msgHtml()}
-        ${this._zoneManagerHtml(sensors, a)}
-        ${this._camerasHtml(a)}
+    const cams = Array.isArray(a.cameras) ? a.cameras : [];
+    const phones = (a.phones || []).filter((x) => x.in_alarm).length;
+    // Schede: senza scelta si apre "Stato" se c'è qualcosa da controllare o di nuovo, altrimenti "Zone e sensori"
+    const tab = this._sensTab || (bad || (found && found.length) ? 'overview' : 'zones');
+    const tabs = [['overview', '📋', bad], ['zones', '🧭', 0], ['cameras', '📷', 0], ['phones', '📱', 0], ['tests', '🧪', testing ? 1 : 0]];
+    const tabBar = `<div class="chips stabs">${tabs.map(([k, icon, n]) => `<button class="chip ${tab === k ? 'on' : ''}" data-act="alarm-stab" data-v="${k}">${icon} ${rfidEsc(this._t(`alarm.tab_${k}`))}${n ? ` <span class="badge">${n}</span>` : ''}</button>`).join('')}</div>`;
+    const search = `<button class="btn ${found && found.length ? 'sec' : ''}" data-act="alarm-search" ${this._busy ? 'disabled' : ''}>${rfidIcon('sensor', 20)}${rfidEsc(this._t('alarm.search'))}</button>`;
+    const problemRows = Object.values(problems).map((p) => {
+      const s = sensors.find((x) => x.entity_id === p.entity_id) || { name: p.entity_id, zone: '' };
+      const why = p.problem === 'missing' ? this._t('alarm.missing') : p.problem === 'battery' ? this._t('alarm.battery', { level: p.battery }) : this._t('alarm.silent', { hours: p.hours });
+      return `<div class="zrow"><div class="grow"><strong>${rfidEsc(s.name || s.entity_id)}</strong><span class="sub" style="display:block">${rfidEsc(this._zoneName(s.zone))}</span></div>
+        <span class="hint" style="color:#c5221f">${rfidEsc(why)}</span></div>`;
+    }).join('');
+    let body = '';
+    if (tab === 'overview') {
+      body = `
+        <div class="state ${bad ? 'warn' : 'ok'}">
+          <div class="dot">${rfidIcon(bad ? 'alert' : 'check', 24)}</div>
+          <div class="grow"><strong>${rfidEsc(bad ? this._t('alarm.ov_check', { count: bad }) : this._t('alarm.ov_all_ok'))}</strong>
+            <span class="sub">${rfidEsc(this._t('alarm.ov_count', { sensors: sensors.length, zones: zones.length, cameras: cams.length }))}</span></div>
+        </div>
+        ${bad ? `<div class="card-box">${problemRows}</div>` : ''}
+        <div class="state ${phones ? 'ok' : 'warn'}">
+          <div class="dot">${rfidIcon(phones ? 'check' : 'alert', 24)}</div>
+          <div class="grow"><strong>${rfidEsc(phones ? this._t('alarm.ov_phones', { count: phones }) : this._t('alarm.ov_no_phones'))}</strong></div>
+        </div>
         ${foundHtml}
-        <button class="btn ${found && found.length ? 'sec' : ''}" data-act="alarm-search" ${this._busy ? 'disabled' : ''}>${rfidIcon('sensor', 20)}${rfidEsc(this._t('alarm.search'))}</button>
+        ${search}
+        <button class="btn sec" data-act="alarm-opts">${rfidIcon('tool', 20)}<span class="btn-line">${rfidEsc(this._t('alarm.opts_title'))}<small>${rfidEsc(this._t('alarm.opts_sub'))}</small></span></button>`;
+    } else if (tab === 'zones') {
+      body = `${this._zoneIntroHtml()}${foundHtml}${groups}${this._zoneNewHtml()}`;
+    } else if (tab === 'cameras') {
+      body = `${this._camerasHtml(a)}${search}`;
+    } else if (tab === 'phones') {
+      body = this._phonesHtml(a);
+    } else {
+      body = `
         <div class="card-box">
           <div class="row"><span class="label grow">${rfidEsc(this._t('alarm.test_title'))}</span>
             <button class="btn small ${testing ? '' : 'sec'}" data-act="alarm-test" data-v="${testing ? 'stop' : 'start'}" ${this._busy || (!testing && st.state !== 'disarmed') ? 'disabled' : ''}>${rfidEsc(this._t(testing ? 'alarm.test_stop' : 'alarm.test_start'))}</button></div>
           <span class="sub">${rfidEsc(testing ? this._t('alarm.test_running', { done: seen.length, total: sensors.length }) : this._t('alarm.test_text'))}</span>
         </div>
-        ${this._phonesHtml(a)}
-        <button class="btn sec" data-act="alarm-opts">${rfidIcon('tool', 20)}<span class="btn-line">${rfidEsc(this._t('alarm.opts_title'))}<small>${rfidEsc(this._t('alarm.opts_sub'))}</small></span></button>
         <div class="card-box">
           <div class="row"><span class="label grow">${rfidEsc(this._t('alarm.patrol_title'))}</span>
             <button class="btn small sec" data-act="alarm-patrol" ${this._busy ? 'disabled' : ''}>${rfidEsc(this._t('alarm.patrol'))}</button></div>
           <span class="sub">${rfidEsc(bad ? this._t('alarm.problems', { count: bad }) : this._t('alarm.patrol_text'))}</span>
         </div>
-        ${groups}
+        ${testing ? groups : ''}`;
+    }
+    return `
+      ${this._topHtml(this._t('alarm.sensors_btn'), 'home')}
+      ${tabBar}
+      <div class="stack">
+        ${this._msgHtml()}
+        ${body}
         <p class="hint" style="text-align:center">${rfidEsc(this._t('alarm.disclaimer'))}</p>
       </div>`;
   },
@@ -3735,34 +3815,31 @@ Object.assign(RFIDAccessControlCard.prototype, {
   },
 
   // Le zone le crea l'utente: nome, se la Notte le inserisce, elimina se vuote.
-  _zoneManagerHtml(sensors, a) {
-    const zones = this._alarmZones();
-    const night = Array.isArray(a.night_zones) ? a.night_zones : zones.map((z) => z.id);
-    const cams = Array.isArray(a.cameras) ? a.cameras : [];
-    const rows = zones.map((z) => {
-      const n = sensors.filter((s) => s.zone === z.id).length + cams.filter((c) => c.zone === z.id).length;
-      const id = rfidEsc(z.id);
-      if (this._zoneEdit === z.id) {
-        return `<div class="zrow"><input class="field grow" data-field="al-zname" value="${rfidEsc(this._zoneDraft ?? z.name)}" maxlength="40">
-          <button class="mini on" data-act="alarm-zsave" data-id="${id}">${rfidEsc(this._t('alarm.zone_save'))}</button>
-          <button class="mini" data-act="alarm-zcancel">${rfidEsc(this._t('actions.cancel'))}</button></div>`;
-      }
-      return `<div class="zrow">
-        <div class="grow"><div style="font-weight:600">${rfidEsc(z.name)}</div><div class="hint">${rfidEsc(this._t('alarm.zone_count', { count: n }))}</div></div>
+  // Pulsanti di una zona (Notte, Rinomina, Togli) o il campo per rinominarla.
+  _zoneActionsHtml(z, count, night) {
+    const id = rfidEsc(z.id);
+    if (this._zoneEdit === z.id) {
+      return `<div class="zrow"><input class="field grow" data-field="al-zname" value="${rfidEsc(this._zoneDraft ?? z.name)}" maxlength="40">
+        <button class="mini on" data-act="alarm-zsave" data-id="${id}">${rfidEsc(this._t('alarm.zone_save'))}</button>
+        <button class="mini" data-act="alarm-zcancel">${rfidEsc(this._t('actions.cancel'))}</button></div>`;
+    }
+    return `<div class="chips" style="margin:4px 0 2px">
         <button class="mini ${night.includes(z.id) ? 'on' : ''}" data-act="alarm-znight" data-id="${id}">${rfidEsc(this._t('alarm.zone_night'))}</button>
         <button class="mini" data-act="alarm-zedit" data-id="${id}">${rfidEsc(this._t('alarm.zone_rename'))}</button>
-        ${n ? '' : `<button class="mini" style="color:#c5221f" data-act="alarm-zdel" data-id="${id}">${rfidEsc(this._t('alarm.remove'))}</button>`}
+        ${count ? '' : `<button class="mini" style="color:#c5221f" data-act="alarm-zdel" data-id="${id}">${rfidEsc(this._t('alarm.remove'))}</button>`}
       </div>`;
-    }).join('');
-    return `<div class="card-box">
-      <div class="label">${rfidEsc(this._t('alarm.zones_manage'))}</div>
-      <span class="hint">${rfidEsc(this._t('alarm.zones_manage_hint'))}</span>
-      ${rows}
-      <div class="row" style="gap:8px;margin-top:6px">
+  },
+
+  _zoneIntroHtml() {
+    return `<div><div class="label">${rfidEsc(this._t('alarm.zones_manage'))}</div>
+      <span class="hint">${rfidEsc(this._t('alarm.zones_manage_hint'))}</span></div>`;
+  },
+
+  _zoneNewHtml() {
+    return `<div class="card-box"><div class="row" style="gap:8px">
         <input class="field grow" data-field="al-znew" value="${rfidEsc(this._zoneNew || '')}" placeholder="${rfidEsc(this._t('alarm.zone_new_ph'))}" maxlength="40">
         <button class="btn small" data-act="alarm-zadd">${rfidIcon('plus', 18)}${rfidEsc(this._t('alarm.zone_add'))}</button>
-      </div>
-    </div>`;
+      </div></div>`;
   },
 
   // Permessi di un utente e link della web app ----------------------------
