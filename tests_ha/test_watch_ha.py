@@ -88,3 +88,12 @@ async def test_watch_cookie_stops_when_link_revoked_or_forgotten(hass, mqtt_mock
     gone = await client.get(path)
     assert gone.status == 404
     assert (await client.get(f"/{DOMAIN}/watch/sbagliato-ma-lungo-abbastanza")).status == 404
+
+
+async def test_help_videos_are_served(hass, mqtt_mock, hass_client_no_auth) -> None:
+    _, client, _ = await _watch(hass, hass_client_no_auth)
+    for lang in ("it", "en"):
+        for n in range(1, 8):
+            video = await client.get(f"/{DOMAIN}/help/{lang}/help-{n}.mp4")
+            assert video.status == 200, (lang, n)
+            assert video.headers["Content-Type"] == "video/mp4"

@@ -4,6 +4,8 @@
 
 ▶️ **Guide video:** [tutorial-en.mp4](https://github.com/EdisonACDC/rfid-access-control/raw/main/docs/video/tutorial-en.mp4) (about 1½ minutes) · [Video in italiano](https://github.com/EdisonACDC/rfid-access-control/raw/main/docs/video/tutorial-it.mp4)
 
+❓ **In the card** there is also the **Help · videos** button: 7 short videos, one per section (first steps, users, rights and web app, sensors and phones, arming and panel, smartwatch, forgotten PIN). It opens on the video of the screen you are on.
+
 <sub>People, phones, sensors and codes in this guide and video are made up.</sub>
 
 ---
