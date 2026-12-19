@@ -120,6 +120,11 @@ class AlarmButton(ButtonEntity):
         self._attr_unique_id = f"rfid_access_control_{device_id}_button_{'zone_' + zone if zone else key}"
         self._attr_device_info = device_info(runtime.hass, device_id)
         self._set_look()
+        # Nome dell'entità fisso (button.allarme_casa_garage): le versioni nuove di Home Assistant
+        # altrimenti ci metterebbero davanti anche il nome dell'area
+        from homeassistant.util import slugify
+
+        self.entity_id = f"button.{slugify(f'{tr(runtime.hass, 'button.area')} {device_id} {self._attr_name}')}"
 
     on_added = None
 
