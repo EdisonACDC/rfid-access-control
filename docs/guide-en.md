@@ -194,6 +194,19 @@ During the exit time the **red bar** (orange for Night) counts down. When the al
 
 ## 13. Buttons on the smartwatch
 
+### The alarm buttons (automatic, recommended)
+
+With the alarm module on, the integration creates by itself the **Alarm** device in the **Alarm** area, with the buttons **Away**, **Night**, **Disarm**, **Stop siren** and **one per zone** (arms the zone if it is off, disarms it if it is armed; the icon shows whether it is armed). Add, rename or remove a zone and its button follows by itself.
+
+**On the Apple Watch** (Home Assistant app on the iPhone → *Settings → Apple Watch → Configuration → + Add item*): add the **Alarm area** (so new zones show up by themselves) or the single buttons as *Entities*; put them in a folder if you like. Then *Reload* on the watch. With old app versions that only have *Scripts* and *Scenes*, use the scripts below. **On Wear OS**: *Shortcuts* tile or *Favorites* with the buttons.
+
+Who can use them, without a PIN (phone and watch are already locked with their own code):
+- Home Assistant **administrators** and automations;
+- **simple** Home Assistant users **linked** to an alarm user: one of their phones receives that user's notifications (*Alarm rights → notifications*), or they have the same name. That user's rights, zones, days and hours apply;
+- **guests** have no Home Assistant: they use the web app.
+
+The event log records who did it. The same buttons also work in iPhone widgets, CarPlay and the dashboard.
+
 ### The smartwatch page (no scripts)
 
 In the user's alarm rights tap **Create link** (or *New link*): under the web app link you get **⌚ Smartwatch link** with *Copy*. Send it to yourself with **Messages** and tap it on the Apple Watch; on Galaxy Watch / Wear OS open it in the watch browser.

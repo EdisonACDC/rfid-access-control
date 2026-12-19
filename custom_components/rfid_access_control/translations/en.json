@@ -1004,6 +1004,9 @@
     },
     "alarm_phone_unknown": {
       "message": "Unknown phone or watch: {phone}"
+    },
+    "button_not_linked": {
+      "message": "{name} is not linked to an alarm user. Link them: one of their phones must receive that alarm user's notifications, or use the same name."
     }
   }
 }

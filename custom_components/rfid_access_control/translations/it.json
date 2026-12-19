@@ -1004,6 +1004,9 @@
     },
     "alarm_phone_unknown": {
       "message": "Telefono o orologio sconosciuto: {phone}"
+    },
+    "button_not_linked": {
+      "message": "{name} non è collegato a un utente dell'allarme. Per collegarlo: uno dei suoi telefoni deve ricevere le notifiche di quell'utente dell'allarme, oppure usa lo stesso nome."
     }
   }
 }

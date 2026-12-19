@@ -75,6 +75,10 @@ class RFIDAlarmPanel(AlarmControlPanelEntity):
         self.runtime = runtime
         self._attr_name = f"Allarme {device_id}"
         self._attr_unique_id = f"rfid_access_control_{device_id}_alarm"
+        from .button import device_info
+
+        # Stesso dispositivo (e area "Allarme") dei pulsanti: sull'orologio si vede anche lo stato
+        self._attr_device_info = device_info(runtime.hass, device_id)
 
     @property
     def alarm_state(self) -> AlarmControlPanelState | None:
