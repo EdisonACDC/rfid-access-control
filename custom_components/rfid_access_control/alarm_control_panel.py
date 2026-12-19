@@ -76,6 +76,7 @@ class RFIDAlarmPanel(AlarmControlPanelEntity):
         self._attr_name = f"Allarme {device_id}"
         self._attr_unique_id = f"rfid_access_control_{device_id}_alarm"
 
+
     @property
     def alarm_state(self) -> AlarmControlPanelState | None:
         return STATE_MAP.get(self.runtime.engine.state, AlarmControlPanelState.DISARMED)

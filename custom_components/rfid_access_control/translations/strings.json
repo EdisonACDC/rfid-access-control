@@ -477,6 +477,9 @@
     },
     "unsupported_action_domain": {
       "message": "Domain not allowed for an action: {domain}. Use automations, scenes, scripts, locks, lights, switches, covers, alarm panels or sirens."
+    },
+    "button_not_linked": {
+      "message": "{name} is not linked to an alarm user. Link them: one of their phones must receive that alarm user's notifications, or use the same name."
     }
   }
 }

@@ -119,7 +119,7 @@ def _err(key: str, **placeholders) -> HomeAssistantError:
     )
 
 
-PLATFORMS = ["sensor", "alarm_control_panel"]
+PLATFORMS = ["sensor", "alarm_control_panel", "button"]
 ATTR_DEVICE_ID = "device_id"
 
 # Card Lovelace: servita dall'integrazione e registrata come risorsa con la versione

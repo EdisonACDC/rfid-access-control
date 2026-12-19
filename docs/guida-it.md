@@ -194,6 +194,19 @@ Durante l'uscita la **barra rossa** (arancione per la Notte) conta il tempo. Qua
 
 ## 13. Pulsanti sullo smartwatch
 
+### I pulsanti dell'allarme (automatici, consigliati)
+
+Con il modulo allarme acceso l'integrazione crea da sola il dispositivo **Allarme** nell'area **Allarme**, con i pulsanti **Fuori casa**, **Notte**, **Disinserisci**, **Ferma sirena** e **uno per ogni zona** (inserisce la zona se è spenta, la disinserisce se è inserita; l'icona mostra se è inserita). Se aggiungi, rinomini o togli una zona, il suo pulsante si aggiorna da solo.
+
+**Sull'Apple Watch** (app Home Assistant sull'iPhone → *Impostazioni → Apple Watch → Configurazione → + Aggiungi elemento*): aggiungi l'**area Allarme** (così le zone nuove compaiono da sole) oppure i singoli pulsanti come *Entità*; se vuoi, mettili in una cartella. Poi sull'orologio *Ricarica*. Con le versioni vecchie dell'app, che hanno solo *Script* e *Scene*, usa gli script qui sotto. **Su Wear OS**: riquadro *Scorciatoie* o *Preferiti* con i pulsanti.
+
+Chi può usarli, senza PIN (il telefono e l'orologio sono già bloccati con il loro codice):
+- gli **amministratori** di Home Assistant e le automazioni;
+- gli **utenti semplici** di Home Assistant **collegati** a un utente dell'allarme: uno dei loro telefoni riceve le notifiche di quell'utente (*Permessi d'allarme → notifiche*), oppure hanno lo stesso nome. Valgono i suoi permessi, zone, giorni e orari;
+- gli **ospiti** non hanno Home Assistant: per loro c'è la web app.
+
+Nel registro eventi resta scritto chi l'ha fatto. Gli stessi pulsanti vanno bene anche nei widget dell'iPhone, in CarPlay e nella dashboard.
+
 ### La pagina per lo smartwatch (senza script)
 
 Nei permessi d'allarme dell'utente tocca **Crea link** (o *Nuovo link*): sotto il link della web app compare **⌚ Link per lo smartwatch** con *Copia*. Mandalo a te stesso con **Messaggi** e toccalo sull'Apple Watch; su Galaxy Watch / Wear OS aprilo nel browser dell'orologio.

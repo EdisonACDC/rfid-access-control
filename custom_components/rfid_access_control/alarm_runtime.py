@@ -101,6 +101,8 @@ class AlarmRuntime:
         self._restart_pending = self.engine.state != logic.DISARMED
         self.lockout = PinLockout()
         self.entity = None
+        # Chi vuole sapere quando cambia qualcosa (i pulsanti: zone nuove, icone)
+        self.listeners = []
         self.patrol_problems: List[Dict[str, Any]] = []
         self._reported: set = set()
         self.last_open: List[str] = []
@@ -1354,6 +1356,26 @@ class AlarmRuntime:
     def _write(self):
         if self.entity is not None and self.entity.hass is not None:
             self.entity.async_write_ha_state()
+        for listener in list(self.listeners):
+            try:
+                listener()
+            except Exception:  # pylint: disable=broad-except
+                _LOGGER.exception("Aggiornamento dei pulsanti dell'allarme non riuscito")
+
+    def alarm_user_for_ha_user(self, user_id: Optional[str], name: str = ""):
+        """L'utente dell'allarme collegato a un utente di Home Assistant.
+
+        Collegato vuol dire: uno dei telefoni di quell'utente di Home Assistant riceve le notifiche
+        dell'utente dell'allarme, oppure i due hanno lo stesso nome. Se sono più d'uno, nessuno.
+        """
+        phones = set(self.phones_for_ha_user(user_id)) if user_id else set()
+        users = [u for u in self.db.users.values() if u.alarm_arm or u.alarm_disarm]
+        by_phone = [u for u in users if phones and phones & set(u.alarm_notify)]
+        if len(by_phone) == 1:
+            return by_phone[0]
+        wanted = (name or "").strip().casefold()
+        by_name = [u for u in users if wanted and u.user_name.strip().casefold() == wanted]
+        return by_name[0] if len(by_name) == 1 else None
 
     async def _save_state(self):
         self.db.alarm_state = self.engine.snapshot()

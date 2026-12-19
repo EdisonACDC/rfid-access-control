@@ -1004,6 +1004,9 @@
     },
     "alarm_phone_unknown": {
       "message": "Unbekanntes Telefon oder Uhr: {phone}"
+    },
+    "button_not_linked": {
+      "message": "{name} ist mit keinem Alarm-Benutzer verknüpft. Zum Verknüpfen: eines seiner Handys muss die Benachrichtigungen dieses Alarm-Benutzers bekommen, oder derselbe Name."
     }
   }
 }
