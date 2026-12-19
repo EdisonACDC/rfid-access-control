@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b23';
+const RFID_CARD_VERSION = '2.0.0b24';
 
 const RFID_CARD_CSS = `
 :host { display: block; }
@@ -342,6 +342,9 @@ const RFID_I18N = {
     'alarm.link_copied': 'Link copied.',
     'alarm.link_revoked': 'Link revoked.',
     'alarm.link_needs_pin': 'Give this user a PIN first.',
+    'alarm.watch_link': 'Smartwatch link',
+    'alarm.watch_text': 'A mini page without the phone: send this link to yourself with Messages and tap it on the Apple Watch (or open it in the watch browser). Zones always up to date.',
+    'alarm.watch_copied': 'Watch link copied.',
     'alarm.share_text': 'Your link to arm and disarm the alarm (you also need your PIN):',
     'tag.alarm': 'Alarm',
     'tag.alarm_zones': 'Alarm: {zones}',
@@ -779,6 +782,9 @@ const RFID_I18N = {
     'alarm.link_copied': 'Link copiato.',
     'alarm.link_revoked': 'Link revocato.',
     'alarm.link_needs_pin': 'Prima dai un PIN a questo utente.',
+    'alarm.watch_link': 'Link per lo smartwatch',
+    'alarm.watch_text': 'Una pagina mini senza telefono: manda questo link a te stesso con Messaggi e toccalo sull’Apple Watch (o aprilo nel browser dell’orologio). Le zone sono sempre aggiornate.',
+    'alarm.watch_copied': 'Link per l’orologio copiato.',
     'alarm.share_text': "Il tuo link per inserire e disinserire l'allarme (serve anche il tuo PIN):",
     'tag.alarm': 'Allarme',
     'tag.alarm_zones': 'Allarme: {zones}',
@@ -1216,6 +1222,9 @@ const RFID_I18N = {
     'alarm.link_copied': 'Link kopiert.',
     'alarm.link_revoked': 'Link widerrufen.',
     'alarm.link_needs_pin': 'Gib diesem Benutzer zuerst eine PIN.',
+    'alarm.watch_link': 'Link für die Smartwatch',
+    'alarm.watch_text': 'Eine Mini-Seite ohne Handy: schick dir diesen Link per Nachrichten und tippe ihn auf der Apple Watch an (oder öffne ihn im Browser der Uhr). Zonen immer aktuell.',
+    'alarm.watch_copied': 'Link für die Uhr kopiert.',
     'alarm.share_text': 'Dein Link zum Scharf- und Unscharfschalten (du brauchst auch deine PIN):',
     'tag.alarm': 'Alarm',
     'tag.alarm_zones': 'Alarm: {zones}',
@@ -3928,6 +3937,12 @@ Object.assign(RFIDAccessControlCard.prototype, {
             <div class="row" style="flex-wrap:wrap">
               <button class="btn small" data-act="alarm-lshare">${rfidEsc(this._t('alarm.link_share'))}</button>
               <button class="btn small sec" data-act="alarm-lcopy">${rfidEsc(this._t('alarm.link_copy'))}</button>
+            </div>
+            <div class="row"><span class="label grow">⌚ ${rfidEsc(this._t('alarm.watch_link'))}</span></div>
+            <span class="sub">${rfidEsc(this._t('alarm.watch_text'))}</span>
+            <div class="linkbox">${rfidEsc(rfidWatchLink(d.link))}</div>
+            <div class="row" style="flex-wrap:wrap">
+              <button class="btn small sec" data-act="alarm-wcopy">${rfidEsc(this._t('alarm.link_copy'))}</button>
             </div>` : ''}
           ${d.hasPin ? `<div class="row" style="flex-wrap:wrap">
             <button class="btn small ${d.hasLink ? 'sec' : ''}" data-act="alarm-lcreate" ${this._busy ? 'disabled' : ''}>${rfidEsc(this._t(d.hasLink ? 'alarm.link_new' : 'alarm.link_create'))}</button>
@@ -4231,6 +4246,13 @@ Object.assign(RFIDAccessControlCard.prototype, {
         }
         return undefined;
       }
+      case 'alarm-wcopy': {
+        const link = this._alarmDraft && this._alarmDraft.link;
+        if (link && navigator.clipboard) {
+          navigator.clipboard.writeText(rfidWatchLink(link)).then(() => { this._setMsg(this._t('alarm.watch_copied'), 'ok'); this._render(); });
+        }
+        return undefined;
+      }
       case 'alarm-lshare': {
         const link = this._alarmDraft && this._alarmDraft.link;
         if (!link) return undefined;
@@ -4244,6 +4266,11 @@ Object.assign(RFIDAccessControlCard.prototype, {
     }
   },
 });
+
+// Link della pagina mini per lo smartwatch: stesso token della web app, percorso /watch/
+function rfidWatchLink(link) {
+  return String(link || '').replace(/\/app\/([^/?#]+)/, '/watch/$1');
+}
 
 function rfidAgo(seconds) {
   const diff = Math.max(0, Date.now() / 1000 - Number(seconds || 0));

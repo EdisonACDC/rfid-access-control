@@ -49,6 +49,9 @@ def register_views(hass: HomeAssistant):
     hass.data[DOMAIN]["_web_registered"] = True
     hass.http.register_view(AlarmAppPage())
     hass.http.register_view(AlarmAppApi())
+    from .watch import AlarmWatchPage
+
+    hass.http.register_view(AlarmWatchPage())
 
 
 def find_link(hass: HomeAssistant, token: str) -> Optional[Tuple[dict, AccessUser]]:
