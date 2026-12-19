@@ -62,7 +62,8 @@
 - 🚨 **Alarm system** with the same users and PINs: zones, Away and Night, arm now or with a delay (wheel up to 5 minutes).
 - 📱 **Web app** for family and guests: personal link + PIN, only their zones, days and hours, also their actions (open garage…).
 - 🧭 **Sensors and cameras found on their own**, with an instant photo and AI check that it is a person.
-- ⌚ **Phones and watches found on their own**, critical notifications also on the Apple Watch, buttons on the smartwatch.
+- ⌚ **Smartwatch**: alarm buttons created by themselves (Away, Night, Disarm and one button per zone) to put on the Apple Watch or Wear OS, critical notifications on the wrist too. See [Alarm from the smartwatch](#-alarm-from-the-smartwatch).
+- ❓ **Help in the card**: a *Help · videos* button with a short video for each configuration section.
 - 🛡️ **Panel features**: duress code, bypass of open sensors, low battery, reminders, scheduled arming, sensor test, 24-hour zones, double knock, entry beep and chime.
 
 ## 📸 Screenshots
@@ -255,6 +256,18 @@ script:
       - action: rfid_access_control.alarm_stop_siren
         data: {device_id: home}
 ```
+
+### ⌚ Alarm from the smartwatch
+
+**Example:** Luca leaves home, looks at his Apple Watch, opens the Home Assistant app → *Alarm* folder → taps **Away**. The countdown starts and his wrist buzzes when the alarm is armed. In the evening he taps **Garage** to arm only the garage. Coming home, before it sounds, he taps **Disarm**.
+
+1. Update and restart: the integration creates by itself the **Alarm** area with *Away*, *Night*, *Disarm*, *Stop siren* and **one button per zone**. New, renamed or removed zones: the buttons follow by themselves.
+2. On the iPhone: Home Assistant app → *Settings → Apple Watch → Configuration → + Add item* → **Area** tab → **Alarm** → *Save*. (If *Alarm* is not there, close and reopen the app. Or: *Add folder* "Alarm" with the buttons from the *Entities* tab.)
+3. On the watch open Home Assistant and tap *Reload*.
+
+**Wear OS / Galaxy Watch**: add the buttons to the *Shortcuts* tile or *Favorites*; there is also the **smartwatch page** (in the alarm rights: *Smartwatch link*), which opens in the watch browser.
+
+**Who can use them without a PIN** (phone and watch are already locked with their own code): Home Assistant administrators; simple users **linked** to their alarm user (one of their phones receives that user's notifications, or same name), with that user's zones, days and hours. **Guests** use the web app. The event log records who did it.
 
 ### 📱 Web app for family and guests
 - Every user gets a **personal link** to open on the phone (*user → Alarm → Create link*; shown only once). The link alone is not enough: **their PIN** is needed too. Lock after 5 mistakes, revoke with one tap, no Home Assistant account for the guest.

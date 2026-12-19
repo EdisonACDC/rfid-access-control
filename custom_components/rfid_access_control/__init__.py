@@ -125,6 +125,7 @@ ATTR_DEVICE_ID = "device_id"
 # Card Lovelace: servita dall'integrazione e registrata come risorsa con la versione
 CARD_FILE = "rfid-access-control-card.js"
 CARD_URL = f"/{DOMAIN}/{CARD_FILE}"
+HELP_URL = f"/{DOMAIN}/help"
 OLD_CARD_URL = "/local/rfid-access-control-card.js"
 
 CONFIG_SCHEMA = vol.Schema({
@@ -507,8 +508,13 @@ async def _register_card(hass: HomeAssistant):
         from homeassistant.components.http import StaticPathConfig
     except ImportError:  # Home Assistant più vecchio
         http.register_static_path(CARD_URL, card_path, False)
+        http.register_static_path(HELP_URL, str(Path(__file__).parent / "www" / "help"), True)
     else:
-        await http.async_register_static_paths([StaticPathConfig(CARD_URL, card_path, False)])
+        await http.async_register_static_paths([
+            StaticPathConfig(CARD_URL, card_path, False),
+            # Video di aiuto della card (uno per sezione, in italiano e inglese)
+            StaticPathConfig(HELP_URL, str(Path(__file__).parent / "www" / "help"), True),
+        ])
 
     resources = getattr(hass.data.get("lovelace"), "resources", None)
     if resources is None:

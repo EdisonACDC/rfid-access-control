@@ -10,9 +10,12 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b25';
+const RFID_CARD_VERSION = '2.0.0b26';
 
 const RFID_CARD_CSS = `
+.helpbtn{display:block;margin:14px auto 0;width:auto}
+.helplist{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.helpvid{width:100%;border-radius:12px;background:#000;margin:2px 0 8px}
 :host { display: block; }
 .wrap {
   box-sizing: border-box; max-width: 480px; margin: 0 auto; padding: 14px 16px 12px;
@@ -145,6 +148,12 @@ const RFID_I18N = {
     'error.entity_required': 'Set "entity" to the sensor of the RFID Access & Alarm integration',
     'lock_exit': 'Lock and exit',
     'back': 'Back',
+    'help.button': 'Help · videos',
+    'help.title': 'Help',
+    'help.text': 'Short videos, one per section. Tap a section to watch it.',
+    'help.s1': 'First steps', 'help.s2': 'Users', 'help.s3': 'Alarm rights and web app', 'help.s4': 'Sensors, zones and phones',
+    'help.s5': 'Arming and panel functions', 'help.s6': 'Smartwatch', 'help.s7': 'Forgotten PIN',
+    'help.video_note': 'The videos are in English.',
     'status.tamper_open_title': 'Cover open',
     'status.tamper_locked_title': 'Locked after the cover was opened',
     'status.no_codes': 'The keypad accepts no code.',
@@ -585,6 +594,12 @@ const RFID_I18N = {
     'error.entity_required': 'Indica "entity": il sensore dell\'integrazione RFID Access & Alarm',
     'lock_exit': 'Blocca e esci',
     'back': 'Indietro',
+    'help.button': 'Aiuto · video',
+    'help.title': 'Aiuto',
+    'help.text': 'Video brevi, uno per sezione. Tocca una sezione per guardarlo.',
+    'help.s1': 'Primi passi', 'help.s2': 'Utenti', 'help.s3': 'Permessi d’allarme e web app', 'help.s4': 'Sensori, zone e telefoni',
+    'help.s5': 'Inserire e funzioni della centrale', 'help.s6': 'Smartwatch', 'help.s7': 'PIN dimenticato',
+    'help.video_note': 'I video sono in italiano.',
     'status.tamper_open_title': 'Coperchio aperto',
     'status.tamper_locked_title': 'Bloccato dopo apertura coperchio',
     'status.no_codes': 'Il tastierino non accetta nessun codice.',
@@ -1025,6 +1040,12 @@ const RFID_I18N = {
     'error.entity_required': 'Bitte "entity" auf den Sensor der RFID-Zutrittskontrolle setzen',
     'lock_exit': 'Sperren und beenden',
     'back': 'Zurück',
+    'help.button': 'Hilfe · Videos',
+    'help.title': 'Hilfe',
+    'help.text': 'Kurze Videos, eines pro Bereich. Tippe auf einen Bereich.',
+    'help.s1': 'Erste Schritte', 'help.s2': 'Benutzer', 'help.s3': 'Alarmrechte und Web-App', 'help.s4': 'Sensoren, Zonen und Handys',
+    'help.s5': 'Scharfschalten und Zentralen-Funktionen', 'help.s6': 'Smartwatch', 'help.s7': 'PIN vergessen',
+    'help.video_note': 'Die Videos sind auf Englisch.',
     'status.tamper_open_title': 'Gehäuse offen',
     'status.tamper_locked_title': 'Nach dem Öffnen des Gehäuses gesperrt',
     'status.no_codes': 'Die Tastatur nimmt keinen Code an.',
@@ -1546,6 +1567,14 @@ const RFID_ICON = {
 function rfidIcon(name, size = 22) {
   return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${RFID_ICON[name] || ''}</svg>`;
 }
+
+// Video di aiuto: serviti dall'integrazione, uno per sezione (it/en)
+const RFID_HELP_URL = '/rfid_access_control/help';
+// Da quale schermata si apre quale video
+const RFID_HELP_OF = {
+  home: 1, users: 2, newuser: 2, operator: 2, addkeypad: 1, alarmuser: 3, alarmsensors: 4,
+  alarmopts: 5, alarmarm: 5, vkeypad: 5, alarmlog: 5, pin: 7, forgotpin: 7, alarmpin: 7,
+};
 
 // MULTI-KEYPAD-HELPERS-BEGIN
 // Più tastierini: ogni sensore "sensor.rfid_users_<device>" è un tastierino.
@@ -2130,6 +2159,8 @@ class RFIDAccessControlCard extends HTMLElement {
       body = this._alarmArmHtml();
     } else if (this._view === 'alarmopts') {
       body = this._alarmOptsHtml();
+    } else if (this._view === 'help') {
+      body = this._helpHtml();
     } else {
       body = this._homeHtml();
     }
@@ -2138,6 +2169,7 @@ class RFIDAccessControlCard extends HTMLElement {
       <style>${RFID_CARD_CSS}${RFID_ALARM_TAG_CSS}</style>
       <div class="wrap">
         ${body}
+        ${this._view === 'help' ? '' : `<button class="btn small sec helpbtn" data-act="help">❓ ${rfidEsc(this._t('help.button'))}</button>`}
         <div class="foot">${rfidEsc(this._t('footer', { version: RFID_CARD_VERSION }))}</div>
       </div>`;
     if (this._view === 'operator') this._startTick();
@@ -2735,6 +2767,22 @@ class RFIDAccessControlCard extends HTMLElement {
   }
 
   // ---------------------------------------------------------------- eventi
+  _helpHtml() {
+    const lang = this._lang() === 'it' ? 'it' : 'en';
+    const pick = this._helpPick || 0;
+    const rows = [1, 2, 3, 4, 5, 6, 7].map((n) => `
+      <button class="btn ${n === pick ? '' : 'sec'}" data-act="helpv" data-n="${n}">${n}. ${rfidEsc(this._t(`help.s${n}`))}</button>
+      ${n === pick ? `<video class="helpvid" controls playsinline autoplay preload="metadata" src="${RFID_HELP_URL}/${lang}/help-${n}.mp4?v=${RFID_CARD_VERSION}"></video>` : ''}`).join('');
+    const note = this._t('help.video_note');
+    return `
+      <div class="top">
+        <button class="ib" data-act="helpback" aria-label="${rfidEsc(this._t('back'))}">${rfidIcon('back')}</button>
+        <h1>${rfidEsc(this._t('help.title'))}</h1>
+      </div>
+      <span class="sub">${rfidEsc(this._t('help.text'))}${note ? ` ${rfidEsc(note)}` : ''}</span>
+      <div class="helplist">${rows}</div>`;
+  }
+
   _onClick(e) {
     const el = e.target.closest ? e.target.closest('[data-act]') : null;
     if (!el) return;
@@ -2822,6 +2870,14 @@ class RFIDAccessControlCard extends HTMLElement {
     switch (name) {
       case 'go':
         return this._go(el.dataset.v);
+      case 'help':
+        // Si apre sul video della sezione in cui si è
+        return this._go('help', { _helpBack: this._view, _helpPick: RFID_HELP_OF[this._view] || 0 });
+      case 'helpv':
+        this._helpPick = Number(el.dataset.n) || 0;
+        return this._render();
+      case 'helpback':
+        return this._go(this._helpBack && this._helpBack !== 'help' ? this._helpBack : 'home');
       case 'lock':
         return this._lock();
       case 'manage':

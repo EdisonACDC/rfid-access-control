@@ -62,7 +62,8 @@
 - 🚨 **Sistema d'allarme** con gli stessi utenti e PIN: zone, Fuori casa e Notte, inserimento subito o con ritardo (rotella fino a 5 minuti).
 - 📱 **Web app** per famiglia e ospiti: link personale + PIN, solo le loro zone, giorni e orari, anche le loro azioni (apri garage…).
 - 🧭 **Sensori e telecamere trovati da soli**, con foto immediata e conferma IA che è una persona.
-- ⌚ **Telefoni e orologi trovati da soli**, notifiche critiche anche sull'Apple Watch, pulsanti sullo smartwatch.
+- ⌚ **Smartwatch**: pulsanti dell'allarme creati da soli (Fuori casa, Notte, Disinserisci e una zona per pulsante) da mettere sull'Apple Watch o su Wear OS, notifiche critiche anche al polso. Vedi [Allarme dallo smartwatch](#-allarme-dallo-smartwatch).
+- ❓ **Aiuto nella card**: un pulsante *Aiuto · video* con un video breve per ogni sezione della configurazione.
 - 🛡️ **Funzioni da centrale**: anti-rapina, esclusione dei sensori aperti, batteria scarica, promemoria, inserimento a orario, prova sensori, zone 24 ore, doppia conferma, bip d'ingresso e gong.
 
 ## 📸 Schermate
@@ -255,6 +256,18 @@ script:
       - action: rfid_access_control.alarm_stop_siren
         data: {device_id: casa}
 ```
+
+### ⌚ Allarme dallo smartwatch
+
+**Esempio:** Luca esce di casa, guarda l'Apple Watch, apre l'app Home Assistant → cartella *Allarme* → tocca **Fuori casa**. Parte il conto alla rovescia e quando l'allarme è inserito gli vibra il polso. La sera tocca **Garage** per inserire solo il garage. Rientrando, prima che suoni, tocca **Disinserisci**.
+
+1. Aggiorna e riavvia: l'integrazione crea da sola l'area **Allarme** con i pulsanti *Fuori casa*, *Notte*, *Disinserisci*, *Ferma sirena* e **uno per ogni zona**. Zone nuove, rinominate o tolte: i pulsanti seguono da soli.
+2. Sull'iPhone: app Home Assistant → *Impostazioni → Apple Watch → Configurazione → + Aggiungi elemento* → scheda **Area** → **Allarme** → *Salva*. (Se *Allarme* non compare, chiudi e riapri l'app. In alternativa: *Aggiungi cartella* "Allarme" e dentro i pulsanti dalla scheda *Entità*.)
+3. Sull'orologio apri Home Assistant e tocca *Ricarica*.
+
+**Wear OS / Galaxy Watch**: aggiungi i pulsanti al riquadro *Scorciatoie* o ai *Preferiti*; c'è anche la **pagina per lo smartwatch** (nei permessi d'allarme: *Link per lo smartwatch*), che si apre nel browser dell'orologio.
+
+**Chi li può usare senza PIN** (telefono e orologio sono già bloccati con il loro codice): gli amministratori di Home Assistant; gli utenti semplici **collegati** al loro utente dell'allarme (uno dei loro telefoni riceve le notifiche di quell'utente, oppure stesso nome), con le sue zone, giorni e orari. Gli **ospiti** usano la web app. Nel registro eventi resta scritto chi l'ha fatto.
 
 ### 📱 Web app per famiglia e ospiti
 - Ogni utente riceve un **link personale** da aprire sul telefono (*utente → Allarme → Crea link*; il link si vede una volta sola). Il link da solo non basta: serve anche **il suo PIN**. Blocco dopo 5 errori, revoca con un tocco, nessun account di Home Assistant per l'ospite.
