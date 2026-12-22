@@ -138,7 +138,8 @@ class AlarmSettings:
     night_zones: List[str] = field(default_factory=lambda: ["garage", "piano_terra", "esterno"])
     # IA: entità AI Task (vuota = nessuna conferma IA, si usa solo la telecamera)
     ai_task_entity: str = ""
-    ai_timeout: int = 8
+    # Secondi per la risposta dell'IA: con 3 fotogrammi Gemini ne usa circa 8-9 (misurato), 8 era troppo poco
+    ai_timeout: int = 20
     # Fotogrammi mandati all'IA (a circa un secondo l'uno dall'altro)
     ai_frames: int = 3
     # Corriere o postino riconosciuto dall'IA: solo una notifica con la foto, niente sirena
@@ -186,7 +187,8 @@ class AlarmSettings:
             notify=_str_list(data.get("notify", [])),
             night_zones=_str_list(data.get("night_zones", base.night_zones)),
             ai_task_entity=str(data.get("ai_task_entity", "") or ""),
-            ai_timeout=_int(data.get("ai_timeout"), base.ai_timeout, 2, 30),
+            # 8 era il valore di base delle versioni fino alla b31: troppo poco per 3 fotogrammi, diventa 20
+            ai_timeout=_int(20 if data.get("ai_timeout") in (8, "8") else data.get("ai_timeout"), base.ai_timeout, 2, 45),
             ai_frames=_int(data.get("ai_frames"), base.ai_frames, 1, 3),
             courier_quiet=bool(data.get("courier_quiet", True)),
             patrol_hours=_float(data.get("patrol_hours"), base.patrol_hours, 0.5, 48),
