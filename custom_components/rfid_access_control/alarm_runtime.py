@@ -296,7 +296,7 @@ class AlarmRuntime:
             # Zona aggiunta ad allarme già inserito: avviso quando finisce il suo tempo di uscita
             self._zone_timers.append(async_call_later(
                 self.hass, wait + 0.5,
-                lambda _now, z=added, b=by, n=list(notify or []): self.hass.async_create_task(self._zones_armed(z, b, n))))
+                callback(lambda _now, z=added, b=by, n=list(notify or []): self.hass.async_create_task(self._zones_armed(z, b, n)))))
         return {"open_sensors": self.last_open, "problems": bad, "active_zones": active, "delay": wait,
                 "bypassed": list(self.engine.bypassed)}
 
@@ -376,7 +376,7 @@ class AlarmRuntime:
         if getattr(entry, "domain", "") != "mobile_app":
             return
         self._zone_timers.append(async_call_later(
-            self.hass, PHONE_CHECK_DELAY, lambda _now: self.hass.async_create_task(self.refresh_phones())))
+            self.hass, PHONE_CHECK_DELAY, callback(lambda _now: self.hass.async_create_task(self.refresh_phones()))))
 
     async def set_phone(self, service: str, on: bool, by: str = "") -> List[str]:
         """Accende o spegne le notifiche dell'allarme per un telefono o un orologio."""
@@ -749,7 +749,7 @@ class AlarmRuntime:
                 raise AlarmError("alarm_test_armed")
             self.log_event(self._t("test.started"), self._t("test.started_text", by=by), "info")
             self._zone_timers.append(async_call_later(
-                self.hass, logic.TEST_SECONDS + 1, lambda _now: self._write()))
+                self.hass, logic.TEST_SECONDS + 1, callback(lambda _now: self._write())))
         else:
             self.engine.stop_test()
             self.log_event(self._t("test.ended"), by, "info")
@@ -881,7 +881,8 @@ class AlarmRuntime:
             return {"result": result, "description": str(answer.get("description", ""))[:200], "photo": photo,
                     "frames": len(attachments)}
         except Exception as error:  # timeout, servizio assente, budget finito...
-            _LOGGER.warning("Allarme: conferma IA non riuscita (%s), si usa la telecamera", error)
+            _LOGGER.warning("Allarme: conferma IA non riuscita (%s), si usa la telecamera",
+                            error or f"nessuna risposta entro {self.config.settings.ai_timeout} s")
             return {"result": "error", "description": "", "photo": photo, "frames": len(attachments)}
 
     async def _alarm_triggered(self, reason: str, source: str, camera_entity: str = ""):
@@ -1053,7 +1054,7 @@ class AlarmRuntime:
         if self._siren_timer:
             self._siren_timer()
         self._siren_timer = async_call_later(
-            self.hass, settings.siren_seconds, lambda _now: self.hass.async_create_task(self._sirens_off()))
+            self.hass, settings.siren_seconds, callback(lambda _now: self.hass.async_create_task(self._sirens_off())))
 
     async def _covers_down(self, fire: bool):
         """Abbassa le tapparelle scelte. Con fumo, gas o calore no: le finestre servono per uscire."""
@@ -1284,7 +1285,7 @@ class AlarmRuntime:
         if not entity_id.startswith("binary_sensor."):
             return
         # La classe arriva con il primo stato: si guarda tra qualche secondo.
-        async_call_later(self.hass, 5, lambda _now: self.hass.async_create_task(self._check_new(entity_id)))
+        async_call_later(self.hass, 5, callback(lambda _now: self.hass.async_create_task(self._check_new(entity_id))))
 
     async def _check_new(self, entity_id: str):
         cams = [c for c in self.discover_cameras() if c["person_entity"] == entity_id]

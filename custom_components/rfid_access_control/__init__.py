@@ -439,7 +439,7 @@ async def _set_installer_mode(hass: HomeAssistant, rt: dict, call: ServiceCall):
         rt["installer_timer"]()
         rt["installer_timer"] = None
     if minutes:
-        rt["installer_timer"] = async_call_later(hass, minutes * 60, lambda _now: _update_sensor(rt))
+        rt["installer_timer"] = async_call_later(hass, minutes * 60, callback(lambda _now: _update_sensor(rt)))
     hass.bus.async_fire("rfid_installer_mode", {
         "device_id": rt["device_id"],
         "active": bool(minutes),
@@ -1175,7 +1175,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                         if rt.get("tamper_timer"):
                             rt["tamper_timer"]()
                         rt["tamper_timer"] = async_call_later(
-                            hass, _tamper_delay(rt), lambda _now: _tamper_check(hass, rt),
+                            hass, _tamper_delay(rt), callback(lambda _now: _tamper_check(hass, rt)),
                         )
                     elif not tamper and was_tamper:
                         rt["tamper_active"] = False

@@ -21,7 +21,7 @@ CONF_TAMPER_DELAY = "tamper_delay"
 DEFAULT_TAMPER_DELAY = 3
 
 # Versione dell'integrazione: serve anche per il numero di versione della risorsa Lovelace
-VERSION = "2.0.0b31"
+VERSION = "2.0.0b32"
 
 # Modulo allarme (2.0): opzione del tastierino, spenta di base
 CONF_ALARM = "alarm_enabled"
