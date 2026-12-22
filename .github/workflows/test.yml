@@ -38,6 +38,6 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install Home Assistant test tools
-        run: pip install pytest-homeassistant-custom-component
+        run: pip install pytest-homeassistant-custom-component "habluetooth<10"
       - name: Tests
         run: python -m pytest -q -c tests_ha/pytest.ini tests_ha

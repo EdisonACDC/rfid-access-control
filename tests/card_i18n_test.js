@@ -176,6 +176,34 @@ check('le ore usano la lingua scelta, non il formato del browser', () => {
   assert.ok(label.includes('17') && label.includes('18:30'), label);
 });
 
+check('senza entity la card trova da sola il sensore utenti', () => {
+  const card = new RFIDAccessControlCard();
+  card.setConfig({ type: 'custom:rfid-access-control-card' });
+  const hass = hassFor('it');
+  hass.states['sensor.rfid_users_porta'].attributes.mqtt_topic = 'zigbee2mqtt/porta';
+  card._hass = hass;
+  assert.strictEqual(card._entity(), 'sensor.rfid_users_porta');
+  assert.ok(card._homeHtml().includes('Menu operatore'));
+});
+
+check('Cosa succede: la ricerca trova anche oltre le prime 6 automazioni', () => {
+  const card = new RFIDAccessControlCard();
+  card.setConfig({ entity: 'sensor.rfid_users_porta' });
+  const hass = hassFor('it');
+  for (let i = 1; i <= 9; i += 1) hass.states[`automation.luce_${i}`] = { state: 'on', attributes: { friendly_name: `Luce ${i}` } };
+  hass.states['automation.zz_apri_cancello'] = { state: 'on', attributes: { friendly_name: 'Apri cancello' } };
+  card._hass = hass;
+  card._render = () => {};
+  card._draft = { step: 3, customOpen: false, custom: { entity: '', service: '', name: '' }, actions: card._presetActions() };
+  let html = card._actionsStepHtml();
+  assert.ok(!html.includes('automation.zz_apri_cancello') && html.includes('data-field="act-find"'));
+  card._actFind = 'cancello';
+  html = card._actionsStepHtml();
+  assert.ok(html.includes('automation.zz_apri_cancello'));
+  card._act('toggle-action', { dataset: { id: 'p:automation.zz_apri_cancello' } });
+  assert.ok(card._draft.actions.some((x) => x.entity_id === 'automation.zz_apri_cancello' && x.selected));
+});
+
 check('l\'editor visuale è registrato e collegato alla card', () => {
   assert.strictEqual(typeof RFIDAccessControlCard.getConfigElement, 'function');
   assert.strictEqual(typeof RFIDAccessControlCard.getStubConfig, 'function');

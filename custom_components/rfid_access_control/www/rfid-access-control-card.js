@@ -10,7 +10,7 @@
  * Testi: tutti in RFID_I18N (en, it, de). La lingua è config.language, altrimenti
  * quella di Home Assistant (prima parte del codice: "de-DE" diventa "de"), altrimenti inglese.
  */
-const RFID_CARD_VERSION = '2.0.0b30';
+const RFID_CARD_VERSION = '2.0.0b31';
 
 const RFID_CARD_CSS = `
 .stabs{flex-wrap:nowrap;overflow-x:auto;margin:0 0 10px;padding-bottom:2px;scrollbar-width:none}
@@ -460,6 +460,9 @@ const RFID_I18N = {
     'entry.until': 'To',
     'entry.uses': 'Number of accesses',
     'actions.title': 'When they come in, what happens?',
+    'actions.search': 'Search among {count} automations, scenes, scripts, lights…',
+    'actions.no_match': 'Nothing found with this name.',
+    'actions.more': 'Only the first ones are shown: search to find the other {count}.',
     'actions.none': 'No action available: there are no lights, locks or scripts in Home Assistant.',
     'actions.picker_aria': 'Which keypad button triggers {title}',
     'actions.key_aria': 'Button: {label}',
@@ -928,6 +931,9 @@ const RFID_I18N = {
     'entry.until': 'Al',
     'entry.uses': 'Numero di accessi',
     'actions.title': 'Quando entra, cosa succede?',
+    'actions.search': 'Cerca tra {count} automazioni, scene, script, luci…',
+    'actions.no_match': 'Niente con questo nome.',
+    'actions.more': 'Qui sopra ci sono solo le prime: cerca per trovare le altre {count}.',
     'actions.none': 'Nessuna azione disponibile: non ci sono luci, serrature o script in Home Assistant.',
     'actions.picker_aria': 'Quale tasto attiva {title}',
     'actions.key_aria': 'Tasto: {label}',
@@ -1396,6 +1402,9 @@ const RFID_I18N = {
     'entry.until': 'Bis',
     'entry.uses': 'Anzahl Zugänge',
     'actions.title': 'Was passiert beim Eintreten?',
+    'actions.search': 'Suche in {count} Automationen, Szenen, Skripten, Lichtern…',
+    'actions.no_match': 'Nichts mit diesem Namen gefunden.',
+    'actions.more': 'Oben stehen nur die ersten: suche, um die anderen {count} zu finden.',
     'actions.none': 'Keine Aktion verfügbar: In Home Assistant gibt es keine Lichter, Schlösser oder Skripte.',
     'actions.picker_aria': 'Welche Taste {title} auslöst',
     'actions.key_aria': 'Taste: {label}',
@@ -1745,11 +1754,12 @@ class RFIDAccessControlCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!config || !config.entity) {
-      throw new Error(rfidT(rfidPickLanguage(config && config.language, null), 'error.entity_required'));
+    if (!config) {
+      throw new Error(rfidT(rfidPickLanguage(null, null), 'error.entity_required'));
     }
+    // Senza "entity" la card usa da sola il sensore utenti, se in Home Assistant ce n'è uno solo
     this.config = {
-      entity: config.entity,
+      entity: config.entity || '',
       device_id: config.device_id || null,
       title: config.title || null,
       language: config.language || 'auto',
@@ -1806,7 +1816,15 @@ class RFIDAccessControlCard extends HTMLElement {
   // ---------------------------------------------------------------- dati
   // Il tastierino scelto nel selettore (o quello della configurazione).
   _entity() {
-    return this._entityId || this.config.entity;
+    return this._entityId || this.config.entity || this._autoEntity();
+  }
+
+  // Il sensore utenti dell'integrazione trovato da solo (solo se è uno: con più tastierini va scelto)
+  _autoEntity() {
+    const states = (this._hass && this._hass.states) || {};
+    const found = Object.keys(states).filter((id) => id.startsWith('sensor.')
+      && Array.isArray(states[id].attributes.users) && 'mqtt_topic' in states[id].attributes && 'device_id' in states[id].attributes);
+    return found.length >= 1 ? found.sort()[0] : '';
   }
 
   _attrs() {
@@ -2003,7 +2021,7 @@ class RFIDAccessControlCard extends HTMLElement {
 
   // Il passaggio "codice dal telefono" sopravvive al ricaricamento della card (si va a copiare il codice
   // in un'altra app e la card riparte da capo): si ricorda per 10 minuti, il codice no.
-  _resetKey() { return `rfid_pin_reset:${this.config ? this.config.entity : ''}`; }
+  _resetKey() { return `rfid_pin_reset:${this.config ? this._entity() : ''}`; }
 
   _resetSave(clear = false) {
     try {
@@ -2471,9 +2489,24 @@ class RFIDAccessControlCard extends HTMLElement {
       </div>`;
   }
 
+  // Azioni da mostrare: con la ricerca tutte quelle che corrispondono (anche oltre le prime 6 per tipo),
+  // sempre quelle già scelte.
+  _visibleActions() {
+    const d = this._draft;
+    const q = String(this._actFind || '').trim().toLowerCase();
+    if (!q) return d.actions;
+    const hit = (a) => `${a.title} ${a.sub} ${a.entity_id || ''}`.toLowerCase().includes(q);
+    const have = new Set(d.actions.map((a) => a.entity_id || a.id));
+    const extra = this._presetActions(0).filter((p) => !have.has(p.entity_id) && hit(p));
+    this._actExtra = extra;
+    return [...d.actions.filter((a) => a.selected || hit(a)), ...extra];
+  }
+
   _actionsStepHtml() {
     const d = this._draft;
-    const rows = d.actions.map((a) => {
+    const visible = this._visibleActions();
+    const total = this._presetActions(0).length;
+    const rows = visible.map((a) => {
       const key = rfidKeypad(a.keypad_action);
       const keyLabel = this._t(key.labelKey);
       // Per le azioni scelte: quale tasto del tastierino le attiva (icona grande).
@@ -2498,7 +2531,10 @@ class RFIDAccessControlCard extends HTMLElement {
       `<option value="${rfidEsc(e.id)}" ${d.custom.entity === e.id ? 'selected' : ''}>${rfidEsc(e.name)} (${rfidEsc(e.id)})</option>`).join('')).join('');
     return `
       <div class="label">${rfidEsc(this._t('actions.title'))}</div>
-      ${rows || `<p class="sub">${rfidEsc(this._t('actions.none'))}</p>`}
+      <input class="field" type="search" data-field="act-find" value="${rfidEsc(this._actFind || '')}"
+        placeholder="${rfidEsc(this._t('actions.search', { count: total }))}" aria-label="${rfidEsc(this._t('actions.search', { count: total }))}">
+      ${rows || `<p class="sub">${rfidEsc(this._t(this._actFind ? 'actions.no_match' : 'actions.none'))}</p>`}
+      ${!this._actFind && total > d.actions.length ? `<span class="hint">${rfidEsc(this._t('actions.more', { count: total - d.actions.filter((x) => !x.existing).length }))}</span>` : ''}
       ${d.customOpen ? `
         <div class="card-box stack" style="gap:10px">
           <label class="hint">${rfidEsc(this._t('actions.entity'))}<select class="field" data-field="custom-entity"><option value="">${rfidEsc(this._t('actions.choose'))}</option>${options}</select></label>
@@ -2758,14 +2794,14 @@ class RFIDAccessControlCard extends HTMLElement {
     }[domain] || '';
   }
 
-  _presetActions() {
+  _presetActions(limit = 6) {
     const groups = this._entityGroups();
     const list = [];
     const verbKey = {
       automation: 'verb.run', scene: 'verb.activate', script: 'verb.run', lock: 'verb.open', light: 'verb.on',
       switch: 'verb.activate', cover: 'verb.open', alarm_control_panel: 'verb.disarm', siren: 'verb.activate',
     };
-    Object.keys(groups).forEach((domain) => groups[domain].slice(0, 6).forEach((e) => {
+    Object.keys(groups).forEach((domain) => groups[domain].slice(0, limit || undefined).forEach((e) => {
       const verb = this._t(verbKey[domain]);
       const title = this._t('preset.title', { verb, name: e.name });
       list.push({ id: `p:${e.id}`, title, sub: e.id, entity_id: e.id, service: e.service, keypad_action: domain === 'lock' || domain === 'alarm_control_panel' ? 'disarm' : 'any', action_name: title, existing: false, selected: false });
@@ -2905,6 +2941,15 @@ class RFIDAccessControlCard extends HTMLElement {
     }
     if (field === 'sos-service') return void (this._sos.service = e.target.value.trim());
     if (field === 'sos-name') return void (this._sos.name = e.target.value);
+    if (field === 'act-find') {
+      // Ricerca nel passo "Cosa succede": si ridisegna e il cursore resta nel campo
+      const value = e.target.value;
+      this._actFind = value;
+      this._render();
+      const box = this.shadowRoot.querySelector('[data-field="act-find"]');
+      if (box) { box.focus(); box.setSelectionRange(value.length, value.length); }
+      return undefined;
+    }
     if (!this._draft) return;
     const d = this._draft;
     if (field === 'name') d.name = e.target.value;
@@ -3041,7 +3086,12 @@ class RFIDAccessControlCard extends HTMLElement {
         this._draft.uses = Number(el.dataset.v);
         return this._render();
       case 'toggle-action': {
-        const item = this._draft.actions.find((a) => a.id === el.dataset.id);
+        let item = this._draft.actions.find((a) => a.id === el.dataset.id);
+        if (!item) {
+          // Trovata con la ricerca: entra nell'elenco già scelta
+          item = (this._actExtra || []).find((a) => a.id === el.dataset.id);
+          if (item) { this._draft.actions.push({ ...item, selected: true }); return this._render(); }
+        }
         if (item) item.selected = !item.selected;
         return this._render();
       }
@@ -3132,7 +3182,7 @@ class RFIDAccessControlCard extends HTMLElement {
     this._draft = {
       mode: 'new', userId: '', name: '', pin: '', rfid: '', temp: false, from: '', until: '', uses: 1,
       hasPin: false, shownPin: '', pinVisible: false, confirmDelete: false,
-      step: 1, customOpen: false, custom: { entity: '', service: '', name: '' }, actions: this._presetActions(),
+      step: 1, customOpen: false, custom: { entity: '', service: '', name: '' }, actions: (this._actFind = '', this._presetActions()),
     };
     this._msg = null;
     this._view = 'newuser';
