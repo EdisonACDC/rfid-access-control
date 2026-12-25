@@ -333,6 +333,69 @@ async def test_patrol(hass: HomeAssistant, mqtt_mock) -> None:
     assert result["problems"] == [{"entity_id": KITCHEN, "problem": "missing", "hours": None}]
 
 
+async def test_patrol_counts_repeated_zigbee_messages(hass: HomeAssistant, mqtt_mock) -> None:
+    """Una finestra mai aperta che ripete "batteria 100%" è viva; se tace davvero, o sparisce, arriva l'avviso."""
+    import json
+
+    from homeassistant.helpers import device_registry as dr, entity_registry as er
+    from pytest_homeassistant_custom_component.common import async_fire_mqtt_message
+
+    await _setup(hass)
+    notes = async_mock_service(hass, "notify", "telefono")
+    admin = await _configured(hass)
+    topic = "zigbee2mqtt/Finestra Bagno"
+    device = {"identifiers": ["zigbee2mqtt_0x01"], "name": "Finestra Bagno"}
+    async_fire_mqtt_message(hass, "homeassistant/binary_sensor/0x01/contact/config", json.dumps({
+        "name": "Contact", "unique_id": "0x01_contact", "state_topic": topic, "device": device, "device_class": "window",
+        "value_template": "{{ value_json.contact }}", "payload_on": False, "payload_off": True}))
+    async_fire_mqtt_message(hass, "homeassistant/sensor/0x01/battery/config", json.dumps({
+        "name": "Battery", "unique_id": "0x01_battery", "state_topic": topic, "device": device,
+        "device_class": "battery", "unit_of_measurement": "%", "value_template": "{{ value_json.battery }}"}))
+    await hass.async_block_till_done()
+    window = er.async_get(hass).async_get_entity_id("binary_sensor", "mqtt", "0x01_contact")
+    assert window
+    await _call(hass, "alarm_set_sensor", {"entity_id": window, "zone": "piano_terra"}, admin)
+    runtime = hass.data[DOMAIN][hass.config_entries.async_entries(DOMAIN)[0].entry_id]["alarm"]
+    start = time.time()
+
+    def says(at, battery=100, retain=False):
+        seen = dt_util.utc_from_timestamp(at).isoformat()
+        async_fire_mqtt_message(hass, topic, json.dumps({"contact": True, "battery": battery, "last_seen": seen}), retain=retain)
+
+    async def patrol(at):
+        notes.clear()
+        with patch("custom_components.rfid_access_control.alarm_runtime.time.time", return_value=at):
+            await runtime._patrol_tick()
+        await hass.async_block_till_done()
+        return [p["problem"] for p in runtime.patrol_problems if p["entity_id"] == window]
+
+    says(start)
+    await hass.async_block_till_done()
+    # 80 ore dopo ripete gli stessi valori: nessun problema, nessuna notifica
+    later = start + 80 * 3600
+    with patch("custom_components.rfid_access_control.alarm_runtime.time.time", return_value=later):
+        says(later - 1800)
+        await hass.async_block_till_done()
+    assert await patrol(later) == []
+    assert not [n for n in notes if "Finestra Bagno" in n.data["message"]]
+    # un vecchio messaggio conservato dal broker non lo fa sembrare vivo
+    says(start, retain=True)
+    await hass.async_block_till_done()
+    # tace per più di 3 ore: avviso
+    assert await patrol(later + 4 * 3600) == ["silent"]
+    assert [n for n in notes if "Finestra Bagno" in n.data["message"]]
+    # parla ma con la batteria scarica: avviso
+    end = later + 5 * 3600
+    with patch("custom_components.rfid_access_control.alarm_runtime.time.time", return_value=end):
+        says(end, battery=9)
+        await hass.async_block_till_done()
+    assert await patrol(end) == ["battery"]
+    assert [n for n in notes if "Finestra Bagno" in n.data["message"]]
+    # sparito: avviso
+    hass.states.async_set(window, "unavailable")
+    assert await patrol(end) == ["missing"]
+
+
 async def _restart(hass, entry, change=None):
     """Simula un riavvio: si scarica l'integrazione, si cambia lo stato, si ricarica."""
     assert await hass.config_entries.async_unload(entry.entry_id)

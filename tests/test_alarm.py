@@ -390,6 +390,13 @@ class TokenTest(unittest.TestCase):
 
 
 class PatrolTest(unittest.TestCase):
+    def test_parse_last_seen(self):
+        self.assertEqual(alarm.parse_last_seen("2026-12-25T15:00:00.000Z"), 1798210800)
+        self.assertEqual(alarm.parse_last_seen("2026-12-25T16:00:00+01:00"), 1798210800)
+        self.assertEqual(alarm.parse_last_seen(1798210800000), 1798210800)
+        for bad in (None, "", "mai", True):
+            self.assertIsNone(alarm.parse_last_seen(bad))
+
     def test_patrol(self):
         config = make_config(patrol_hours=2)
         states = {GARAGE_DOOR: "off", FRONT_DOOR: "unavailable", KITCHEN: "on"}
