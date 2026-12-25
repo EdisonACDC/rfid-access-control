@@ -814,6 +814,18 @@ def arm_problems(config: AlarmConfig, states: Dict[str, str], zones: List[str], 
 
 # ------------------------------------------------------------------ ronda
 
+def parse_last_seen(value: Any) -> Optional[float]:
+    """"last_seen" di Zigbee2MQTT in secondi Unix: testo ISO oppure millisecondi (None = non valido)."""
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return value / 1000
+    try:
+        return datetime.fromisoformat(str(value)).timestamp()
+    except ValueError:
+        return None
+
+
 def patrol(config: AlarmConfig, seen: Dict[str, Optional[float]], states: Dict[str, str], now: float,
            batteries: Dict[str, float] | None = None) -> List[Dict[str, Any]]:
     """Controlla che ogni sensore abbia dato segno di vita di recente.

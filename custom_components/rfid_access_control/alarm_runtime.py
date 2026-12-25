@@ -9,6 +9,7 @@ può impedire alla sirena di partire. Ogni chiamata esterna è protetta da try/e
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 import time
@@ -27,6 +28,7 @@ from homeassistant.helpers.event import (
 )
 
 from . import alarm as logic
+from .const import CONF_MQTT_TOPIC
 from .texts import tr as _tr
 from .models import AccessUser, PinLockout
 
@@ -129,6 +131,9 @@ class AlarmRuntime:
         self._missing_timers: Dict[str, Any] = {}
         self._missing_told: set = set()
         self._camera_busy: Dict[str, float] = {}
+        # Ultimo messaggio Zigbee2MQTT di ogni sensore (secondi Unix) e topic già ascoltati
+        self._heard: Dict[str, float] = {}
+        self._heard_unsubs: Dict[str, Any] = {}
         # Registro degli eventi (ultimi EVENTS_KEEP), salvato con gli utenti: la card lo mostra
         self.events: List[Dict[str, Any]] = list(getattr(self.db, "alarm_events", []) or [])[:EVENTS_KEEP]
 
@@ -145,6 +150,7 @@ class AlarmRuntime:
                     self._unsubs.append(async_call_later(self.hass, RESTART_GRACE_SECONDS, self._restart_later))
                 self._unsubs.append(self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _started))
         self._listen()
+        await self._listen_mqtt()
         self._unsubs.append(async_track_time_interval(self.hass, self._patrol_tick, PATROL_EVERY))
         self._unsubs.append(self.hass.bus.async_listen("mobile_app_notification_action", self._on_notify_action))
         self._unsubs.append(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._on_registry))
@@ -166,10 +172,60 @@ class AlarmRuntime:
         if entities:
             self._unsubs.append(async_track_state_change_event(self.hass, entities, self._on_state))
 
+    def _mqtt_topic(self, entity_id: str) -> Optional[str]:
+        """Topic Zigbee2MQTT del dispositivo di un sensore (None se non è un dispositivo MQTT)."""
+        from homeassistant.helpers import device_registry as dr
+
+        entry = er.async_get(self.hass).async_get(entity_id)
+        if not entry or entry.platform != "mqtt" or not entry.device_id:
+            return None
+        device = dr.async_get(self.hass).async_get(entry.device_id)
+        if not device or not device.name:
+            return None
+        keypad = ""
+        for config_entry in self.hass.config_entries.async_entries("rfid_access_control"):
+            if (config_entry.options.get("device_id") or config_entry.data.get("device_id")) == self.rt["device_id"]:
+                keypad = config_entry.options.get(CONF_MQTT_TOPIC) or config_entry.data.get(CONF_MQTT_TOPIC, "")
+        base = keypad.rsplit("/", 1)[0] if "/" in keypad else "zigbee2mqtt"
+        return f"{base}/{device.name}"
+
+    async def _listen_mqtt(self):
+        """Ascolta i messaggi dei sensori Zigbee: sono il vero segno di vita.
+
+        Home Assistant non aggiorna un'entità MQTT se il valore è uguale a prima: un sensore
+        che ripete "batteria 100%" sembrerebbe muto, anche se parla ogni ora.
+        """
+        wanted = {t for t in (self._mqtt_topic(s.entity_id) for s in self.config.sensors) if t}
+        for topic in set(self._heard_unsubs) - wanted:
+            self._heard_unsubs.pop(topic)()
+        for topic in wanted - set(self._heard_unsubs):
+            try:
+                from homeassistant.components import mqtt
+
+                self._heard_unsubs[topic] = await mqtt.async_subscribe(self.hass, topic, self._on_heard, qos=0)
+            except Exception as error:  # senza MQTT la ronda usa gli orari delle entità
+                _LOGGER.debug("Ascolto di %s non riuscito: %s", topic, error)
+
+    @callback
+    def _on_heard(self, msg):
+        try:
+            payload = json.loads(msg.payload)
+        except (TypeError, ValueError):
+            return
+        if not isinstance(payload, dict):
+            return
+        stamp = logic.parse_last_seen(payload.get("last_seen"))
+        if stamp is None:
+            if msg.retain:  # messaggio vecchio conservato dal broker: non dice quando è arrivato
+                return
+            stamp = time.time()
+        self._heard[msg.topic] = max(min(stamp, time.time()), self._heard.get(msg.topic, 0))
+
     async def async_stop(self):
-        for unsub in self._unsubs:
+        for unsub in (*self._unsubs, *self._heard_unsubs.values()):
             unsub()
         self._unsubs = []
+        self._heard_unsubs = {}
         for timer in (self._timer, self._siren_timer, self._beep_timer, *self._zone_timers,
                       *self._missing_timers.values()):
             if timer:
@@ -1232,6 +1288,7 @@ class AlarmRuntime:
                 await self._cleanup_photos()
             except Exception as error:  # la ronda non deve fermarsi per la pulizia
                 _LOGGER.debug("Pulizia foto non riuscita: %s", error)
+        await self._listen_mqtt()  # sensori rinominati o arrivati dopo l'avvio
         self.patrol_problems = self._run_patrol()
         current = {(p["entity_id"], p["problem"]) for p in self.patrol_problems}
         new = [p for p in self.patrol_problems if (p["entity_id"], p["problem"]) not in self._reported]
@@ -1249,8 +1306,8 @@ class AlarmRuntime:
     def _seen(self) -> Dict[str, Optional[float]]:
         """Ultimo segno di vita di ogni sensore: il più recente tra le entità del suo dispositivo.
 
-        Un sensore porta può non cambiare per giorni, ma Zigbee2MQTT aggiorna batteria e
-        qualità del segnale: se il dispositivo parla, il sensore c'è davvero.
+        Un sensore porta può non cambiare per giorni: per quelli Zigbee conta l'ultimo messaggio
+        arrivato da Zigbee2MQTT, anche se ripete gli stessi valori.
         """
         registry = er.async_get(self.hass)
         seen: Dict[str, Optional[float]] = {}
@@ -1272,6 +1329,9 @@ class AlarmRuntime:
                     except ValueError:
                         pass
                 latest = value if latest is None else max(latest, value)
+            heard = self._heard.get(self._mqtt_topic(sensor.entity_id) or "")
+            if heard is not None:
+                latest = heard if latest is None else max(latest, heard)
             seen[sensor.entity_id] = latest
         return seen
 
