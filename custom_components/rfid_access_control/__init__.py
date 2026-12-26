@@ -17,6 +17,7 @@ from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 import voluptuous as vol
 
+from . import storage
 from .const import (
     DOMAIN,
     CONF_ALARM,
@@ -1126,10 +1127,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         db = AccessDatabase()
         store_path = Path(hass.config.config_dir) / DOMAIN / f"{device_id}.json"
         try:
-            if await hass.async_add_executor_job(store_path.exists):
-                content = await hass.async_add_executor_job(store_path.read_text)
-                db.from_dict(json.loads(content))
+            data, restored = await hass.async_add_executor_job(storage.load, store_path)
+            if data is not None:
+                db.from_dict(data)
                 _LOGGER.info("Loaded %s users from storage", len(db.users))
+                if restored:
+                    _LOGGER.warning("Restored from the backup copy (%s) for '%s'", restored, device_id)
+                    await _save_database(hass, store_path, db)
+                else:
+                    await hass.async_add_executor_job(storage.save_backup, store_path, data)
         except Exception as error:
             _LOGGER.error("Failed to load persistent data: %s", error)
 
@@ -1702,11 +1708,7 @@ async def _svc_alarm_silence(hass, rt, call):
 async def _save_database(hass: HomeAssistant, store_path: Path, db: AccessDatabase):
     """Save database to file."""
     try:
-        def save():
-            # Tutto il lavoro su disco (anche la cartella) gira nell'executor, fuori dal loop di Home Assistant.
-            store_path.parent.mkdir(parents=True, exist_ok=True)
-            store_path.write_text(json.dumps(db.to_dict(), indent=2))
-
-        await hass.async_add_executor_job(save)
+        # Tutto il lavoro su disco (anche la cartella) gira nell'executor, fuori dal loop di Home Assistant.
+        await hass.async_add_executor_job(storage.save, store_path, db.to_dict())
     except Exception as error:
         _LOGGER.error("Failed to save database: %s", error)
