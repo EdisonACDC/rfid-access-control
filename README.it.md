@@ -358,7 +358,11 @@ language: it   # en, it, de, oppure auto (predefinito)
 
 ## 🧪 Versioni beta
 
-Le versioni di prova sono **pre-release GitHub** di questo repository (es. `v1.3.2-beta.1`). In HACS apri RFID Access & Alarm → ⋮ → attiva le **versioni beta (preliminari)** per questo repository. Allo stesso modo puoi sempre tornare all'ultima stabile.
+Le versioni di prova sono **pre-release GitHub** di questo repository (es. `v2.1.0b1`). In HACS apri RFID Access & Alarm → ⋮ → attiva le **versioni beta (preliminari)** per questo repository. Allo stesso modo puoi sempre tornare all'ultima stabile.
+
+## 💾 I tuoi dati
+
+Utenti, PIN e configurazione dell'allarme stanno in `/config/rfid_access_control/<nome>.json` e gli aggiornamenti non li toccano. Accanto c'è `<nome>.backup.json`, una copia aggiornata a ogni salvataggio: se il file si rovina, o se torni per sbaglio a una versione 1.x (che non conosce l'allarme e cancella quella parte), reinstallando la 2.x la configurazione torna da sola e l'allarme riparte **disinserito**. La copia contiene gli stessi PIN del file principale: non condividerla.
 
 ## ❤️ Supporto
 

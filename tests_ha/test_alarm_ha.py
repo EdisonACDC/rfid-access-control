@@ -396,6 +396,58 @@ async def test_patrol_counts_repeated_zigbee_messages(hass: HomeAssistant, mqtt_
     assert await patrol(end) == ["missing"]
 
 
+async def test_alarm_survives_a_downgrade_to_1x(hass: HomeAssistant, mqtt_mock) -> None:
+    """La 1.4.1 riscrive il file senza allarme: tornando alla 2.x zone, sensori e permessi ci sono ancora."""
+    import json
+    from pathlib import Path
+
+    entry = await _setup(hass)
+    admin = await _configured(hass)
+    store = Path(hass.config.path("rfid_access_control")) / "casa.json"
+    before = json.loads(store.read_text())
+    assert json.loads(store.with_name("casa.backup.json").read_text()) == before
+    await _panel(hass, "alarm_arm_away")
+
+    def old_version_saves():
+        data = json.loads(store.read_text())
+        for key in ("_alarm", "_alarm_state", "_alarm_events"):
+            data.pop(key, None)
+        for user in data["users"].values():
+            for key in [k for k in user if k.startswith("alarm_") or k in ("web_token_hash", "notify_on_use")]:
+                user.pop(key)
+        data["users"]["mario"]["user_name"] = "Mario nuovo"
+        del data["users"]["paolo"]["rfid"]
+        data["users"]["paolo"]["rfid"] = "AABB"
+        store.write_text(json.dumps(data))
+
+    await _restart(hass, entry, old_version_saves)
+    after = json.loads(store.read_text())
+    assert after["_alarm"]["sensors"] == before["_alarm"]["sensors"]
+    assert after["_alarm"]["cameras"] == before["_alarm"]["cameras"]
+    assert after["_alarm"]["settings"] == before["_alarm"]["settings"]
+    assert after["users"]["mario"]["alarm_zones"] == ["garage"] and after["users"]["paolo"]["alarm_disarm"] is True
+    assert after["users"]["mario"]["user_name"] == "Mario nuovo" and after["users"]["paolo"]["rfid"] == "AABB"
+    assert after["_admin_pin"] == before["_admin_pin"]
+    assert hass.states.get(PANEL).state == "disarmed"
+    await _panel(hass, "alarm_arm_away")
+    await _panel(hass, "alarm_disarm", code="4711")
+    assert hass.states.get(PANEL).state == "disarmed"
+
+
+async def test_damaged_file_comes_back_from_the_copy(hass: HomeAssistant, mqtt_mock) -> None:
+    import json
+    from pathlib import Path
+
+    entry = await _setup(hass)
+    await _configured(hass)
+    store = Path(hass.config.path("rfid_access_control")) / "casa.json"
+    before = json.loads(store.read_text())
+    await _restart(hass, entry, lambda: store.write_text('{"_admin_pin": "82'))
+    after = json.loads(store.read_text())
+    assert after["users"].keys() == before["users"].keys() and after["_alarm"] == before["_alarm"]
+    assert store.with_name("casa.json.corrupt").exists()
+
+
 async def _restart(hass, entry, change=None):
     """Simula un riavvio: si scarica l'integrazione, si cambia lo stato, si ricarica."""
     assert await hass.config_entries.async_unload(entry.entry_id)
